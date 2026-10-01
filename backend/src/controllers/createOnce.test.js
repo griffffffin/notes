@@ -9,6 +9,16 @@
    némán hatástalanná válik: minden zöld marad, csak épp duplikálódnak az elemek. */
 const test = require("node:test");
 const assert = require("node:assert");
+
+/* A VÁLTOZÁS-SZÁMLÁLÓ (changes.js) a felhasználó dokumentumán él: a Users modellt egy
+   pótlékra cseréljük, ami a léptetést UGYANABBA a lépés-listába jegyzi, mint a modell
+   a saját írásait — így a léptetések helye is a vizsgált sorrend része. */
+let currentSteps = [];
+const userModelPath = require.resolve("../models/users");
+require.cache[userModelPath] = {
+    id: userModelPath, filename: userModelPath, loaded: true,
+    exports: {updateOne: () => { currentSteps.push("léptetés"); return Promise.resolve({matchedCount: 1}); }},
+};
 const {createOnce} = require("./createOnce");
 
 const USER = "user-1";
@@ -21,7 +31,10 @@ const duplicateKeyError = () => Object.assign(new Error("E11000 duplicate key"),
    tolás egymáshoz képesti helye maga a vizsgált viselkedés. */
 const mockModel = ({saveError = null, shiftError = null, existing = undefined, generatedId = null} = {}) => {
     const steps = [];
+    currentSteps = steps;
     function Model(data) { Object.assign(this, data); }
+    // A számláló kulcsa a szekció neve (l. changes.js sectionKey).
+    Model.exportName = "to-dos";
     /* A `save()` a MENTETT dokumentumot adja vissza — ahogy a Mongoose is. Ha a
        hívó nem adott azonosítót, a mentés generál egyet: ezt mintázza a
        `generatedId`. */
@@ -52,7 +65,20 @@ test("előbb SZÚR BE, és csak utána tol — ez a sorrend maga a védelem", as
     const created = await run(Model);
 
     assert.strictEqual(created, true);
-    assert.deepStrictEqual(Model.steps, ["save", `shift:${USER}:2:${NEW_ID}`]);
+    assert.deepStrictEqual(Model.steps, ["léptetés", "save", `shift:${USER}:2:${NEW_ID}`, "léptetés"]);
+});
+
+test("a változás-számláló a beszúrást ÉS a tolást EGYÜTT fogja közre", async () => {
+    /* Ha csak a beszúrást fogná, egy épp a kettő között futó napi mentés olyan
+       pillanatképet rögzíthetne, amelyben az új elem és egy régi ugyanazon a
+       sorszámon áll — és utána semmi nem léptetne, ami a következő mentést
+       kikényszerítené (l. createOnce.js). */
+    const Model = mockModel();
+
+    await run(Model);
+
+    assert.strictEqual(Model.steps[0], "léptetés", "az első lépés a léptetés");
+    assert.strictEqual(Model.steps.at(-1), "léptetés", "az utolsó lépés a léptetés — a tolás UTÁN");
 });
 
 test("a MEGISMÉTELT kérés nem hoz létre újat, és NEM is tol", async () => {
@@ -64,7 +90,7 @@ test("a MEGISMÉTELT kérés nem hoz létre újat, és NEM is tol", async () => 
     const created = await run(Model);
 
     assert.strictEqual(created, false, "nem MOST jött létre");
-    assert.deepStrictEqual(Model.steps, ["save", "findById:" + NEW_ID]);
+    assert.deepStrictEqual(Model.steps, ["léptetés", "save", "findById:" + NEW_ID, "léptetés"]);
 });
 
 test("IDEGEN elemmel ütköző azonosító NEM számít sikernek", async () => {
@@ -75,7 +101,7 @@ test("IDEGEN elemmel ütköző azonosító NEM számít sikernek", async () => {
     const Model = mockModel({saveError: duplicateKeyError(), existing: {_id: NEW_ID, user: OTHER_USER}});
 
     await assert.rejects(run(Model), (error) => error.code === 11000);
-    assert.deepStrictEqual(Model.steps, ["save", "findById:" + NEW_ID]);
+    assert.deepStrictEqual(Model.steps, ["léptetés", "save", "findById:" + NEW_ID, "léptetés"]);
 });
 
 test("ütköző azonosító, de a dokumentum nincs meg: szintén nem siker", async () => {
@@ -96,7 +122,8 @@ test("azonosító NÉLKÜL a MENTETT dokumentumé kerül az eltolás kizárásá
         document: {user: USER, order: 2, title: "Új"},
     });
 
-    assert.deepStrictEqual(Model.steps, ["save", `shift:${USER}:2:aaaaaaaaaaaaaaaaaaaaaaaa`]);
+    assert.deepStrictEqual(Model.steps,
+        ["léptetés", "save", `shift:${USER}:2:aaaaaaaaaaaaaaaaaaaaaaaa`, "léptetés"]);
 });
 
 test("NEM duplikált hibát változatlanul továbbenged", async () => {
@@ -104,7 +131,7 @@ test("NEM duplikált hibát változatlanul továbbenged", async () => {
 
     await assert.rejects(run(Model), (error) => error.code === 42);
     // Nem keresgélünk: a duplikált kulcs az EGYETLEN eset, amit értelmezünk.
-    assert.deepStrictEqual(Model.steps, ["save"]);
+    assert.deepStrictEqual(Model.steps, ["léptetés", "save", "léptetés"]);
 });
 
 test("ha a TOLÁS bukik el, visszaveszi a beszúrást", async () => {
@@ -113,5 +140,6 @@ test("ha a TOLÁS bukik el, visszaveszi a beszúrást", async () => {
     const Model = mockModel({shiftError: new Error("adatbázis")});
 
     await assert.rejects(run(Model), {message: "adatbázis"});
-    assert.deepStrictEqual(Model.steps, ["save", `shift:${USER}:2:${NEW_ID}`, "delete:" + NEW_ID]);
+    assert.deepStrictEqual(Model.steps,
+        ["léptetés", "save", `shift:${USER}:2:${NEW_ID}`, "delete:" + NEW_ID, "léptetés"]);
 });

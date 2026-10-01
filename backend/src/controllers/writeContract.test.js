@@ -10,9 +10,10 @@
          findByIdAndUpdate-nél alapból NEM teszi (nem tölti be a dokumentumot,
          csak parancsot küld), tehát a `runValidators: true` elhagyásával a
          módosítás megkerülné a required-eket, amiket a létrehozás betart.
-     (3) A módosítás FRISSÍTI az updatedAt-et. A napi export ebből dönti el,
-         volt-e aznap változás; egy elfelejtett időbélyeg egy egész napot
-         kihagyatna a mentésből (l. models/timestamps.test.js a séma-oldalról).
+     (3) MINDEN írás — a TÖRLÉS is — lépteti a felhasználó szekciónkénti
+         változás-számlálóját (changes.js). A napi mentés ebből dönti el, kell-e új
+         fájl; egy kimaradt léptetés az írást hagyná ki a mentésből. (Korábban itt
+         az updatedAt-bump állt: a mentés abból döntött, és a törlést nem látta.)
 
    A modelleket memóriabeli mockra cseréljük (mint az ordering.test.js), és a
    mentett dokumentumot, illetve a findByIdAndUpdate argumentumait rögzítjük —
@@ -34,11 +35,15 @@ const STRANGER = newId();
 // Amit a controllerek mentettek, illetve módosítottak — a tesztek ezt vizsgálják.
 const saved = [];
 const updates = [];
+// A változás-számláló léptetései: melyik felhasználó melyik szekció-kulcsa.
+const bumps = [];
 
 /* Egy szekció mockolt modellje. Konstruktor, mert a create `new Model(...).save()`-t
    hív; a többi metódus statikus rajta, ahogy a Mongoose-modelleknél is. */
-function mockModel(existing) {
+function mockModel(existing, exportName) {
     function Model(data) { Object.assign(this, data); }
+    // A változás-számláló kulcsa a szekció neve (l. changes.js sectionKey).
+    Model.exportName = exportName;
     Model.findById = (id) => Promise.resolve(String(id) === existing._id ? existing : null);
     Model.findByIdAndDelete = () => Promise.resolve(existing);
     Model.findByIdAndUpdate = (id, payload, options) => {
@@ -47,7 +52,11 @@ function mockModel(existing) {
     };
     Model.updateMany = () => Promise.resolve({});
     Model.find = () => ({sort: () => ({limit: () => Promise.resolve([existing])})});
-    Model.prototype.save = function () { saved.push({...this}); return Promise.resolve(); };
+    /* A `save()` a MENTETT dokumentumot adja vissza — ahogy a Mongoose is. A create
+       ebből veszi az eltolásból kizárandó azonosítót (createOnce.js); egy üres
+       promise itt nem a valóságot mintázná, és a végpont 500-zal válaszolna (ami
+       addig rejtve maradt, amíg egy teszt sem nézte a create válaszát). */
+    Model.prototype.save = function () { saved.push({...this}); return Promise.resolve(this); };
     return Model;
 }
 
@@ -57,6 +66,7 @@ function mockModel(existing) {
 const SECTIONS = [
     {
         name: "to-do",
+        exportName: "to-dos",
         modelPath: require.resolve("../models/todos"),
         existing: {_id: newId(), user: OWNER, title: "Lista", order: 5},
         /* Az `id` a VALÓSÁGOT tükrözi: a létrehozás azonosítót is küld, mert azt a
@@ -67,6 +77,7 @@ const SECTIONS = [
     },
     {
         name: "idézet",
+        exportName: "quotes",
         modelPath: require.resolve("../models/quotes"),
         // A tartalom titkosított boríték (E2EE); a szerver csak tárolja.
         existing: {_id: newId(), user: OWNER, ciphertext: "e2ee1.iv.ct", order: 5},
@@ -77,11 +88,17 @@ const SECTIONS = [
 const userModelPath = require.resolve("../models/users");
 require.cache[userModelPath] = {
     id: userModelPath, filename: userModelPath, loaded: true,
-    exports: {findById: async (id) => String(id) === OWNER ? userStub(id) : null},
+    exports: {
+        findById: async (id) => String(id) === OWNER ? userStub(id) : null,
+        updateOne: (filter, update) => {
+            bumps.push({user: String(filter._id), key: Object.keys(update.$inc)[0]});
+            return Promise.resolve({matchedCount: 1});
+        },
+    },
 };
 
 for (const section of SECTIONS) {
-    const Model = mockModel(section.existing);
+    const Model = mockModel(section.existing, section.exportName);
     require.cache[section.modelPath] = {
         id: section.modelPath, filename: section.modelPath, loaded: true, exports: Model,
     };
@@ -95,11 +112,13 @@ const controllers = {
         create: require("./Todos/create"),
         update: require("./Todos/update"),
         reorder: require("./Todos/reorder"),
+        delete: require("./Todos/delete"),
     },
     "idézet": {
         create: require("./Quotes/create"),
         update: require("./Quotes/update"),
         reorder: require("./Quotes/reorder"),
+        delete: require("./Quotes/delete"),
     },
 };
 
@@ -115,6 +134,7 @@ for (const section of SECTIONS) {
     app.use("/create", controllers[section.name].create);
     app.use("/update", requireOwnership(Model), controllers[section.name].update);
     app.use("/reorder", requireOwnership(Model), controllers[section.name].reorder);
+    app.use("/delete", requireOwnership(Model), controllers[section.name].delete);
     apps[section.name] = app;
 }
 
@@ -122,7 +142,7 @@ const token = sessionCookieFor(OWNER);
 const post = (section, path, body) =>
     request(apps[section.name]).post(path).set("Cookie", token).send(body);
 
-test.beforeEach(() => { saved.length = 0; updates.length = 0; });
+test.beforeEach(() => { saved.length = 0; updates.length = 0; bumps.length = 0; });
 
 for (const section of SECTIONS) {
     // A módosítás törzse: a létrehozáséval azonos mezők + a szerkesztett elem id-ja.
@@ -150,24 +170,35 @@ for (const section of SECTIONS) {
         assert.strictEqual(updates[0].options?.runValidators, true);
     });
 
-    test(`${section.name} — módosítás: FRISSÍTI az updatedAt-et (a napi export erre épül)`, async () => {
-        const before = Date.now();
-
-        await post(section, "/update", updateBody());
-
-        const {updatedAt} = updates[0].payload;
-        assert.ok(updatedAt instanceof Date, "az updatedAt-nek Date-nek kell lennie");
-        assert.ok(updatedAt.getTime() >= before, "az updatedAt a mostani mentés ideje");
-    });
-
-    /* Az átsorolás (húzás) is módosítás: a sorszámot írja. Ugyanaz a két garancia
-       jár neki — enélkül egy húzás érvénytelen sorszámot rögzíthetne, és a napi
-       export egy csak-átrendezéses napot kihagyna. */
-    test(`${section.name} — átsorolás: validátor + friss updatedAt`, async () => {
+    /* Az átsorolás (húzás) is módosítás: a sorszámot írja — enélkül egy húzás
+       érvénytelen sorszámot rögzíthetne. */
+    test(`${section.name} — átsorolás: futtatja a séma-validátorokat`, async () => {
         await post(section, "/reorder", {id: section.existing._id, order: 2});
 
         assert.strictEqual(updates.length, 1);
         assert.strictEqual(updates[0].options?.runValidators, true);
-        assert.ok(updates[0].payload.updatedAt instanceof Date);
     });
+
+    /* (3) A VÁLTOZÁS-SZÁMLÁLÓ — mind a négy írás-végponton, a TOKEN tulajdonosáéra
+       és a SZEKCIÓ kulcsára. A törlés a lényeg: azt a régi, időbélyeg-alapú
+       mentés-döntés nem látta, ha senkit nem tolt el. */
+    for (const [operation, body] of [
+        ["létrehozás", () => ["/create", section.createBody]],
+        ["módosítás", () => ["/update", updateBody()]],
+        ["átsorolás", () => ["/reorder", {id: section.existing._id, order: 2}]],
+        ["törlés", () => ["/delete", {id: section.existing._id}]],
+    ]) {
+        test(`${section.name} — ${operation}: lépteti a szekció változás-számlálóját`, async () => {
+            const [path, payload] = body();
+
+            const response = await post(section, path, payload);
+
+            assert.strictEqual(response.status, 200);
+            assert.ok(bumps.length >= 2, `előtte ÉS utána is léptet (léptetések: ${bumps.length})`);
+            for (const bump of bumps) {
+                assert.deepStrictEqual(bump, {user: OWNER, key: "changes." + section.exportName},
+                    "a token tulajdonosáét és a saját szekcióét — nem a törzsben küldött idegenét");
+            }
+        });
+    }
 }

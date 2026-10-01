@@ -28,6 +28,8 @@ const OWNER_QUOTE = {_id: newId(), user: OWNER, ciphertext: "e2ee1.iv.anna", ord
 require.cache[modelPath] = {
     id: modelPath, filename: modelPath, loaded: true,
     exports: {
+        // A változás-számláló kulcsa a szekció neve (l. changes.js sectionKey).
+        exportName: "quotes",
         findById: (id) => Promise.resolve(String(id) === OWNER_QUOTE._id ? OWNER_QUOTE : null),
         findByIdAndDelete: () => Promise.resolve(OWNER_QUOTE),
         findByIdAndUpdate: () => Promise.resolve(OWNER_QUOTE),
@@ -36,7 +38,11 @@ require.cache[modelPath] = {
 };
 require.cache[userModelPath] = {
     id: userModelPath, filename: userModelPath, loaded: true,
-    exports: {findById: async (id) => [OWNER, STRANGER].includes(String(id)) ? userStub(id) : null},
+    exports: {
+        findById: async (id) => [OWNER, STRANGER].includes(String(id)) ? userStub(id) : null,
+        /* A változás-számláló (changes.js) a felhasználón él: minden írás lépteti. */
+        updateOne: async () => ({matchedCount: 1}),
+    },
 };
 
 const auth = require("../../middleware/auth");

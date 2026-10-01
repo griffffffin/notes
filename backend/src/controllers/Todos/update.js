@@ -2,7 +2,8 @@ const router = require("express").Router();
 const Todos = require("../../models/todos");
 const serverError = require("../../serverError");
 const calculatePercentage = require("./functions/calculatePercentage");
-const {shiftForMove, undoShiftForMove, writeItem} = require("../../ordering");
+const {shiftForMove, undoShiftForMove} = require("../../ordering");
+const {writeItem} = require("../../itemWrite");
 const {shiftThenWrite} = require("../orderedWrite");
 
 /* To-do szerkesztése. A tartalom mellett a sorszám is változhat — ilyenkor a
@@ -14,11 +15,11 @@ module.exports = router.post("/", (request, response) => {
     const id = request.body.id;
     const title = request.body.title;
     const order = request.body.order;
-    /* Az updatedAt-et és a runValidators-t a writeItem adja (ordering.js) — egy
-       helyen minden item-írásnak, hogy az időbélyeg egyikből se maradhasson ki, és
-       a módosítás ne kerülje meg a required-eket (a Mongoose a findByIdAndUpdate-nél
-       alapból nem validál). */
-    const save = () => writeItem(Todos, id, {
+    /* A változás-számláló léptetését és a runValidators-t a writeItem adja
+       (itemWrite.js) — egy helyen minden elem-írásnak, hogy a napi mentés egyikről se
+       maradjon le, és a módosítás ne kerülje meg a required-eket (a Mongoose a
+       findByIdAndUpdate-nél alapból nem validál). */
+    const save = () => writeItem(Todos, request.userId, id, {
         title: title,
         tasks: request.body.tasks,
         taskOrder: request.body.taskOrder,
@@ -34,6 +35,8 @@ module.exports = router.post("/", (request, response) => {
     /* Ha a mentés bukik el az eltolás UTÁN, a szomszédok visszakerülnek — enélkül
        ütközés vagy hézag maradna a listában (l. orderedWrite.js). */
     return shiftThenWrite({
+        Model: Todos,
+        userId: request.userId,
         shift: () => shiftForMove(Todos, request.userId, todo.order, order),
         write: save,
         undo: () => undoShiftForMove(Todos, request.userId, todo.order, order, id),

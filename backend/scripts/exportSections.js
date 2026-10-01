@@ -27,13 +27,16 @@ const path = require("path");
 
 const MODELS_DIR = path.join(__dirname, "../src/models");
 
-/* Amit egy exportált szekció modelljétől ELVÁRUNK — mindhármat maga az export
-   használja, és mindhárom hiánya CSENDBEN rontana el valamit, nem hibával:
-   ezért ellenőrizzük itt, a felderítéskor. */
+/* Amit egy exportált szekció modelljétől ELVÁRUNK — mindkettőt maga az export
+   használja, és mindkettő hiánya CSENDBEN rontana el valamit, nem hibával:
+   ezért ellenőrizzük itt, a felderítéskor.
+
+   (Korábban harmadikként az updatedAt is itt állt, mert az export abból döntötte el,
+   volt-e változás. A döntés azóta a felhasználó változás-számlálóján áll — l.
+   src/changes.js és daily-export.js —, az export tehát az updatedAt-et nem olvassa.) */
 const REQUIRED_PATHS = {
     user: "erre szűkít az EXPORT_USER_ID (enélkül idegen adat is a fájlba kerülne)",
     order: "erre rendez a sort(\"user order\") — enélkül a napi fájlok sorrendje esetleges, és nem diffelhetők",
-    updatedAt: "ebből dönti el az export, volt-e aznapi módosítás — enélkül SOHA nem születne fájl"
 };
 
 /* Egy modell nyilatkozatának értelmezése: szekció-leíró objektum, vagy `null`,

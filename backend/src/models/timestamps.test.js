@@ -1,10 +1,12 @@
 /* Az IDŐBÉLYEGEK szabálya: minden modellnek KÖTELEZŐ, magától nem üresedő
    updatedAt-je van.
 
-   Miért kap ez saját hálót? Mert a napi export (backend/scripts/daily-export.js)
-   az updatedAt-ből dönti el, volt-e aznap módosítás. Egy hiányzó időbélyeg nem
-   okoz hibát sehol: a szkript lefut, csak épp NEM ír fájlt — egy nap csendben
-   kimarad a mentésből, és ez csak akkor derül ki, amikor visszaállítani kellene.
+   Miért kap ez saját hálót? Mert egy hiányzó időbélyeg nem okoz hibát sehol, csak
+   hazudik: a dokumentum nem mondja meg, mikor módosult utoljára. Korábban a napi
+   mentés is ebből döntött (és egy üres időbélyeg egy egész napot kihagyatott
+   volna) — ma már a felhasználó változás-számlálójából dönt (src/changes.js), az
+   updatedAt-et pedig az E2EE-menet F3a fázisa vezeti ki (E2EE.md 6.3/D7). Addig,
+   amíg a mező él, ez a háló tartja hitelesnek.
 
    A createdAt viszont MÁR NEM egységes: a to-dónál nyílt, KÖTELEZŐ oszlop, az
    idézetnél az E2EE-átállással a TITKOSÍTOTT tartalmi blobba költözött (a kliens
@@ -36,7 +38,7 @@ for (const [name, Model, body, hasCreatedAt] of MODELS) {
         if (hasCreatedAt) assert.ok(document.createdAt instanceof Date);
     });
 
-    test(`${name}: az updatedAt KIÜRÍTÉSE érvénytelen (a napi export erre épül)`, () => {
+    test(`${name}: az updatedAt KIÜRÍTÉSE érvénytelen (a mező nem hazudhat üresen)`, () => {
         const document = new Model({...body, updatedAt: null});
 
         const error = document.validateSync();

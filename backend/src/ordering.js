@@ -10,34 +10,17 @@
    Quotes-ot és minden jövőbeli szekciót, feltéve, hogy van {user, order} mezőjük
    — és van rájuk {user: 1, order: 1} index, amire ezek a szűrők épülnek.
 
-   Az updatedAt-et MINDEN eltolt dokumentumon frissítjük. Ez szándékos: a napi
-   export ez alapján dönti el, változott-e valami az előző napon, egy eltolt
-   sorszám pedig valódi változás — enélkül egy csak-átrendezéses nap kimaradna a
-   mentésből.
+   Az eltolt dokumentumok updatedAt-jét is frissítjük: amíg a mező él (az E2EE-menet
+   F3a fázisa vezeti ki, E2EE.md 6.3/D7), egy eltolt sorszám valódi módosítás, és
+   az időbélyeg ne hazudjon. A napi mentés MÁR NEM ebből dönt, hanem a
+   felhasználó változás-számlálójából (changes.js) — azt az eltolást kísérő írás
+   lépteti (controllers/orderedWrite.js, createOnce.js).
 
    A függvények a Mongoose updateMany PROMISE-át adják vissza; a hibát a hívó
    kezeli (a saját serverError-kontextusával, hogy a naplóban látszódjon, melyik
    végpont melyik lépésén hasalt el a kérés). */
 
 const touch = (increment) => ({$inc: {order: increment}, $set: {updatedAt: new Date()}});
-
-/* EGY ELEM SAJÁT ÍRÁSA — a tartalom/sorszám mellett az updatedAt-et IS bumpolja,
-   és futtatja a séma-validátorokat. A `touch()` PÁRJA: az a SZOMSZÉDOKAT frissíti
-   (updateMany, sorszám-eltoláskor), ez a MOZGATOTT vagy SZERKESZTETT elemet magát.
-   A kettő együtt teszi az updatedAt-invariánst EGY modulba: az item-írás (update,
-   reorder) sehol máshol nem hív nyers findByIdAndUpdate-et, tehát az időbélyeg
-   egyik írás-útból sem maradhat ki. A napi export ebből dönti el, volt-e aznapi
-   módosítás (l. scripts/exportSections.js); egy elfelejtett bump NÉMÁN kihagyná az
-   elemet a mentésből — a kihagyás ellen a controllerek update/reorder útjának
-   derived forrás-szkenje őrködik (itemWriteFreshness.test.js: nincs nyers
-   update-write a controllerekben).
-
-   A `runValidators` szintén itt, egy helyen: a findByIdAndUpdate alapból NEM
-   futtatja a séma-validátorokat (nem tölti be a dokumentumot, csak parancsot küld),
-   így a required-eket egy módosítás megkerülné — ezt is a writeContract.test.js és
-   az egy-helyen-tartás zárja ki. */
-const writeItem = (Model, id, fields) =>
-    Model.findByIdAndUpdate(id, {...fields, updatedAt: new Date()}, {runValidators: true});
 
 /* BESZÚRÁS a megadott sorszámra: a helyen álló ÉS a fölötte lévők (>=) eggyel
    lejjebb csúsznak, hogy felszabaduljon a hely. A $gte (nem $gt) a lényeg: az
@@ -143,4 +126,4 @@ const lastOrder = (Model, userId) =>
         .then((documents) => documents.length ? documents[0].order : 0);
 
 module.exports = {shiftForInsert, shiftForDelete, shiftForMove,
-    undoShiftForDelete, undoShiftForMove, lastOrder, writeItem};
+    undoShiftForDelete, undoShiftForMove, lastOrder};

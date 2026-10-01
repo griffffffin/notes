@@ -34,9 +34,17 @@
    HA A TOLÁS BUKIK EL a sikeres beszúrás után, visszavesszük a beszúrást. Enélkül
    két elem maradna ugyanazon a sorszámon, ami rosszabb, mint egy hézag: a
    rendezés és a húzás is ebből dolgozik. A visszavétel maga is elbukhat — akkor
-   marad az ütközés, de ennél többet tranzakció nélkül nem tehetünk. */
+   marad az ütközés, de ennél többet tranzakció nélkül nem tehetünk.
+
+   A VÁLTOZÁS-SZÁMLÁLÓ (changes.js) a beszúrást ÉS a tolást EGYÜTT fogja közre: ha
+   csak a beszúrást fogná, egy éppen a kettő között futó napi mentés olyan
+   pillanatképet rögzíthetne, amelyben az új elem és egy régi ugyanazon a sorszámon
+   áll — és utána semmi nem léptetne, ami a következő mentést kikényszerítené. Az
+   ismételt (már létrejött) kérés is léptet: a mentés legfeljebb egy fölösleges
+   fájlt ír, de egy valódi létrehozás nem maradhat számolatlan. */
 
 const {findOwned} = require("../ownership");
+const {countChanges} = require("../changes");
 
 const DUPLICATE_KEY = 11000;
 
@@ -50,7 +58,11 @@ const DUPLICATE_KEY = 11000;
  * @param shift     a beszúrási eltolás (ordering.js `shiftForInsert`)
  * @returns a létrehozás megtörtént-e MOST (false = már korábban létrejött)
  */
-async function createOnce({Model, userId, order, document, shift}) {
+function createOnce({Model, userId, order, document, shift}) {
+    return countChanges(Model, userId, () => insertThenShift({Model, userId, order, document, shift}));
+}
+
+async function insertThenShift({Model, userId, order, document, shift}) {
     let saved;
     try {
         saved = await new Model(document).save();

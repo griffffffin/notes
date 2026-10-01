@@ -1,7 +1,8 @@
 const router = require("express").Router();
 const Quotes = require("../../models/quotes");
 const serverError = require("../../serverError");
-const {shiftForMove, undoShiftForMove, writeItem} = require("../../ordering");
+const {shiftForMove, undoShiftForMove} = require("../../ordering");
+const {writeItem} = require("../../itemWrite");
 const {shiftThenWrite} = require("../orderedWrite");
 
 /* Egy idézet átsorolása (a lista húzása). A TULAJDON-ellenőrzést a route-lánc
@@ -22,8 +23,10 @@ module.exports = router.post("/", (request, response) => {
     /* Ha a sorszám írása bukik el az eltolás UTÁN, a szomszédok visszakerülnek —
        enélkül ütközés vagy hézag maradna a listában (l. orderedWrite.js). */
     return shiftThenWrite({
+        Model: Quotes,
+        userId: request.userId,
         shift: () => shiftForMove(Quotes, request.userId, quote.order, order),
-        write: () => writeItem(Quotes, id, {order: order}),
+        write: () => writeItem(Quotes, request.userId, id, {order: order}),
         undo: () => undoShiftForMove(Quotes, request.userId, quote.order, order, id),
     })
         .then(() => response.json("Sorrend frissítve."))

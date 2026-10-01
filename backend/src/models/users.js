@@ -31,6 +31,24 @@ const Users = mongoose.model("Users", new Schema({
         default: 0,
         required: true
     },
+    /* A SZEKCIÓNKÉNTI VÁLTOZÁS-SZÁMLÁLÓ (l. changes.js): minden elem-írás —
+       létrehozás, módosítás, átsorolás, TÖRLÉS — lépteti a saját szekciójáét. A kulcs
+       a szekció neve (Model.exportName: "to-dos", "quotes"). A napi mentés ebből
+       dönti el, változott-e egy szekció a legutóbbi mentése óta
+       (scripts/daily-export.js).
+
+       MAP, nem szekciónként felsorolt almezők. Egy kézi mezőlista egy új szekciónál
+       elfelejthető volna — és akkor nem hiba keletkezne, hanem a `strict` séma a fel
+       nem sorolt kulcs `$inc`-jét NÉMÁN eldobná: a számláló nem mozdulna, és az új
+       szekció mentése elmaradna. A Map bármely kulcsot számként fogad.
+
+       Nem `required`, és alapértéke sincs: a mező nélkül született (régebbi) fiók
+       számlálói 0-nak számítanak (a mentés így olvassa), az első `$inc` pedig
+       létrehozza őket. */
+    changes: {
+        type: Map,
+        of: Number
+    },
     /* A PISZKOZAT-TITKOSÍTÁS KULCSA — 32 véletlen bájt base64-ben. A miértje (mit
        véd, mit nem, és miért lustán születik) a draftKey.js élén.
 

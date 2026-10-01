@@ -59,12 +59,11 @@ const todoSchema = new Schema({
         default: Date.now,
         required: true
     },
-    /* KÖTELEZŐ, nem csak alapértelmezett: a napi export ebből dönti el, volt-e
-       aznap módosítás (backend/scripts/daily-export.js). Ha egyetlen dokumentumon
-       is üresen maradhatna, egy nap CSENDBEN kimaradna a mentésből — a szkript
-       nem hibázna, csak nem írna fájlt. Ugyanez a szabály minden szekcióban:
-       ahol a felhasználó adata van, ott napi export van, ahhoz pedig hiteles
-       updatedAt kell. */
+    /* Az utolsó módosítás ideje — a writeItem (itemWrite.js) minden módosításnál
+       bumpolja. A napi mentés MÁR NEM ebből dönti el, volt-e változás (a törlést nem
+       látta), hanem a felhasználó szekciónkénti változás-számlálójából (changes.js).
+       A mezőt az E2EE-menet F3a fázisa vezeti ki (E2EE.md 6.3/D7); addig kötelező
+       marad, hogy egyetlen dokumentumon se hazudhasson üresen. */
     updatedAt: {
         type: Date,
         default: Date.now,

@@ -34,11 +34,17 @@ Quotes.updateMany = (filter, update) => { updateManyCalls.push({filter, update})
    ebből veszi az eltolásból kizárandó azonosítót (l. controllers/createOnce.js),
    tehát egy üres promise itt nem a valóságot mintázná. */
 Quotes.prototype.save = function () { return Promise.resolve(this); };
+// A változás-számláló kulcsa a szekció neve (l. changes.js sectionKey).
+Quotes.exportName = "quotes";
 
 require.cache[modelPath] = {id: modelPath, filename: modelPath, loaded: true, exports: Quotes};
 require.cache[userModelPath] = {
     id: userModelPath, filename: userModelPath, loaded: true,
-    exports: {findById: async (id) => String(id) === OWNER ? userStub(id) : null},
+    exports: {
+        findById: async (id) => String(id) === OWNER ? userStub(id) : null,
+        /* A változás-számláló (changes.js) a felhasználón él: minden írás lépteti. */
+        updateOne: async () => ({matchedCount: 1}),
+    },
 };
 
 const auth = require("../../middleware/auth");

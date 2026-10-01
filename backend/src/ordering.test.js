@@ -83,9 +83,9 @@ test("mozgatás ugyanoda: NINCS adatbázis-hívás (nem írunk fölöslegesen)",
     assert.strictEqual(Model.calls.length, 0);
 });
 
-/* A szomszédok updatedAt-je is frissül. Ez nem kozmetika: a napi export ebből
-   dönti el, volt-e változás az előző napon — enélkül egy csak-átrendezéses nap
-   kimaradna a mentésből. */
+/* A szomszédok updatedAt-je is frissül: egy eltolt sorszám valódi módosítás, és
+   amíg a mező él (az F3a vezeti ki, E2EE.md 6.3/D7), az időbélyeg ne hazudjon. (A
+   napi mentés már nem ebből dönt, hanem a változás-számlálóból — l. changes.js.) */
 test("minden eltolás frissíti az érintettek updatedAt-jét", async () => {
     const Model = mockModel();
 

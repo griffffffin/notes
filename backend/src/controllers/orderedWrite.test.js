@@ -7,12 +7,25 @@
    a művelet nem sikerült. */
 const test = require("node:test");
 const assert = require("node:assert");
+
+/* A változás-számláló (changes.js) a felhasználó dokumentumán él: a Users modell
+   pótléka a léptetést ugyanabba a naplóba jegyzi, mint a lépéseket — így látszik,
+   hogy a számlálás az EGÉSZ párt fogja közre. */
+let currentLog = [];
+const userModelPath = require.resolve("../models/users");
+require.cache[userModelPath] = {
+    id: userModelPath, filename: userModelPath, loaded: true,
+    exports: {updateOne: () => { currentLog.push("léptetés"); return Promise.resolve({matchedCount: 1}); }},
+};
 const {shiftThenWrite} = require("./orderedWrite");
 
 const steps = () => {
     const log = [];
+    currentLog = log;
     return {
         log,
+        Model: {exportName: "quotes"},
+        userId: "507f1f77bcf86cd799439011",
         shift: () => { log.push("eltolás"); return Promise.resolve(); },
         write: () => { log.push("írás"); return Promise.resolve("kész"); },
         undo: () => { log.push("visszavétel"); return Promise.resolve(); },
@@ -25,7 +38,7 @@ test("sikeres írásnál NINCS visszavétel, és az eredmény a hívóé", async
     const result = await shiftThenWrite(s);
 
     assert.strictEqual(result, "kész");
-    assert.deepStrictEqual(s.log, ["eltolás", "írás"]);
+    assert.deepStrictEqual(s.log, ["léptetés", "eltolás", "írás", "léptetés"]);
 });
 
 test("elbukott írás után VISSZAVESZI az eltolást", async () => {
@@ -34,7 +47,9 @@ test("elbukott írás után VISSZAVESZI az eltolást", async () => {
 
     await assert.rejects(shiftThenWrite(s), {message: "adatbázis"});
 
-    assert.deepStrictEqual(s.log, ["eltolás", "írás", "visszavétel"]);
+    /* A második léptetés a visszavétel UTÁN jön: ha egy napi mentés épp a félbemaradt
+       állapotot rögzítené, a későbbi léptetés miatt a következő újra lefut. */
+    assert.deepStrictEqual(s.log, ["léptetés", "eltolás", "írás", "visszavétel", "léptetés"]);
 });
 
 test("az EREDETI hiba megy tovább, nem a visszavételé", async () => {
@@ -55,5 +70,5 @@ test("ha az ELTOLÁS bukik el, nincs mit visszavenni", async () => {
 
     await assert.rejects(shiftThenWrite(s), {message: "eltolás bukott"});
 
-    assert.deepStrictEqual(s.log, ["eltolás"]);
+    assert.deepStrictEqual(s.log, ["léptetés", "eltolás", "léptetés"]);
 });

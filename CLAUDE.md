@@ -123,8 +123,12 @@ elmaradt átvezetés.
 ## Biztonsági mentés (KÉSZ, 2026-07-11)
 
 - Napi **JSON**-export éjfélkor (`notes-export.timer` → `backend/scripts/daily-export.js`);
-  az ELŐZŐ napot vizsgálja, csak ha volt módosítás; retenció: szekciónként a 30
-  legfrissebb FÁJL (`RETENTION_COUNT`) — nem 30 nap, mert módosítás nélküli napon
+  egy szekció akkor kap új fájlt, ha a **legutóbbi mentése óta változott**: ezt a
+  felhasználók szekciónkénti változás-számlálója mondja meg (`users.changes`,
+  `backend/src/changes.js` — minden írás lépteti, a TÖRLÉS is), a legutóbb mentett
+  értéket a mentés-könyvtár `.export-state` fájlja őrzi. (Korábban az `updatedAt`-ből
+  döntött, és a senkit el nem toló törlést nem látta.) Retenció: szekciónként a 30
+  legfrissebb FÁJL (`RETENTION_COUNT`) — nem 30 nap, mert változás nélküli napon
   nem születik fájl, így 30 mentés ennél hosszabb időszakot is átfoghat;
   cél: `/opt/backups/notes/daily/`
 - **A mentendő szekciók a MODELLEKBŐL derülnek ki**, nincs kézi lista: minden

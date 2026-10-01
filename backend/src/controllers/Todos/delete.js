@@ -3,6 +3,7 @@ const Todos = require("../../models/todos");
 const serverError = require("../../serverError");
 const {shiftForDelete, undoShiftForDelete} = require("../../ordering");
 const {shiftThenWrite} = require("../orderedWrite");
+const {deleteItem} = require("../../itemWrite");
 
 /* To-do törlése: a törölt fölöttiek eggyel feljebb csúsznak, hogy ne maradjon
    lyuk a sorszámokban. A TULAJDON-ellenőrzést a route-lánc requireOwnership
@@ -17,8 +18,10 @@ module.exports = router.post("/", (request, response) => {
     /* A visszavétel az eltolás TULAJDONSÁGA (l. ordering.js): ha a törlés maga
        bukik el, a feljebb csúszott szomszédok visszakerülnek. */
     return shiftThenWrite({
+        Model: Todos,
+        userId: request.userId,
         shift: () => shiftForDelete(Todos, request.userId, todo.order),
-        write: () => Todos.findByIdAndDelete(id),
+        write: () => deleteItem(Todos, request.userId, id),
         undo: () => undoShiftForDelete(Todos, request.userId, todo.order, id),
     })
         .then(() => response.json(todo.title + " törölve."))

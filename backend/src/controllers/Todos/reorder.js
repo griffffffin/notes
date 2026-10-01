@@ -1,7 +1,8 @@
 const router = require("express").Router();
 const Todos = require("../../models/todos");
 const serverError = require("../../serverError");
-const {shiftForMove, undoShiftForMove, writeItem} = require("../../ordering");
+const {shiftForMove, undoShiftForMove} = require("../../ordering");
+const {writeItem} = require("../../itemWrite");
 const {shiftThenWrite} = require("../orderedWrite");
 
 /* Egyetlen to-do átsorolása — a főoldali húzás ezt hívja. A TULAJDON-ellenőrzést
@@ -26,8 +27,10 @@ module.exports = router.post("/", (request, response) => {
     /* Ha a sorszám írása bukik el az eltolás UTÁN, a szomszédok visszakerülnek —
        enélkül ütközés vagy hézag maradna a listában (l. orderedWrite.js). */
     return shiftThenWrite({
+        Model: Todos,
+        userId: request.userId,
         shift: () => shiftForMove(Todos, request.userId, todo.order, order),
-        write: () => writeItem(Todos, id, {order: order}),
+        write: () => writeItem(Todos, request.userId, id, {order: order}),
         undo: () => undoShiftForMove(Todos, request.userId, todo.order, order, id),
     })
         .then(() => response.json("Sorrend frissítve."))

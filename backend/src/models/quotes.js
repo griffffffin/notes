@@ -10,7 +10,7 @@ const {publicJsonTransform} = require("../publicJson");
    AES-256-GCM borítékba (frontend/src/e2ee/content.ts) sorosítja őket, és az a
    `ciphertext` mező érkezik. A szerver a nyílt szöveget SOHA nem látja (E2EE.md 3–4.
    szakasz). Nyílt marad, ami a szervernek funkcionálisan kell: a tulajdonos (`user`),
-   a sorrend (`order`), és az időbélyegek (a napi export delta-döntése). A `createdAt`
+   a sorrend (`order`), és az updatedAt (az F3a vezeti ki, E2EE.md 6.3/D7). A `createdAt`
    a BLOBBA költözött (a kliens állítja), tehát itt nincs többé oszlopa. */
 const quoteSchema = new Schema({
     /* A tulajdonos azonosítója SZÖVEGKÉNT, nem ObjectId-ref-ként — ugyanabból az
@@ -38,11 +38,11 @@ const quoteSchema = new Schema({
         // Mint a to-dónál: a sorszám 1-től indul, második védvonal a middleware mögött.
         min: 1
     },
-    /* KÖTELEZŐ, mint a to-dónál (models/todos.js): a napi export ebből dönti el,
-       volt-e aznap módosítás — üresen maradó updatedAt egy egész napot kihagyatna
-       a mentésből, némán. NYÍLT marad (a delta-szinkron ezen áll, l. E2EE.md 4.). A
-       `createdAt` ezzel szemben a titkosított blobba került (csak megjelenítés kell
-       hozzá, elrejtése ingyen). */
+    /* Az utolsó módosítás ideje, mint a to-dónál (models/todos.js). A napi mentés MÁR
+       NEM ebből dönt, hanem a változás-számlálóból (changes.js); a mezőt az F3a
+       vezeti ki (E2EE.md 6.3/D7) — addig nyílt és kötelező. A `createdAt` ezzel
+       szemben a titkosított blobba került (csak megjelenítés kell hozzá, elrejtése
+       ingyen). */
     updatedAt: {
         type: Date,
         default: Date.now,

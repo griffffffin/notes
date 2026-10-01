@@ -26,7 +26,7 @@ const Users = require("../src/models/users");
    ezt a `schema.path()` utánzása adja. A nyilatkozat SZÓRÁSSAL kerül be, hogy a
    "semmit nem mond magáról" eset (üres objektum) valóban hiányzó saját
    tulajdonság legyen, ne `undefined` értékű. */
-function fakeModel(declaration, fields = ["user", "order", "updatedAt"]) {
+function fakeModel(declaration, fields = ["user", "order"]) {
     return {
         ...declaration,
         schema: {path: (name) => (fields.includes(name) ? {} : undefined)}
@@ -128,13 +128,12 @@ test("az útvonalat tartalmazó előtag hibát okoz", () => {
     }
 });
 
-/* A három mező, amire maga az export épül. Mindhárom hiánya CSENDBEN rontana:
-   user nélkül idegen adat kerülne a fájlba, order nélkül esetleges a sorrend,
-   updatedAt nélkül pedig SOHA nem születne fájl (a módosítás-vizsgálat mindig
-   nullát találna) — utóbbi pont az a néma adatvesztés, ami ellen az egész
-   nyilatkozat készült. */
-test("a hiányzó export-mezők (user, order, updatedAt) hibát okoznak", () => {
-    const allFields = ["user", "order", "updatedAt"];
+/* A két mező, amire maga az export épül. Mindkettő hiánya CSENDBEN rontana: user
+   nélkül idegen adat kerülne a fájlba, order nélkül esetleges a sorrend. (Az
+   updatedAt-et az export már nem olvassa — a döntése a változás-számlálón áll,
+   l. src/changes.js.) */
+test("a hiányzó export-mezők (user, order) hibát okoznak", () => {
+    const allFields = ["user", "order"];
 
     for (const missing of allFields) {
         const fields = allFields.filter((field) => field !== missing);

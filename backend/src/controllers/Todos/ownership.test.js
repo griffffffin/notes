@@ -30,6 +30,8 @@ const OWNER_LIST = {_id: newId(), user: OWNER, title: "Anna listája", order: 1}
 require.cache[modelPath] = {
     id: modelPath, filename: modelPath, loaded: true,
     exports: {
+        // A változás-számláló kulcsa a szekció neve (l. changes.js sectionKey).
+        exportName: "to-dos",
         findById: (id) => Promise.resolve(String(id) === OWNER_LIST._id ? OWNER_LIST : null),
         findByIdAndDelete: () => Promise.resolve(OWNER_LIST),
         updateMany: () => Promise.resolve({}),
@@ -42,6 +44,8 @@ require.cache[userModelPath] = {
     id: userModelPath, filename: userModelPath, loaded: true,
     exports: {
         findById: async (id) => [OWNER, STRANGER].includes(String(id)) ? userStub(id) : null,
+        /* A változás-számláló (changes.js) a felhasználón él: minden írás lépteti. */
+        updateOne: async () => ({matchedCount: 1}),
     },
 };
 

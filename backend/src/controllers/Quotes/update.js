@@ -1,7 +1,8 @@
 const router = require("express").Router();
 const Quotes = require("../../models/quotes");
 const serverError = require("../../serverError");
-const {shiftForMove, undoShiftForMove, writeItem} = require("../../ordering");
+const {shiftForMove, undoShiftForMove} = require("../../ordering");
+const {writeItem} = require("../../itemWrite");
 const {shiftThenWrite} = require("../orderedWrite");
 
 /* Idézet szerkesztése. A TARTALOM a kliens által titkosított `ciphertext`
@@ -13,9 +14,9 @@ module.exports = router.post("/", (request, response) => {
     const quote = request.item;
     const id = request.body.id;
     const order = request.body.order;
-    // Az updatedAt-et és a runValidators-t a writeItem adja (ordering.js) — egy
-    // helyen minden item-írásnak, hogy az időbélyeg egyikből se maradhasson ki.
-    const save = () => writeItem(Quotes, id, {
+    // A változás-számláló léptetését és a runValidators-t a writeItem adja
+    // (itemWrite.js) — egy helyen minden elem-írásnak, hogy egyikből se maradhasson ki.
+    const save = () => writeItem(Quotes, request.userId, id, {
         ciphertext: request.body.ciphertext, order: order,
     }).then(() => response.json("Idézet frissítve."));
 
@@ -24,6 +25,8 @@ module.exports = router.post("/", (request, response) => {
     /* Ha a mentés bukik el az eltolás UTÁN, a szomszédok visszakerülnek — enélkül
        ütközés vagy hézag maradna a listában (l. orderedWrite.js). */
     return shiftThenWrite({
+        Model: Quotes,
+        userId: request.userId,
         shift: () => shiftForMove(Quotes, request.userId, quote.order, order),
         write: save,
         undo: () => undoShiftForMove(Quotes, request.userId, quote.order, order, id),
