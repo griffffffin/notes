@@ -17,8 +17,8 @@
 
    MIÉRT KELL EZ A SZKRIPT. Mert a szabály korábban MEGSÉRÜLHETETT (a sűrű
    sorszámozásnál a megkettőzött létrehozás ütközést és hézagot hagyott, mérve
-   2026-08-21), és mert a ritka sorszámozásra átállás előtt és után is tudni kell,
-   ép-e az adat.
+   2026-08-21), és mert a ritka sorszámozásra átállás (scripts/spread-ordering.js)
+   előtt és után is tudni kell, ép-e az adat.
 
    Ez a szkript CSAK OLVAS. Nem javít semmit: egy néma automatikus beavatkozás pont az,
    amit ez a projekt kerül.

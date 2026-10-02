@@ -3,7 +3,8 @@
   "entry": [
     "src/**/*.test.js",
     "scripts/daily-export.js",
-    "scripts/check-ordering.js"
+    "scripts/check-ordering.js",
+    "scripts/spread-ordering.js"
   ],
   "project": [
     "src/**/*.js",

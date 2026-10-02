@@ -38,6 +38,17 @@ function matches(document, filter) {
     });
 }
 
+/* A vetítés (projection) — a Mongo szabálya szerint: a felsorolt mezők, és az `_id`
+   ALAPBÓL MINDIG, hacsak a vetítés kimondottan ki nem zárja (`_id: 0`). Egy `{user: 1,
+   order: 1}` vetítés tehát azonosítót is ad — a pótlék korábban nem adott, és egy így
+   olvasó kód (scripts/spread-ordering.js) azonosító nélkül írt volna, csak a teszten. */
+function project(document, projection) {
+    const fields = Object.keys(projection).filter((field) => projection[field]);
+    const withId = projection._id === undefined || Boolean(projection._id);
+    const keys = withId && !fields.includes("_id") ? ["_id", ...fields] : fields;
+    return Object.fromEntries(keys.map((field) => [field, document[field]]));
+}
+
 const compareBy = (spec) => (first, second) => {
     for (const [field, direction] of Object.entries(spec)) {
         const a = field === "_id" ? String(first[field]) : first[field];
@@ -67,9 +78,7 @@ function memoryModel(documents = [], {exportName = "quotes", modelName = "Memory
                 let rows = state.filter((document) => matches(document, filter));
                 if (sortSpec) rows = [...rows].sort(compareBy(sortSpec));
                 if (limitCount !== null) rows = rows.slice(0, limitCount);
-                return rows.map((document) => (projection
-                    ? Object.fromEntries(Object.keys(projection).map((field) => [field, document[field]]))
-                    : {...document}));
+                return rows.map((document) => (projection ? project(document, projection) : {...document}));
             },
         };
         return query;
