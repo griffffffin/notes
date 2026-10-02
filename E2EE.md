@@ -362,11 +362,13 @@ nélkül"-ről „szigorúan rendezett `(order, _id)`"-re vált.
     vége, különben az eleje). A pozíció miatt mentés nem bukik el.
   - *Az átállítás a rangból számol* (`scripts/spread-ordering.js`, alapból száraz, `--write`):
     egy második futtatás ugyanazt a rangot, tehát ugyanazt az értéket kapja, és nem ír semmit.
-  - *Mérve (FerretDB a Pi-n, idézet-alakkal; a teljes kérés):* létrehozás/húzás/léptető
-    10k-n és 50k-n is ~45–60 ms (a sűrű sorszámozásnál az első helyre beszúrás 12 s / 60 s
-    volt); helyben hagyó húzás 17 ms; törlés 24 ms; elavult horgony (rendezett lekérdezés)
-    0,11 / 0,40 s; a szerkesztő azonosító-listája 0,44 / 2,3 s; az átállítás 10k-n ~10 s,
-    50k-n ~55 s. A véletlen műveletsor (beszúrás, húzás, léptető, törlés, elavult horgony,
+  - *Mérve (FerretDB a Pi-n, idézet-alakkal, a teljes kérés; mediánok 10k / 50k elemen, a
+    véglegesített kóddal):* létrehozás/húzás/léptető 45–49 / 46–61 ms (a legnagyobb mért érték
+    171 ms; egy korábbi futásban az első beszúrás egyszer 1,8 s volt — nem ismétlődött, az oka
+    nincs kivizsgálva); a sűrű sorszámozásnál az első helyre beszúrás 12 s / 60 s volt.
+    Helyben hagyó húzás 19 / 19 ms; törlés 26 / 22 ms; elavult horgony (rendezett lekérdezés)
+    0,11 / 0,40 s; a szerkesztő azonosító-listája 0,42 / 2,1 s; az átállítás 10 / 53 s. A
+    véletlen műveletsor (beszúrás, húzás, léptető, törlés, elavult horgony,
     újraosztást kényszerítő beszúrás) valódi FerretDB-n minden lépés után a szándék szerinti
     sorrendet adta.
 - *Alternatíva:* **tört-rang szövegként** (fractional indexing): soha nincs újraosztás, de a

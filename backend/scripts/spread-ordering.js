@@ -40,9 +40,10 @@ const {discoverSections} = require("./exportSections");
 const {GAP, compareItems, orderPreservingSequence} = require("../src/ordering");
 const {countChanges} = require("../src/changes");
 
-/* Egy rendezett bulkWrite ennyi írást visz. MÉRVE (FerretDB a Pi-n): a rendezett
-   bulkWrite ~1 ms/elem, 50 000 elemnél ~50 s az átállítás; a köteg mérete a
-   memóriát és a kérés méretét korlátozza, a sebességet alig. */
+/* Egy rendezett bulkWrite ennyi írást visz. MÉRVE (FerretDB a Pi-n, idézet-alakú
+   elemekkel, ezzel a szkripttel): az átállítás 10 000 elemen 10 s, 50 000-en 53 s —
+   ~1 ms/elem. A köteg mérete a memóriát és egy kérés méretét korlátozza; hogy a
+   sebességre hogyan hat, azt nem mértük. */
 const BATCH = 500;
 
 /* Rangsorolható-e a lista: minden elemnek véges szám a sorszáma. A hibás elemek

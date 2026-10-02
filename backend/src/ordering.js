@@ -45,7 +45,7 @@ const ORDER_LIMIT = 2 ** 52;
    a szélességétől (50 000 elemnél GAP-nyi ablak 31,1 ms, 16·GAP-nyi 31,7 ms) — tehát a
    széles első ablak INGYEN van, és ritkán üres: átlát a mozgatott elemen (ami a szomszéd
    helyén állhat) és néhány törölt elem hézagán is. Ha mégis üres, a „van-e túl?” kérdés
-   jön — az sok találatnál LINEÁRIS (50 000 elemnél ~110 ms), ezért érdemes elkerülni. */
+   jön — az sok találatnál LINEÁRIS (50 000 elemnél 82–119 ms), ezért érdemes elkerülni. */
 const NEIGHBOR_WINDOW = 64 * GAP;
 
 /* Az újraosztás akkor elég, ha ennyi tér jut két elem közé. 2^12: utána ugyanoda még

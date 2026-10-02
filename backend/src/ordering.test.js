@@ -292,7 +292,7 @@ test("a lista VÉGÉRE: egy ablak és egy „van-e túl?” kérdés — nem dup
 test("ha a MOZGATOTT elem áll a szomszéd helyén, egyetlen (széles) ablak elég", async () => {
     /* A mozgatott elem a saját szomszédai közül kimarad — ha épp a horgony mögött áll, egy
        keskeny ablak üresnek látszana, és a drága „van-e túl?” kérdés jönne (mérve: 50 000
-       elemnél ~110 ms). A széles első ablak ugyanannyiba kerül, és átlát rajta. */
+       elemnél 82–119 ms). A széles első ablak ugyanannyiba kerül, és átlát rajta. */
     const Model = memoryModel(items([GAP, 2 * GAP, 3 * GAP]));
     const moving = Model.state[1];
 
