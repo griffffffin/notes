@@ -19,23 +19,21 @@ process.env.JWT_SECRET = "teszt-titok-csak-a-teszthez";
 const modelPath = require.resolve("../../models/quotes");
 const userModelPath = require.resolve("../../models/users");
 const newId = () => new mongoose.Types.ObjectId().toString();
+const {memoryModel} = require("../../test/memoryModel");
+const {GAP} = require("../../ordering");
 const OWNER = newId();
 const STRANGER = newId();
 const MISSING_ID = newId();
 // A tartalom titkosított boríték; a szerver csak tárolja/visszaadja.
-const OWNER_QUOTE = {_id: newId(), user: OWNER, ciphertext: "e2ee1.iv.anna", order: 1};
+const OWNER_QUOTE = {_id: newId(), user: OWNER, ciphertext: "e2ee1.iv.anna", order: GAP};
 
-require.cache[modelPath] = {
-    id: modelPath, filename: modelPath, loaded: true,
-    exports: {
-        // A változás-számláló kulcsa a szekció neve (l. changes.js sectionKey).
-        exportName: "quotes",
-        findById: (id) => Promise.resolve(String(id) === OWNER_QUOTE._id ? OWNER_QUOTE : null),
-        findByIdAndDelete: () => Promise.resolve(OWNER_QUOTE),
-        findByIdAndUpdate: () => Promise.resolve(OWNER_QUOTE),
-        updateMany: () => Promise.resolve({}),
-    },
-};
+/* VÉGREHAJTÓ memóriamodell (test/memoryModel.js), minden teszt előtt újratöltve. */
+const QuotesModel = memoryModel([], {exportName: "quotes"});
+test.beforeEach(() => {
+    QuotesModel.state.length = 0;
+    QuotesModel.state.push({...OWNER_QUOTE});
+});
+require.cache[modelPath] = {id: modelPath, filename: modelPath, loaded: true, exports: QuotesModel};
 require.cache[userModelPath] = {
     id: userModelPath, filename: userModelPath, loaded: true,
     exports: {
@@ -65,17 +63,15 @@ app.use("/update", requireOwnership(Quotes), update);
 app.use("/delete", requireOwnership(Quotes), deleteQuote);
 app.use("/reorder", requireOwnership(Quotes), reorder);
 
-const editBody = {id: OWNER_QUOTE._id, ciphertext: "e2ee1.iv.upd", order: 1};
+const editBody = {id: OWNER_QUOTE._id, ciphertext: "e2ee1.iv.upd"};
 
-test("a szerkesztő-betöltés (/edit) a tulajdonosnak kiadja a borítékot ÉS a sorszámot", async () => {
+test("a szerkesztő-betöltés (/edit) a tulajdonosnak CSAK a borítékot adja ki", async () => {
     const response = await request(app).post("/edit").set("Cookie", sessionCookieFor(OWNER)).send({id: OWNER_QUOTE._id});
     assert.strictEqual(response.status, 200);
-    // A titkosított boríték — ezt fejti a kliens a mesterkulccsal.
-    assert.strictEqual(response.body.ciphertext, "e2ee1.iv.anna");
-    // A szerkesztőnek a sorszám (a sorszám-választó kezdőértéke) is kell.
-    assert.strictEqual(response.body.order, 1);
-    // A user-id itt SEM szivárog (whitelist).
-    assert.strictEqual(response.body.user, undefined);
+    /* A titkosított boríték — ezt fejti a kliens a mesterkulccsal. A sorszám NEM megy
+       ki: a szerkesztő a pozíciót a rendezett azonosító-listából számolja (readOrder.js),
+       és a user-id sem (whitelist). */
+    assert.deepStrictEqual(response.body, {ciphertext: "e2ee1.iv.anna"});
 });
 
 test("a szerkesztő-betöltés (/edit) token nélkül 401 (auth mögött van)", async () => {
@@ -111,6 +107,6 @@ test("IDEGEN nem törölheti más idézetét (403)", async () => {
 
 test("IDEGEN nem sorolhatja át más idézetét (403)", async () => {
     const response = await request(app).post("/reorder")
-        .set("Cookie", sessionCookieFor(STRANGER)).send({id: OWNER_QUOTE._id, order: 3});
+        .set("Cookie", sessionCookieFor(STRANGER)).send({id: OWNER_QUOTE._id, after: null, before: null});
     assert.strictEqual(response.status, 403);
 });

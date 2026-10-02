@@ -13,7 +13,8 @@ const {findOwnedList} = require("../../ownership");
 
    A kategóriákat ma a letöltött listából gyűjtjük ki. Ez a to-do méretén rendben
    van, de a mintája nem skálázódik; ha egyszer sok elem lesz, a `distinct` a
-   helyes eszköz (l. a readLastOrder-nél ugyanezt már megtettük). */
+   helyes eszköz (a hely-számításnál ugyanezt tettük: korlátos ablak a teljes lista
+   helyett, l. ordering.js). */
 module.exports = router.post("/", (request, response) =>
     findOwnedList(Todos, request.userId)
         .then((todos) => {

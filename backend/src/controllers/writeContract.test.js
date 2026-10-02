@@ -15,7 +15,7 @@
          fájl; egy kimaradt léptetés az írást hagyná ki a mentésből. (Korábban itt
          az updatedAt-bump állt: a mentés abból döntött, és a törlést nem látta.)
 
-   A modelleket memóriabeli mockra cseréljük (mint az ordering.test.js), és a
+   A modelleket végrehajtó memóriamodellre cseréljük (test/memoryModel.js), és a
    mentett dokumentumot, illetve a findByIdAndUpdate argumentumait rögzítjük —
    adatbázis nem kell. A két szekció ugyanazokat az állításokat kapja: egy
    jövőbeli szekció felvételekor a SECTIONS-be írt egyetlen sor elég. */
@@ -25,6 +25,8 @@ const express = require("express");
 const {userStub, sessionCookieFor} = require("../test/authStub");
 const mongoose = require("mongoose");
 const request = require("supertest");
+const {memoryModel} = require("../test/memoryModel");
+const {GAP} = require("../ordering");
 
 process.env.JWT_SECRET = "teszt-titok-csak-a-teszthez";
 
@@ -38,25 +40,19 @@ const updates = [];
 // A változás-számláló léptetései: melyik felhasználó melyik szekció-kulcsa.
 const bumps = [];
 
-/* Egy szekció mockolt modellje. Konstruktor, mert a create `new Model(...).save()`-t
-   hív; a többi metódus statikus rajta, ahogy a Mongoose-modelleknél is. */
-function mockModel(existing, exportName) {
-    function Model(data) { Object.assign(this, data); }
-    // A változás-számláló kulcsa a szekció neve (l. changes.js sectionKey).
-    Model.exportName = exportName;
-    Model.findById = (id) => Promise.resolve(String(id) === existing._id ? existing : null);
-    Model.findByIdAndDelete = () => Promise.resolve(existing);
+/* Egy szekció modellje: VÉGREHAJTÓ memóriamodell (test/memoryModel.js) — a hely
+   kiszámítása tényleges szomszéd-lekérdezéseket futtat, egy kézzel írt válasz-mock ezt
+   nem szolgálná ki hűen. A mentést és a módosítást kémfüggvény jegyzi: a módosítás
+   OPCIÓIT (runValidators) is, amit a memóriamodell maga nem néz. */
+function trackedModel(exportName) {
+    const Model = memoryModel([], {exportName});
+    const save = Model.prototype.save;
+    Model.prototype.save = function () { saved.push({...this}); return save.call(this); };
+    const findByIdAndUpdate = Model.findByIdAndUpdate;
     Model.findByIdAndUpdate = (id, payload, options) => {
         updates.push({id, payload, options});
-        return Promise.resolve(existing);
+        return findByIdAndUpdate(id, payload);
     };
-    Model.updateMany = () => Promise.resolve({});
-    Model.find = () => ({sort: () => ({limit: () => Promise.resolve([existing])})});
-    /* A `save()` a MENTETT dokumentumot adja vissza — ahogy a Mongoose is. A create
-       ebből veszi az eltolásból kizárandó azonosítót (createOnce.js); egy üres
-       promise itt nem a valóságot mintázná, és a végpont 500-zal válaszolna (ami
-       addig rejtve maradt, amíg egy teszt sem nézte a create válaszát). */
-    Model.prototype.save = function () { saved.push({...this}); return Promise.resolve(this); };
     return Model;
 }
 
@@ -68,20 +64,20 @@ const SECTIONS = [
         name: "to-do",
         exportName: "to-dos",
         modelPath: require.resolve("../models/todos"),
-        existing: {_id: newId(), user: OWNER, title: "Lista", order: 5},
+        existing: {_id: newId(), user: OWNER, title: "Lista", order: GAP},
         /* Az `id` a VALÓSÁGOT tükrözi: a létrehozás azonosítót is küld, mert azt a
            kliens gyártja (l. controllers/createOnce.js). Nélküle a fixtúra olyan
            kérést mintázna, amit a végpont ma már el sem fogad. */
         createBody: {id: newId(), user: STRANGER, title: "Új", category: "otthon", color: "warning",
-            order: 1, tasks: {}, taskOrder: []},
+            tasks: {}, taskOrder: [], after: null, before: null},
     },
     {
         name: "idézet",
         exportName: "quotes",
         modelPath: require.resolve("../models/quotes"),
         // A tartalom titkosított boríték (E2EE); a szerver csak tárolja.
-        existing: {_id: newId(), user: OWNER, ciphertext: "e2ee1.iv.ct", order: 5},
-        createBody: {id: newId(), user: STRANGER, ciphertext: "e2ee1.iv.new", order: 1},
+        existing: {_id: newId(), user: OWNER, ciphertext: "e2ee1.iv.ct", order: GAP},
+        createBody: {id: newId(), user: STRANGER, ciphertext: "e2ee1.iv.new", after: null, before: null},
     },
 ];
 
@@ -98,7 +94,7 @@ require.cache[userModelPath] = {
 };
 
 for (const section of SECTIONS) {
-    const Model = mockModel(section.existing, section.exportName);
+    const Model = trackedModel(section.exportName);
     require.cache[section.modelPath] = {
         id: section.modelPath, filename: section.modelPath, loaded: true, exports: Model,
     };
@@ -142,7 +138,17 @@ const token = sessionCookieFor(OWNER);
 const post = (section, path, body) =>
     request(apps[section.name]).post(path).set("Cookie", token).send(body);
 
-test.beforeEach(() => { saved.length = 0; updates.length = 0; bumps.length = 0; });
+/* Minden teszt előtt a lista: a meglévő elem, és MÖGÖTTE egy második — így az
+   átsorolás valódi helyváltást kérhet (a második UTÁN), nem „ugyanoda" (az nem írna). */
+const SECOND = Object.fromEntries(SECTIONS.map((section) => [section.name, newId()]));
+test.beforeEach(() => {
+    saved.length = 0; updates.length = 0; bumps.length = 0;
+    for (const section of SECTIONS) {
+        const Model = require(section.modelPath);
+        Model.state.length = 0;
+        Model.state.push({...section.existing}, {_id: SECOND[section.name], user: OWNER, order: 2 * GAP});
+    }
+});
 
 for (const section of SECTIONS) {
     // A módosítás törzse: a létrehozáséval azonos mezők + a szerkesztett elem id-ja.
@@ -173,7 +179,7 @@ for (const section of SECTIONS) {
     /* Az átsorolás (húzás) is módosítás: a sorszámot írja — enélkül egy húzás
        érvénytelen sorszámot rögzíthetne. */
     test(`${section.name} — átsorolás: futtatja a séma-validátorokat`, async () => {
-        await post(section, "/reorder", {id: section.existing._id, order: 2});
+        await post(section, "/reorder", {id: section.existing._id, after: SECOND[section.name], before: null});
 
         assert.strictEqual(updates.length, 1);
         assert.strictEqual(updates[0].options?.runValidators, true);
@@ -185,7 +191,7 @@ for (const section of SECTIONS) {
     for (const [operation, body] of [
         ["létrehozás", () => ["/create", section.createBody]],
         ["módosítás", () => ["/update", updateBody()]],
-        ["átsorolás", () => ["/reorder", {id: section.existing._id, order: 2}]],
+        ["átsorolás", () => ["/reorder", {id: section.existing._id, after: SECOND[section.name], before: null}]],
         ["törlés", () => ["/delete", {id: section.existing._id}]],
     ]) {
         test(`${section.name} — ${operation}: lépteti a szekció változás-számlálóját`, async () => {

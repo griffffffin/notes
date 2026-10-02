@@ -24,7 +24,7 @@ import type {SectionPath} from "../Navbar/sections";
 
    A `<T>` végigfut a hívótól a useSortableCards-ig: a nézet megmondja, milyen
    kártyákat vár (Todo, Quote…), és a `cards` pontosan azt adja vissza. A hook maga
-   egyikről sem tud semmit — csak annyit, hogy van `_id`-je és `order`-e. */
+   egyikről sem tud semmit — csak annyit, hogy van `_id`-je. */
 export function useSectionList<T extends SortableCard>(
     {url, filter, reorderUrl, section, schema}: {
         url: Endpoint;

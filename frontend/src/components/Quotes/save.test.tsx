@@ -24,8 +24,9 @@ const idOf = (data: unknown): string => {
    valódi (a /quotes/create ↔ /quotes/update viselkedés épp a route-táblán múlik).
    A route-fa renderelésének kerete a közös test/renderRoutes segédben van. */
 
-/* A /quotes/edit válasza a VÉGPONTOK KÖZÖTTI TITKOSÍTÁS (E2EE) után: a titkosított
-   BORÍTÉK (`ciphertext`) + a nyílt sorszám (`order`). A tartalmi mezőket (szöveg, szerző,
+/* A /quotes/edit válasza a VÉGPONTOK KÖZÖTTI TITKOSÍTÁS (E2EE) után: CSAK a titkosított
+   BORÍTÉK (`ciphertext`) — a sorszám nem jön (a léptető pozíciója a rendezett
+   azonosító-listából származik, l. QUOTE_IDS). A tartalmi mezőket (szöveg, szerző,
    betűméret, createdAt) a szerkesztő fejti vissza a mesterkulccsal; itt a quoteContent
    modult MOCKOLJUK (lentebb), hogy a boríték egyszerűen a tartalom JSON-ja legyen — így a
    szerkesztő-tesztet nem terheli a valódi kriptó (a kör-mérés az e2ee/content.test.ts-ben).
@@ -36,8 +37,13 @@ const idOf = (data: unknown): string => {
 const QUOTE_CONTENT = {quote: "Az élet szép.", author: "Valaki", fontSize: 155,
     createdAt: "2026-01-01T00:00:00.000Z"};
 
-const editResponse = (content: Partial<typeof QUOTE_CONTENT> = {}, order = 1): QuoteForEdit =>
-    ({ciphertext: JSON.stringify({...QUOTE_CONTENT, ...content}), order});
+const editResponse = (content: Partial<typeof QUOTE_CONTENT> = {}): QuoteForEdit =>
+    ({ciphertext: JSON.stringify({...QUOTE_CONTENT, ...content})});
+
+/* A RENDEZETT AZONOSÍTÓ-LISTA (/quotes/order): három idézet, a szerkesztett q-1 az ELSŐ
+   helyen — a piszkozat-tesztek pillanatképei ezért mondanak `order: 1`-et (a látható
+   pozíció). */
+const QUOTE_IDS = ["q-1", "q-2", "q-3"];
 
 /* A törzs borítékának visszafejtése — VALÓDI vizsgálattal (a kém felől `unknown`).
    A mock encryptQuote a tartalom JSON-ját teszi a ciphertextbe, ezt parse-oljuk vissza. */
@@ -79,7 +85,7 @@ beforeEach(() => {
     handleAxios.mockReset();
     handleAxios.mockImplementation((url, data, then) => {
         if (url === "/quotes/edit") then(axiosResponse(editResponse()));
-        else if (url === "/quotes/last/order") then(axiosResponse(3));
+        else if (url === "/quotes/order") then(axiosResponse(QUOTE_IDS));
         /* A mentés utáni leaveEditor a /quotes listát tölti — az tömböt vár. (A
            korábbi szerző-javaslat /quotes/authors az E2EE-vel megszűnt.) */
         else if (url === "/quotes") then(axiosResponse([]));
@@ -96,8 +102,18 @@ afterEach(() => {
 
 const quoteField = () => screen.getByPlaceholderText("Idézet szövege");
 
+/* A SORSZÁM-léptető gombja. Az idézet-szerkesztőben KÉT léptető van (sorszám és
+   betűméret), ugyanazokkal az ikonokkal — ezért a gombot a sorszám-kijelző saját
+   konténeréből vesszük, nem az első találatot a lapról. */
+const orderStepperButton = (direction: "plus" | "dash"): SVGSVGElement => {
+    const container = requireElement('[data-tooltip-id="order-tooltip"]', HTMLElement).parentElement;
+    const button = container?.querySelector(`.bi-${direction}-circle`);
+    if (!(button instanceof SVGSVGElement)) throw new Error(`nincs ${direction} gomb a sorszám-léptetőn`);
+    return button;
+};
+
 describe("QuoteSave — create", () => {
-    it("idézet mentése a /quotes/create-et hívja a szöveggel, szerzővel, alap sorszámmal és betűmérettel", async () => {
+    it("idézet mentése a /quotes/create-et hívja a szöveggel, szerzővel, alap hellyel és betűmérettel", async () => {
         window.history.pushState({}, "", "/quotes/create");
         renderRoutes();
         await waitFor(() => expect(quoteField()).toBeInTheDocument());
@@ -107,13 +123,15 @@ describe("QuoteSave — create", () => {
         handleAxios.mockClear();
         await userEvent.click(screen.getByRole("button", {name: "Mentés"}));
 
-        // Az Order alapból 1 (a lista eleje), pontosan a to-do mintájára — az új
-        // idézet ide kerül, hacsak a felhasználó nem lépteti lejjebb. A fontSize
+        // A léptető alapból 1 (a lista eleje), pontosan a to-do mintájára — az új
+        // idézet az első elé kerül, hacsak a felhasználó nem lépteti lejjebb. A fontSize
         // alapból 155 (a Szerző-mező mérete), a "Betűméret"-stepperrel állítható.
         await waitFor(() => {
             const call = handleAxios.mock.calls.find((c) => c[0] === "/quotes/create");
-            // A nyílt mezők (id, order) a payloadon; a tartalom a titkosított borítékban.
-            expect(call?.[1]).toMatchObject({order: 1});
+            /* A nyílt mezők (id, a kért hely) a payloadon; a tartalom a titkosított
+               borítékban. Sorszámot a kliens nem küld — azt a szerver számolja. */
+            expect(call?.[1]).toMatchObject({after: null, before: "q-1"});
+            expect(call?.[1]).not.toHaveProperty("order");
             expect(decodeCiphertext(call?.[1])).toMatchObject({quote: "Új idézet", author: "Én", fontSize: 155});
         });
     });
@@ -292,7 +310,7 @@ describe("QuoteSave — az idézet betöltése elbukik", () => {
     const failQuoteLoad = (error: unknown) =>
         handleAxios.mockImplementation((url, data, then, catchError) => {
             if (url === "/quotes/edit") catchError(error);
-            else if (url === "/quotes/last/order") then(axiosResponse(3));
+            else if (url === "/quotes/order") then(axiosResponse(QUOTE_IDS));
             else if (url === "/quotes") then(axiosResponse([]));
             else then(axiosResponse({}));
             return Promise.resolve();
@@ -337,7 +355,7 @@ describe("QuoteSave — az idézet betöltése elbukik", () => {
         handleAxios.mockImplementation((url, data, then, catchError) => {
             if (url === "/quotes/edit" && shouldFail) catchError(new Error("Network Error"));
             else if (url === "/quotes/edit") then(axiosResponse(editResponse()));
-            else if (url === "/quotes/last/order") then(axiosResponse(3));
+            else if (url === "/quotes/order") then(axiosResponse(QUOTE_IDS));
             else if (url === "/quotes") then(axiosResponse([]));
             else then(axiosResponse({}));
             return Promise.resolve();
@@ -488,10 +506,10 @@ describe("QuoteSave — logóra kattintás a szerkesztőben (ellenőrzés + ment
    idézethez hasonlítana. Néma hiba: semmi nem dob, a szerkesztő kitöltve áll, csak
    nem azzal, amit megnyitottunk.
 
-   Amit ez a két teszt rögzít: a betöltés sikeres és hibás ága. A harmadik őrzött
-   hívás (/quotes/last/order) szándékosan teszt nélkül marad: a két válasza
-   ugyanabból a listahosszból jön, tehát az elcsúszásuk nem ad megfigyelhető
-   különbséget — a rá írt teszt az Order-stepper újratesztelése volna. */
+   Amit ez a három teszt rögzít: a betöltés sikeres és hibás ága, és az azonosító-
+   lista visszahívásáé. (A lista régi elődjének, a /last/order-nek nem volt tesztje: a
+   két válasza ugyanabból a listahosszból jött. A lista viszont a mentéskori
+   szomszédokat is adja — a lejárt felülírása ma már valódi kárt okozhatna.) */
 describe("QuoteSave — versenyhelyzet a betöltésben", () => {
     /* A /quotes/edit hívások callbackjeit összegyűjti ahelyett, hogy válaszolna; a
        többi végpont marad automatikus, különben a szerkesztő a betöltőn ragadna. */
@@ -501,7 +519,7 @@ describe("QuoteSave — versenyhelyzet a betöltésben", () => {
         const pending: {id: string; then: (response: AxiosResponse<QuoteForEdit>) => void}[] = [];
         handleAxios.mockImplementation((url, data, then) => {
             if (url === "/quotes/edit") pending.push({id: idOf(data), then});
-            else if (url === "/quotes/last/order") then(axiosResponse(3));
+            else if (url === "/quotes/order") then(axiosResponse(QUOTE_IDS));
             else if (url === "/quotes") then(axiosResponse([]));
             else then(axiosResponse({}));
             return Promise.resolve();
@@ -558,6 +576,112 @@ describe("QuoteSave — versenyhelyzet a betöltésben", () => {
         expect(window.location.pathname).toBe("/quotes/update/q-1");
         expect(quoteField()).toHaveValue("A friss idézet.");
     });
+
+    it("a lejárt :id KÉSVE érkező azonosító-listája nem írja felül a frisset", async () => {
+        /* A két listát KÜLÖN hosszal küldjük, hogy a felülírás a léptető korlátján
+           látsszon (a to-do szerkesztőjének azonos tesztje: Todos/save.test.tsx). */
+        const lists: ((response: AxiosResponse<string[]>) => void)[] = [];
+        handleAxios.mockImplementation((url, data, then) => {
+            if (url === "/quotes/order") lists.push(then);
+            else if (url === "/quotes/edit") then(axiosResponse(editResponse()));
+            else if (url === "/quotes") then(axiosResponse([]));
+            else then(axiosResponse({}));
+            return Promise.resolve();
+        });
+        window.history.pushState({}, "", "/quotes/update/q-1");
+        window.history.pushState({}, "", "/quotes/update/q-2");
+        renderRoutes();
+        await waitFor(() => expect(lists).toHaveLength(1));
+        window.history.back();
+        await waitFor(() => expect(lists).toHaveLength(2));
+
+        act(() => at(lists, 1)(axiosResponse(["q-1", "q-2", "q-3"])));
+        await waitFor(() => expect(quoteField()).toHaveValue("Az élet szép."));
+        act(() => at(lists, 0)(axiosResponse(["q-2", "q-1", "a", "b", "c"])));
+
+        const orderValue = () => requireElement('[data-tooltip-id="order-tooltip"]', HTMLElement).textContent;
+        expect(orderValue()).toBe("1");
+        const plus = orderStepperButton("plus");
+        for (let step = 0; step < 4; step++) {
+            fireEvent.mouseDown(plus);
+            fireEvent.mouseUp(plus);
+            await act(async () => { await new Promise((resolve) => setTimeout(resolve, 150)); });
+        }
+        expect(orderValue()).toBe("3");
+    });
+});
+
+/* A LÉPTETŐ MINT ÁTHELYEZÉS — a to-do szerkesztőjének azonos blokkja szerint
+   (Todos/save.test.tsx): a léptető a LÁTHATÓ POZÍCIÓT mutatja, a mentés a két szomszédot
+   küldi, és változatlan pozíciónál helyet sem kér. */
+describe("QuoteSave — a léptető helyet kér, nem sorszámot", () => {
+    const orderValue = () => requireElement('[data-tooltip-id="order-tooltip"]', HTMLElement).textContent;
+    const stepTo = async (direction: "plus" | "dash", target: string) => {
+        const button = orderStepperButton(direction);
+        while (orderValue() !== target) {
+            const before = orderValue();
+            fireEvent.mouseDown(button);
+            fireEvent.mouseUp(button);
+            await waitFor(() => expect(orderValue()).not.toBe(before));
+        }
+    };
+    const sentBody = (url: string) => handleAxios.mock.calls.find((call) => call[0] === url)?.[1];
+    const openUpdate = async (id: string) => {
+        window.history.pushState({}, "", "/quotes/update/" + id);
+        renderRoutes();
+        await waitFor(() => expect(quoteField()).toHaveValue("Az élet szép."));
+    };
+
+    it("LÉTREHOZÁS a lista VÉGÉRE (N+1. hely): az utolsó idézet után", async () => {
+        window.history.pushState({}, "", "/quotes/create");
+        renderRoutes();
+        await userEvent.type(await screen.findByPlaceholderText("Idézet szövege"), "Új idézet");
+        await stepTo("plus", "4");
+
+        await userEvent.click(screen.getByRole("button", {name: "Mentés"}));
+
+        await waitFor(() => expect(sentBody("/quotes/create")).toMatchObject({after: "q-3", before: null}));
+    });
+
+    it("ha a szerkesztett idézet NINCS a rendezett listában, az betöltési hiba — nem „1. hely”", async () => {
+        handleAxios.mockImplementation((url, data, then) => {
+            if (url === "/quotes/edit") then(axiosResponse(editResponse()));
+            else if (url === "/quotes/order") then(axiosResponse(["q-2", "q-3"]));
+            else then(axiosResponse({}));
+            return Promise.resolve();
+        });
+        window.history.pushState({}, "", "/quotes/update/q-1");
+        renderRoutes();
+
+        expect(await screen.findByText(/Hiba az oldal betöltése közben/)).toBeVisible();
+    });
+
+    it("MÓDOSÍTÁS: a léptető a listabeli HELYET mutatja (q-3 → 3)", async () => {
+        await openUpdate("q-3");
+
+        expect(orderValue()).toBe("3");
+    });
+
+    it("MÓDOSÍTÁS felfelé, a lista ELEJÉRE: az első idézet elé", async () => {
+        await openUpdate("q-3");
+        await stepTo("dash", "1");
+
+        await userEvent.click(screen.getByRole("button", {name: "Mentés"}));
+
+        await waitFor(() => expect(sentBody("/quotes/update")).toMatchObject({after: null, before: "q-1"}));
+    });
+
+    it("MÓDOSÍTÁS a pozíció változtatása NÉLKÜL: a mentés helyet sem kér", async () => {
+        await openUpdate("q-2");
+        await userEvent.type(quoteField(), " Tényleg.");
+
+        await userEvent.click(screen.getByRole("button", {name: "Mentés"}));
+
+        await waitFor(() => expect(sentBody("/quotes/update")).toBeDefined());
+        expect(sentBody("/quotes/update")).not.toHaveProperty("after");
+        expect(sentBody("/quotes/update")).not.toHaveProperty("before");
+        expect(sentBody("/quotes/update")).not.toHaveProperty("order");
+    });
 });
 
 /* A PISZKOZAT — a néma adatvesztés ellen (2026-08-18).
@@ -575,7 +699,7 @@ describe("QuoteSave — piszkozat sikertelen mentés után", () => {
     const failSave = () => handleAxios.mockImplementation((url, data, then, catchError) => {
         if (url === "/quotes/update" || url === "/quotes/create") catchError(new Error("Network Error"));
         else if (url === "/quotes/edit") then(axiosResponse(editResponse()));
-        else if (url === "/quotes/last/order") then(axiosResponse(3));
+        else if (url === "/quotes/order") then(axiosResponse(QUOTE_IDS));
         else then(axiosResponse({}));
         return Promise.resolve();
     });
@@ -864,7 +988,7 @@ describe("QuoteSave — mentés közben nem lehet elhagyni a szerkesztőt", () =
         const pending: Array<{ok: () => void; fail: () => void}> = [];
         handleAxios.mockImplementation((url, data, then, catchError) => {
             if (url === "/quotes/edit") then(axiosResponse(editResponse()));
-            else if (url === "/quotes/last/order") then(axiosResponse(3));
+            else if (url === "/quotes/order") then(axiosResponse(QUOTE_IDS));
             else if (url === "/quotes") then(axiosResponse([]));
             else if (url === "/quotes/update") pending.push({
                 ok: () => then(axiosResponse({})),

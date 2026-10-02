@@ -73,7 +73,9 @@ export const ENDPOINTS = {
     todosByCategory: "/to-dos/category",
     todosByColor: "/to-dos/color",
     todoById: "/to-dos/id",
-    todoLastOrder: "/to-dos/last/order",
+    /* A saját elemek AZONOSÍTÓI, a lista sorrendjében — a szerkesztő ebből számolja a
+       sorszám-léptető pozícióját és a mentéskori szomszédokat (l. CardList/placement.ts). */
+    todoOrder: "/to-dos/order",
     todoCreate: "/to-dos/create",
     todoUpdate: "/to-dos/update",
     todoDelete: "/to-dos/delete",
@@ -90,7 +92,7 @@ export const ENDPOINTS = {
        tábla + fragment-kulcs). Így minden idézet-végpont az auth-határ MÖGÖTT ül. */
     quotes: "/quotes",
     quoteForEdit: "/quotes/edit",
-    quoteLastOrder: "/quotes/last/order",
+    quoteOrder: "/quotes/order",
     quoteCreate: "/quotes/create",
     quoteUpdate: "/quotes/update",
     quoteDelete: "/quotes/delete",

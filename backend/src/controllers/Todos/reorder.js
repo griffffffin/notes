@@ -1,38 +1,29 @@
 const router = require("express").Router();
 const Todos = require("../../models/todos");
 const serverError = require("../../serverError");
-const {shiftForMove, undoShiftForMove} = require("../../ordering");
+const {resolveSlot} = require("../../ordering");
 const {writeItem} = require("../../itemWrite");
-const {shiftThenWrite} = require("../orderedWrite");
+const {placementOf} = require("../../middleware/validators");
 
 /* Egyetlen to-do átsorolása — a főoldali húzás ezt hívja. A TULAJDON-ellenőrzést
    a route-lánc requireOwnership middleware-e végezte (request.item a saját elem).
 
-   Miért külön végpont, és nem az /update? Mert a húzás CSAK a sorrendet
+   Miért külön végpont, és nem az /update? Mert a húzás CSAK a helyet
    változtatja. Az /update a teljes tartalmat várja (cím, listaelemek, kategória,
    szín), tehát a kliensnek vissza kellene küldenie mindazt, amit épp nem
    szerkesztett — ami versenyhelyzetet szülne: ha közben egy másik lapon módosítod
    a címet, az átsorolás visszaírná a régit.
 
-   A sorszám-eltolás ugyanaz, mint az /update-nél: a közös ordering modul végzi. */
-module.exports = router.post("/", (request, response) => {
-    const todo = request.item;
-    const id = request.body.id;
-    const order = request.body.order;
-    /* A változatlan sorszám itt KÜLÖN ág (szemben az /update-tel): a húzás gyakran
-       ér véget ugyanazon a helyen, és arra a saját, beszédes válasz jár —
-       fölösleges írás nélkül. */
-    if (order === todo.order) return response.json("Sorrend változatlan.");
-
-    /* Ha a sorszám írása bukik el az eltolás UTÁN, a szomszédok visszakerülnek —
-       enélkül ütközés vagy hézag maradna a listában (l. orderedWrite.js). */
-    return shiftThenWrite({
-        Model: Todos,
-        userId: request.userId,
-        shift: () => shiftForMove(Todos, request.userId, todo.order, order),
-        write: () => writeItem(Todos, request.userId, id, {order: order}),
-        undo: () => undoShiftForMove(Todos, request.userId, todo.order, order, id),
-    })
-        .then(() => response.json("Sorrend frissítve."))
-        .catch((error) => serverError(response, error, "Todos.reorder"));
+   A helyet ugyanúgy a közös ordering modul számolja, mint az /update-nél. */
+module.exports = router.post("/", async (request, response) => {
+    try {
+        const slot = await resolveSlot(Todos, request.userId, placementOf(request.body), request.item);
+        /* Ha a to-do MÁR ott áll, ahova kérik, arra a saját, beszédes válasz jár —
+           írás (és a változás-számláló léptetése) nélkül. */
+        if (slot.unchanged) return response.json("Sorrend változatlan.");
+        await writeItem(Todos, request.userId, request.body.id, {}, slot);
+        response.json("Sorrend frissítve.");
+    } catch (error) {
+        serverError(response, error, "Todos.reorder");
+    }
 });

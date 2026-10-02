@@ -122,6 +122,31 @@ describe("elem-írás: a writeItem és a deleteItem mindig számlál (unit)", ()
         assert.strictEqual(model.calls[0].id, "id1");
     });
 
+    it("a HELY értéke a zárójelen BELÜL születik — az újraosztás is két léptetés közé esik", async () => {
+        /* Ha nincs hely a két szomszéd közt, az újraosztás más elemeket is ír: az is
+           változás, amiről a mentésnek tudnia kell. A hely (resolveSlot) maga csak olvas. */
+        const model = capturingModel("quotes");
+        model.find = () => ({lean: async () => [{_id: "bal", order: 10}, {_id: "jobb", order: 11}]});
+        const respread = new Map();
+        model.bulkWrite = async (operations) => {
+            steps.push("újraosztás");
+            for (const {updateOne} of operations) respread.set(updateOne.filter._id, updateOne.update.$set.order);
+        };
+        await writeItem(model, USER, "id1", {}, {left: {_id: "bal", order: 10}, right: {_id: "jobb", order: 11}});
+        assert.deepStrictEqual(steps, [
+            {bump: "changes.quotes", user: USER}, "újraosztás", "write", {bump: "changes.quotes", user: USER},
+        ]);
+        const {order} = model.calls[0].payload;
+        assert.ok(respread.get("bal") < order && order < respread.get("jobb"),
+            "a hely az újraosztott bal és jobb szomszéd ÚJ értéke közé esik");
+    });
+
+    it("hely nélkül (null) a sorszámhoz nem nyúl", async () => {
+        const model = capturingModel();
+        await writeItem(model, USER, "id1", {title: "x"});
+        assert.strictEqual(Object.hasOwn(model.calls[0].payload, "order"), false);
+    });
+
     it("a módosítás futtatja a séma-validátorokat (runValidators: true)", async () => {
         const model = capturingModel();
         await writeItem(model, USER, "id1", {order: 3});

@@ -179,24 +179,25 @@ test("sérült állapotfájl: minden szekció új fájlt kap (a biztonságos ir�
 });
 
 /* A FŐ ÚT: a valódi törlés-végpont → számláló → mentés. A modell a végpont minden
-   lépését kiszolgálja (tulajdon-ellenőrzés, eltolás, törlés), és a mentés is ebből
-   olvas — tehát az is látszik, hogy a fájlban már NINCS benne a törölt elem. */
+   lépését kiszolgálja (tulajdon-ellenőrzés, törlés), és a mentés is ebből olvas —
+   tehát az is látszik, hogy a fájlban már NINCS benne a törölt elem.
+
+   A ritka sorszámozás óta a törlés SENKIT nem tol el: az `updateMany` itt HIBÁT dob,
+   ha bárki hívná. Épp ezért nem maradhat semmi nyoma a törlésnek az elemeken — a
+   mentés egyedül a számlálóból tudhat róla. */
 function quotesEndpointModel(items) {
     const model = sectionModel("quotes", items);
     model.findById = async (id) => model.items.find((item) => item._id === String(id)) ?? null;
     model.findByIdAndDelete = async (id) => { model.items = model.items.filter((item) => item._id !== String(id)); };
-    model.updateMany = async (filter, update) => {
-        for (const item of model.items) {
-            if (item.user === filter.user && item.order > filter.order.$gt) item.order += update.$inc.order;
-        }
-    };
+    model.updateMany = async () => { throw new Error("a törlés nem tolhat el senkit"); };
     return model;
 }
 
-test("a lista UTOLSÓ elemének TÖRLÉSE új mentést indít (a régi döntés ezt nem látta)", async () => {
-    const LAST = "507f1f77bcf86cd7994390a3";
-    const items = ["507f1f77bcf86cd7994390a1", "507f1f77bcf86cd7994390a2", LAST]
-        .map((_id, index) => ({_id, user: A, ciphertext: "e2ee1.iv.ct", order: index + 1}));
+test("a TÖRLÉS — a lista utolsó eleméé és egy középsőé is — új mentést indít", async () => {
+    /* A régi, időbélyeg-alapú döntés az utolsó elem törlését nem látta (az senkit nem
+       tolt el); a ritka sorszámozással egyik törlés sem tol el senkit. */
+    const [FIRST, MIDDLE, LAST] = ["507f1f77bcf86cd7994390a1", "507f1f77bcf86cd7994390a2", "507f1f77bcf86cd7994390a3"];
+    const items = [FIRST, MIDDLE, LAST].map((_id, index) => ({_id, user: A, ciphertext: "e2ee1.iv.ct", order: (index + 1) * 65536}));
     const model = quotesEndpointModel(items);
     sections = [{name: "quotes", model}];
     const quotesPath = require.resolve("../src/models/quotes");
@@ -205,20 +206,18 @@ test("a lista UTOLSÓ elemének TÖRLÉSE új mentést indít (a régi döntés 
     app.use(express.json());
     app.use(require("../src/middleware/auth"));
     app.use("/delete", require("../src/middleware/requireOwnership")(model), require("../src/controllers/Quotes/delete"));
-
     const directory = freshDir();
     await run(directory);
-    fs.unlinkSync(path.join(directory, fileFor("quotes")));
 
-    const response = await request(app).post("/delete").set("Cookie", sessionCookieFor(A)).send({id: LAST});
-    assert.strictEqual(response.status, 200);
-    // A kontroll: a lista utolsó eleme senkit nem tolt el — az időbélyegek érintetlenek.
-    assert.deepStrictEqual(model.items.map((item) => item.order), [1, 2]);
+    for (const [victim, remaining] of [[LAST, [FIRST, MIDDLE]], [MIDDLE, [FIRST]]]) {
+        fs.unlinkSync(path.join(directory, fileFor("quotes")));
+        const response = await request(app).post("/delete").set("Cookie", sessionCookieFor(A)).send({id: victim});
+        assert.strictEqual(response.status, 200);
 
-    await run(directory);
+        await run(directory);
 
-    assert.deepStrictEqual(jsonFiles(directory), [fileFor("quotes")], "a törlés után a mentés lefutott");
-    const saved = JSON.parse(fs.readFileSync(path.join(directory, fileFor("quotes")), "utf8"));
-    assert.deepStrictEqual(saved.map((item) => item._id), items.slice(0, 2).map((item) => item._id),
-        "a mentésben már nincs benne a törölt elem");
+        assert.deepStrictEqual(jsonFiles(directory), [fileFor("quotes")], "a törlés után a mentés lefutott");
+        const saved = JSON.parse(fs.readFileSync(path.join(directory, fileFor("quotes")), "utf8"));
+        assert.deepStrictEqual(saved.map((item) => item._id), remaining, "a mentésben már nincs benne a törölt elem");
+    }
 });

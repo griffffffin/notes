@@ -21,7 +21,7 @@
    `exportName`-jéből SZÁRMAZIK (az az URL-szegmens, l. itemQuota.test.js), tehát
    egy új szekció AUTOMATIKUSAN fedve van.
 
-   MUTÁCIÓ-PRÓBA BEÉPÍTVE: egy szerializálást NEM igénylő végpont (`/last/order`,
+   MUTÁCIÓ-PRÓBA BEÉPÍTVE: egy szerializálást NEM igénylő végpont (`/order`,
    tiszta olvasás) láncában a detektor NEM találhatja meg a middleware-t — ez
    bizonyítja, hogy a "megvan" nem konstans-igaz. Ha valaki egy írás-route-ról
    kiveszi a `serializePerUser`-t, az adott op tesztje pirosra vált. */
@@ -53,7 +53,7 @@ const ORDERED_WRITES = ["create", "update", "delete", "reorder"];
 /* KONTROLL-VÉGPONT: tiszta olvasás, sorszám-mozgatás nélkül — a detektor itt NEM
    találhat serializePerUser-t. Mindkét szekcióban létező route, hogy a kontroll
    is derived maradjon. */
-const NON_SERIALIZED_OP = "last/order";
+const NON_SERIALIZED_OP = "order";
 
 /* Ott van-e a serializePerUser a `/<op>` láncában? AZONOSSÁG szerint. A
    router-szonda a közös test/routerProbe.js-ből jön (a serializeBoundary és a

@@ -106,7 +106,7 @@ describe("olvasó-query scope: minden controller a kérőre szűr (forrás-szken
     /* KONTROLL a néma üres-találat ellen: ha a felismerő regex vagy a bejárás
        elromlik, a sweep üresen futna, és zölden jelentene semmit. Ma az EGYETLEN
        nyers-olvasó a `Users/login.js` (pre-auth, allowlistelt): minden más olvasás a
-       findOwnedList/findOwned/lastOrder helpereken megy (a `.` nélküli hívás nem
+       findOwnedList/findOwned helpereken megy (a `.` nélküli hívás nem
        számít nyers query-nek). Az E2EE-átállás előtt a scope-olt idézet-kereső/
        -aggregáló végpontok is idekerültek — azok megszűntek, ezért csökkent a szám 1-re.
        A küszöb így >= 1: egy üres sweep (elromlott regex) továbbra is BUKTAT. Az

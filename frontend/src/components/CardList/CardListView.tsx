@@ -6,7 +6,7 @@ import SortableCardGrid from "./SortableCardGrid";
 import type {CardGridControls, SortableCard} from "./useSortableCards";
 
 /* A `<T>` a KÁRTYA típusa: a nézet nem tudja, to-dót vagy idézetet mutat, csak
-   annyit, hogy a kártyának van `_id`-je és `order`-e (ennyit követel a húzás). A
+   annyit, hogy a kártyának van `_id`-je (ennyit követel a húzás). A
    hívó a saját teljes típusát adja meg, és a `renderCard` pontosan azt kapja
    vissza — nem egy megcsonkított alakot. */
 type CardListViewProps<T extends SortableCard> = {

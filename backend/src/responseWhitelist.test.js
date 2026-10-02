@@ -46,13 +46,15 @@ const CONTROLLERS_DIR = path.join(__dirname, "controllers");
 const LEAN_QUERY = /\.\s*lean\s*\(/;
 
 /* AZ ALLOWLIST — mely controller olvashat mégis `.lean()`-nel, és MIÉRT szabad.
-   Ma ÜRES, és ez szándékos: egyetlen mai read-controllernek sincs oka megkerülni a
-   whitelistet. Bővíteni csak tudatosan, indokkal (mint az authBoundary
-   PUBLIC_ROUTES-a vagy a readerScope allowlistja) — és aki ide `.lean()`-t vesz
-   fel, annak a válasz mezőit KÉZZEL kell whitelisteznie (mint Quotes/readForEdit.js),
-   különben a teljes doksi kimegy. A kulcs a controllers/-hez relatív, POSIX-
-   elválasztóval. */
-const ALLOWED_LEAN = {};
+   Bővíteni csak tudatosan, indokkal (mint az authBoundary PUBLIC_ROUTES-a vagy a
+   readerScope allowlistja) — és aki ide `.lean()`-t vesz fel, annak a válasz mezőit
+   KÉZZEL kell whitelisteznie (mint Quotes/readForEdit.js), különben a teljes doksi
+   kimegy. A kulcs a controllers/-hez relatív, POSIX-elválasztóval. */
+const ALLOWED_LEAN = {
+    "Quotes/readOrder.js": "csak az `_id`-ket képezi le szöveggé (kézi whitelist) — a lean itt a sebességért " +
+        "kell: 10 000 elemnél sem hidratál dokumentumot, és a válaszban más mező nem is lehet.",
+    "Todos/readOrder.js": "ugyanaz, mint a Quotes/readOrder.js: csak az `_id`-k mennek ki.",
+};
 
 /* Egy fájl megítélése — TISZTA függvény (se fs, se hálózat), hogy kitalált
    forrásokkal, mutáció-próbával is meg tudjuk szólítani. Az allowlist PARAMÉTER
@@ -89,10 +91,11 @@ describe("kimenő válasz-whitelist: egyetlen controller sem kerüli meg a toJSO
     });
 
     /* KONTROLL a néma üres-találat ellen: ha a bejárás elromlik, a sweep üresen
-       futna, és zölden jelentene semmit. Ma 33 controller van; a 20-as alsó határ
-       jóval alatta, de messze a nulla fölött — egy elromlott bejárás (üres lista)
+       futna, és zölden jelentene semmit. A 20-as alsó határ jóval a controllerek
+       száma alatt, de messze a nulla fölött — egy elromlott bejárás (üres lista)
        hangosan bukik. (A LEAN_QUERY felismerő diszkriminációját a lenti
-       mutáció-próba állítja, nem ez: ma HELYESEN nincs egyetlen .lean() sem.) */
+       mutáció-próba állítja, és az allowlist-kontroll: a két readOrder.js tényleg
+       hív .lean()-t.) */
     it("a bejárás megtalálja a controller-fájlokat (különben a kapu üresen zöldülne)", () => {
         assert.ok(scanned.length >= 20,
             `csak ${scanned.length} controller-fájlt találtam — a bejárás elromlott?`);
@@ -108,9 +111,7 @@ describe("kimenő válasz-whitelist: egyetlen controller sem kerüli meg a toJSO
     });
 
     /* KONTROLL: minden allowlist-bejegyzés VALÓBAN létező, .lean()-t hívó fájlra
-       szól (különben az allowlist elavult, és egy jövőbeli hibát csendben elfedne).
-       Ma üres, tehát a ciklus nem fut — a kontroll akkor válik éléssé, ha valaki
-       felvesz egy bejegyzést. */
+       szól (különben az allowlist elavult, és egy jövőbeli hibát csendben elfedne). */
     it("az allowlist minden bejegyzése létező, .lean()-t hívó fájlra szól (nem elavult)", () => {
         for (const relPath of Object.keys(ALLOWED_LEAN)) {
             const file = scanned.find((entry) => entry.relPath === relPath);

@@ -1,9 +1,9 @@
 const router = require("express").Router();
 const auth = require("./middleware/auth");
-/* Az azonosító és a sorszám ellenőrzése minden szekcióban ugyanaz — egy közös
-   middleware szolgálja ki mindet (korábban szekciónként külön, azonos kóddal). A
-   szekció-specifikus szabályok maradnak a saját moduljukban. */
-const {validateObjectId, validateOrderOnly} = require("./middleware/validators");
+/* Az azonosító és a kért hely ({after, before}) ellenőrzése minden szekcióban
+   ugyanaz — egy közös middleware szolgálja ki mindet (korábban szekciónként külön,
+   azonos kóddal). A szekció-specifikus szabályok maradnak a saját moduljukban. */
+const {validateObjectId, validatePlacement} = require("./middleware/validators");
 const {serializePerUser} = require("./userLock");
 const {validateTodoBody, validateCategoryFilter, validateColorFilter} = require("./middleware/validateTodo");
 const {validateQuoteBody} = require("./middleware/validateQuote");
@@ -31,7 +31,7 @@ const draftsKey = require("./controllers/Drafts/key");
 const todosCreate = require("./controllers/Todos/create");
 
 const todosRead = require("./controllers/Todos/read");
-const readLastOrder = require("./controllers/Todos/readLastOrder");
+const todosReadOrder = require("./controllers/Todos/readOrder");
 const todosReadCategory = require("./controllers/Todos/readCategory");
 const todosReadById = require("./controllers/Todos/readById");
 const todosReadByCategory = require("./controllers/Todos/readByCategory");
@@ -42,7 +42,7 @@ const todosDelete = require("./controllers/Todos/delete");
 const todosReorder = require("./controllers/Todos/reorder");
 
 const quotesCreate = require("./controllers/Quotes/create");
-const quotesReadLastOrder = require("./controllers/Quotes/readLastOrder");
+const quotesReadOrder = require("./controllers/Quotes/readOrder");
 const quotesRead = require("./controllers/Quotes/read");
 const quotesReadForEdit = require("./controllers/Quotes/readForEdit");
 const quotesUpdate = require("./controllers/Quotes/update");
@@ -220,23 +220,30 @@ const reorderRateLimit = rateLimit({
 
 const todosRouter = require("express").Router();
 
-/* A SORSZÁMOT MOZGATÓ VÉGPONTOK SOROSÍTVA, felhasználónként. Négyen vannak
-   szekciónként (create, update, delete, reorder), és mind ugyanabból a két
-   lépésből áll: told el a szomszédokat, majd írd az elemet. A pár nem atomi
-   (tranzakció nincs, mérve), tehát két párhuzamos kérés egymásba fűzheti a
-   feleit — a lista pedig némán elromlik. Az indoklás és a mérések: userLock.js.
+/* AZ ÍRÓ VÉGPONTOK SOROSÍTVA, felhasználónként. Négyen vannak szekciónként (create,
+   update, delete, reorder). A hely kiszámítása OLVAS, majd ÍR (a szomszédok sorszáma →
+   a felezőpont → az elem írása; szűkösnél egy ablak újraosztása) — két párhuzamos
+   kérés ugyanazt a felezőpontot számolhatná, vagy egy újraosztás egy másik írás
+   közepébe eshetne. Tranzakció nincs (mérve), tehát a sorosítás tartja egyben; és a
+   változás-számláló léptetései is így nem keverednek (changes.js). Az indoklás és a
+   mérések: userLock.js.
 
    Az `auth` MÖGÖTT áll, mert a tokenből vett `request.userId`-re épül. */
 
 /* A LÉTREHOZÁS IS AZONOSÍTÓT KÉR. Az `_id`-t a kliens adja (a szerkesztő
    megnyitásakor születik), mert az egyedi index az egyetlen atomi eszközünk arra,
    hogy egy megismételt kérés ne hozzon létre másodpéldányt — l. createOnce.js.
-   Ezért ugyanaz a két őr áll előtte, mint a módosítás előtt: az azonosító alakja,
-   majd a törzs. A hiányzó azonosító VALIDÁCIÓS HIBA, nem csendes visszaesés a
-   szerver-generálásra: a kétoldali kötést jobb kimondani, mint feltételezni. */
-todosRouter.use("/create", writeRateLimit, validateObjectId, enforceItemQuota(Todos), validateTodoBody, serializePerUser, todosCreate);
+   Ezért ugyanazok az őrök állnak előtte, mint a módosítás előtt: az azonosító
+   alakja, a törzs és a kért hely. A hiányzó azonosító VALIDÁCIÓS HIBA, nem csendes
+   visszaesés a szerver-generálásra: a kétoldali kötést jobb kimondani, mint
+   feltételezni. A létrehozásnak hely is KELL (az üres listába {after: null, before:
+   null}). */
+todosRouter.use("/create", writeRateLimit, validateObjectId, enforceItemQuota(Todos), validateTodoBody,
+    validatePlacement({required: true}), serializePerUser, todosCreate);
 
-todosRouter.use("/last/order", readLastOrder);
+/* A szerkesztő sorszám-léptetőjének forrása: a saját elemek azonosítói, rendezve (l.
+   readOrder.js). Csak olvas, ezért nem sorosított. */
+todosRouter.use("/order", todosReadOrder);
 todosRouter.use("/categories", todosReadCategory);
 todosRouter.use("/id", validateObjectId, requireOwnership(Todos), todosReadById);
 todosRouter.use("/category", validateCategoryFilter, todosReadByCategory);
@@ -245,12 +252,15 @@ todosRouter.use("/color", validateColorFilter, todosReadByColor);
 // A módosításnak az id-ja ÉS a törzse is ellenőrzendő, a törlésnek csak az id-ja.
 /* A requireOwnership a serializePerUser MÖGÖTT (a betöltött elem — és a sorszáma —
    a zár alatt, frissen), a body-validáció ELŐTT (nincs szüksége a törzsre, csak a
-   már ellenőrzött id-ra) — l. requireOwnership.js. */
-todosRouter.use("/update", writeRateLimit, validateObjectId, serializePerUser, requireOwnership(Todos), validateTodoBody, todosUpdate);
+   már ellenőrzött id-ra) — l. requireOwnership.js. A módosításnál a hely
+   ELHAGYHATÓ (a tartalom a hely nélkül is változhat). */
+todosRouter.use("/update", writeRateLimit, validateObjectId, serializePerUser, requireOwnership(Todos), validateTodoBody,
+    validatePlacement({required: false}), todosUpdate);
 todosRouter.use("/delete", writeRateLimit, validateObjectId, serializePerUser, requireOwnership(Todos), todosDelete);
-// Csak a sorszámot mozgatja (főoldali húzás) — a tartalomhoz nem nyúl. Külön,
+// Csak a helyet mozgatja (főoldali húzás) — a tartalomhoz nem nyúl. Külön,
 // LAZÁBB vödör (reorderRateLimit): a húzás burstös, de semmit nem növeszt.
-todosRouter.use("/reorder", reorderRateLimit, validateObjectId, serializePerUser, requireOwnership(Todos), validateOrderOnly, todosReorder);
+todosRouter.use("/reorder", reorderRateLimit, validateObjectId, serializePerUser, requireOwnership(Todos),
+    validatePlacement({required: true}), todosReorder);
 
 // A to-do főlistája: POST /to-dos
 todosRouter.use(todosRead);
@@ -264,16 +274,19 @@ router.use("/to-dos", todosRouter);
    a szerver nem tud rá szűrni — a kliens-oldali keresés/szűrés F3-ban jön. */
 const quotesRouter = require("express").Router();
 
-quotesRouter.use("/create", writeRateLimit, validateObjectId, enforceItemQuota(Quotes), validateQuoteBody, serializePerUser, quotesCreate);
-quotesRouter.use("/last/order", quotesReadLastOrder);
+quotesRouter.use("/create", writeRateLimit, validateObjectId, enforceItemQuota(Quotes), validateQuoteBody,
+    validatePlacement({required: true}), serializePerUser, quotesCreate);
+quotesRouter.use("/order", quotesReadOrder);
 /* A szerkesztő idézet-betöltése — auth MÖGÖTT, tulajdonos-ellenőrzéssel (l.
-   readForEdit.js): a titkosított borítékot ÉS a sorszámot adja, a kliens fejti. */
+   readForEdit.js): a titkosított borítékot adja, a kliens fejti. */
 quotesRouter.use("/edit", validateObjectId, requireOwnership(Quotes), quotesReadForEdit);
 
-quotesRouter.use("/update", writeRateLimit, validateObjectId, serializePerUser, requireOwnership(Quotes), validateQuoteBody, quotesUpdate);
+quotesRouter.use("/update", writeRateLimit, validateObjectId, serializePerUser, requireOwnership(Quotes), validateQuoteBody,
+    validatePlacement({required: false}), quotesUpdate);
 quotesRouter.use("/delete", writeRateLimit, validateObjectId, serializePerUser, requireOwnership(Quotes), quotesDelete);
 // Külön, lazább vödör, mint a to-do reorderé — ugyanaz a példány, egy fiók-vödör.
-quotesRouter.use("/reorder", reorderRateLimit, validateObjectId, serializePerUser, requireOwnership(Quotes), validateOrderOnly, quotesReorder);
+quotesRouter.use("/reorder", reorderRateLimit, validateObjectId, serializePerUser, requireOwnership(Quotes),
+    validatePlacement({required: true}), quotesReorder);
 
 // Az idézet-lista: POST /quotes
 quotesRouter.use(quotesRead);

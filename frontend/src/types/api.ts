@@ -146,16 +146,11 @@ export type Session = v.InferOutput<typeof sessionSchema>;
    NÉMÁN következik be. */
 export const draftKeySchema = v.pipe(v.string(), v.nonEmpty());
 
-/* A LEGNAGYOBB SORSZÁM a szekcióban (/to-dos/last/order, /quotes/last/order) —
-   a szerkesztő sorszám-választójának felső korlátja. Csupasz szám a válasz
-   törzsében, nem burkoló objektum.
-
-   Csak `number`, nem `v.integer()` + `v.minValue(0)`: a séma dolga a HATÁR
-   őrzése (számot kapunk-e egyáltalán, nem `{order: 3}`-at vagy null-t), nem az
-   üzleti szabály újramondása. Utóbbit a backend ordering modulja tartja, és ha
-   egyszer megsérülne, egy szigorúbb séma itt csak elrejtené a hibát egy üres
-   szerkesztő mögé. */
-export const lastOrderSchema = v.number();
+/* A SAJÁT ELEMEK AZONOSÍTÓI, a lista sorrendjében (/to-dos/order, /quotes/order) —
+   csupasz tömb. A szerkesztő ebből számolja a sorszám-léptető pozícióját és a mentéskori
+   szomszédokat: a felületen látható sorszám SZÁRMAZTATOTT (l. CardList/placement.ts), a
+   tárolt érték a szerveré. Modul szintű konstans, mint a lista-sémák (l. lentebb). */
+export const orderIdsSchema = v.array(idSchema);
 
 /* Egy listaelem a to-do kártyán. */
 const taskSchema = v.object({
@@ -231,13 +226,13 @@ const quoteSchema = v.object({
 export type Quote = v.InferOutput<typeof quoteSchema>;
 
 /* A /quotes/edit VÁLASZA — a szerkesztőnek betöltött idézet. WHITELIST: a szerver
-   (backend/src/controllers/Quotes/readForEdit.js) SZÁNDÉKOSAN csak a borítékot és a
-   sorszámot adja ki (a user-id és az időbélyegek soha), és az `order` is CSAK ezen a
-   hitelesített, tulajdonos-ellenőrzött végponton jön.
+   (backend/src/controllers/Quotes/readForEdit.js) SZÁNDÉKOSAN csak a borítékot adja ki —
+   a user-id, az időbélyegek és a sorszám nem mennek ki. (A sorszámot a szerkesztő
+   korábban innen vette; a látható pozíció ma a rendezett azonosító-listából származik.)
 
    `v.pick` a quoteSchema-ból, nem külön leírás: a mezők ugyanazok az értékek, csak
    kevesebb — ha a séma egy mezőjének alakja változik, ez magától követi, nem csúszik el. */
-export const quoteForEditSchema = v.pick(quoteSchema, ["ciphertext", "order"]);
+export const quoteForEditSchema = v.pick(quoteSchema, ["ciphertext"]);
 export type QuoteForEdit = v.InferOutput<typeof quoteForEditSchema>;
 
 /* A TITKOSÍTOTT TARTALMI BLOB alakja — a boríték VISSZAFEJTETT, JSON-ból értelmezett

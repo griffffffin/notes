@@ -22,22 +22,24 @@ process.env.JWT_SECRET = "teszt-titok-csak-a-teszthez";
 const modelPath = require.resolve("../../models/todos");
 const userModelPath = require.resolve("../../models/users");
 const newId = () => new mongoose.Types.ObjectId().toString();
+const {memoryModel} = require("../../test/memoryModel");
+const {GAP} = require("../../ordering");
 const OWNER = newId();
 const STRANGER = newId();
 const MISSING_ID = newId();
-const OWNER_LIST = {_id: newId(), user: OWNER, title: "Anna listája", order: 1};
+const OWNER_LIST = {_id: newId(), user: OWNER, title: "Anna listája", order: GAP};
+// Anna második listája: az átsorolásnak legyen hova mozdulnia.
+const OWNER_SECOND = {_id: newId(), user: OWNER, title: "Anna másik listája", order: 2 * GAP};
 
-require.cache[modelPath] = {
-    id: modelPath, filename: modelPath, loaded: true,
-    exports: {
-        // A változás-számláló kulcsa a szekció neve (l. changes.js sectionKey).
-        exportName: "to-dos",
-        findById: (id) => Promise.resolve(String(id) === OWNER_LIST._id ? OWNER_LIST : null),
-        findByIdAndDelete: () => Promise.resolve(OWNER_LIST),
-        updateMany: () => Promise.resolve({}),
-        findByIdAndUpdate: () => Promise.resolve(OWNER_LIST),
-    },
-};
+/* VÉGREHAJTÓ memóriamodell (test/memoryModel.js): az átsorolás a hely kiszámításához
+   tényleges szomszéd-lekérdezéseket futtat. Minden teszt előtt újratöltjük (egy
+   törlés ne vigye át a hatását a következőre). */
+const TodosModel = memoryModel([], {exportName: "to-dos"});
+test.beforeEach(() => {
+    TodosModel.state.length = 0;
+    TodosModel.state.push({...OWNER_LIST}, {...OWNER_SECOND});
+});
+require.cache[modelPath] = {id: modelPath, filename: modelPath, loaded: true, exports: TodosModel};
 
 // Az őr azóta a user létezését is ellenőrzi — Anna és Béla is valódi fiók.
 require.cache[userModelPath] = {
@@ -109,20 +111,22 @@ test("nem létező listánál sem szivárog ki információ (403, nem 404)", asy
 test("IDEGEN nem sorolhatja át más listáját (403)", async () => {
     const response = await request(app).post("/reorder")
         .set("Cookie", sessionCookieFor(STRANGER))
-        .send({id: OWNER_LIST._id, order: 3});
+        .send({id: OWNER_LIST._id, after: OWNER_SECOND._id, before: null});
     assert.strictEqual(response.status, 403);
 });
 
 test("a tulajdonos átsorolhatja a sajátját", async () => {
     const response = await request(app).post("/reorder")
         .set("Cookie", sessionCookieFor(OWNER))
-        .send({id: OWNER_LIST._id, order: 3});
+        .send({id: OWNER_LIST._id, after: OWNER_SECOND._id, before: null});
     assert.strictEqual(response.status, 200);
+    assert.strictEqual(response.body, "Sorrend frissítve.");
 });
 
-test("azonos sorszámra húzva nem csinál semmit", async () => {
+test("a mostani helyére húzva nem csinál semmit", async () => {
     const response = await request(app).post("/reorder")
         .set("Cookie", sessionCookieFor(OWNER))
-        .send({id: OWNER_LIST._id, order: OWNER_LIST.order});
+        .send({id: OWNER_LIST._id, after: null, before: OWNER_SECOND._id});
     assert.strictEqual(response.status, 200);
+    assert.strictEqual(response.body, "Sorrend változatlan.");
 });

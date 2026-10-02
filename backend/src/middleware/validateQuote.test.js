@@ -22,7 +22,7 @@ app.post("/quote", validateQuoteBody, (request_, response) => response.json(requ
 
 // Érvényes alap, amiből a tesztek egy-egy mezőt rontanak el. A ciphertext egy
 // tetszőleges nem-üres szöveg: a validátor a TARTALMÁT nem értelmezi, csak az alakját.
-const VALID = {ciphertext: "e2ee1.aXYtYmFzZTY0.Y2lwaGVy", order: 1};
+const VALID = {ciphertext: "e2ee1.aXYtYmFzZTY0.Y2lwaGVy"};
 const post = (body) => request(app).post("/quote").send(body);
 
 test("érvényes borítékot átenged", async () => {
@@ -45,17 +45,8 @@ test("objektumot string helyett elutasít — NoSQL-injekció ellen (400)", asyn
     assert.strictEqual((await post({...VALID, ciphertext: {$ne: null}})).status, 400);
 });
 
-test("nulla és negatív sorszámot elutasít (400)", async () => {
-    assert.strictEqual((await post({...VALID, order: 0})).status, 400);
-    assert.strictEqual((await post({...VALID, order: -5})).status, 400);
-});
-
-test("tört sorszámot elutasít (400)", async () => {
-    assert.strictEqual((await post({...VALID, order: 1.5})).status, 400);
-});
-
-test("objektum-sorszámot elutasít — NoSQL-injekció ellen (400)", async () => {
-    assert.strictEqual((await post({...VALID, order: {$ne: null}})).status, 400);
-});
+/* A SORSZÁM nem része a törzsnek: a kliens a helyet szomszédokkal kéri (közös
+   hely-validátor, validators.test.js), a sorszámot a szerver számolja — a mégis küldött
+   `order` mezőt figyelmen kívül hagyja (controllers/placement.test.js). */
 
 // Az azonosító ellenőrzése minden szekcióban közös — a tesztje a validators.test.js-ben.

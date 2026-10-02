@@ -33,8 +33,13 @@ const idOf = (data: unknown): string => {
    TodoColor unióhoz illeszkedik. */
 const TODO = {
     _id: "todo-1", title: "Bevásárlás", color: "danger", category: "otthon",
-    order: 1, percentage: 0, tasks: {}, taskOrder: [],
+    order: 65536, percentage: 0, tasks: {}, taskOrder: [],
 } satisfies Todo;
+
+/* A RENDEZETT AZONOSÍTÓ-LISTA (/to-dos/order) — a szerkesztő ebből számolja a léptető
+   pozícióját és korlátját: három elem, a szerkesztett todo-1 az ELSŐ helyen (a piszkozat-
+   tesztek pillanatképei ezért mondanak `order: 1`-et — az a látható pozíció). */
+const ORDER_IDS = ["todo-1", "todo-2", "todo-3"];
 
 /* A Context-mock ÁLLANDÓ objektumot adjon vissza: a komponensek effektjei a
    handleAxios azonosságára vannak felfüggesztve, így egy rendernként újra
@@ -75,7 +80,7 @@ beforeEach(() => {
     handleAxios.mockReset();
     handleAxios.mockImplementation((url, data, then) => {
         if (url === "/to-dos/id") then(axiosResponse(TODO));
-        else if (url === "/to-dos/last/order") then(axiosResponse(3));
+        else if (url === "/to-dos/order") then(axiosResponse(ORDER_IDS));
         else if (url === "/to-dos") then(axiosResponse([TODO]));
         else then(axiosResponse({}));
         return Promise.resolve();
@@ -132,7 +137,7 @@ describe("Save útvonalai", () => {
         const failTodoLoad = (error: unknown) =>
             handleAxios.mockImplementation((url, data, then, catchError) => {
                 if (url === "/to-dos/id") catchError(error);
-                else if (url === "/to-dos/last/order") then(axiosResponse(3));
+                else if (url === "/to-dos/order") then(axiosResponse(ORDER_IDS));
                 else if (url === "/to-dos") then(axiosResponse([TODO]));
                 else then(axiosResponse({}));
                 return Promise.resolve();
@@ -182,7 +187,7 @@ describe("Save útvonalai", () => {
             handleAxios.mockImplementation((url, data, then, catchError) => {
                 if (url === "/to-dos/id" && shouldFail) catchError(new Error("Network Error"));
                 else if (url === "/to-dos/id") then(axiosResponse(TODO));
-                else if (url === "/to-dos/last/order") then(axiosResponse(3));
+                else if (url === "/to-dos/order") then(axiosResponse(ORDER_IDS));
                 else if (url === "/to-dos") then(axiosResponse([TODO]));
                 else then(axiosResponse({}));
                 return Promise.resolve();
@@ -317,7 +322,7 @@ describe("Szerkesztőből kilépés célja", () => {
         // A szűrt kategória-nézet is a to-dót adja, hogy legyen mire kattintani.
         handleAxios.mockImplementation((url, data, then) => {
             if (url === "/to-dos/id") then(axiosResponse(TODO));
-            else if (url === "/to-dos/last/order") then(axiosResponse(3));
+            else if (url === "/to-dos/order") then(axiosResponse(ORDER_IDS));
             else if (url === "/to-dos/category") then(axiosResponse([TODO]));
             else then(axiosResponse({}));
             return Promise.resolve();
@@ -516,16 +521,15 @@ describe("Save — a leváláskori mentés", () => {
     });
 });
 
-/* A SORSZÁM-VÁLASZTÓ felső korlátja. A szerkesztő a /last/order válaszából
-   számolja: létrehozásnál a meglévő elemek száma (N), módosításnál N-1 — mert a
-   szerkesztett elem a saját helyén MÁR bent van a listában. Az Order ehhez ad
-   még egyet (max = last + 1), tehát a legnagyobb választható sorszám create-nél
+/* A SORSZÁM-VÁLASZTÓ felső korlátja. A szerkesztő a rendezett azonosító-listából
+   (/to-dos/order) számolja: létrehozásnál a meglévő elemek száma (N), módosításnál N-1
+   — mert a szerkesztett elem a saját helyén MÁR bent van a listában. Az Order ehhez
+   ad még egyet (max = last + 1), tehát a legnagyobb választható pozíció create-nél
    N+1, update-nél N.
 
-   Elcsúszva ez NÉMÁN romlik el: a stepper felenged egy olyan sorszámot, amit a
-   szerver eltolás után nem oda ad, ahova a felhasználó tette — a lista csak a
-   következő betöltéskor mutatja meg, hogy máshova került. A mock 3 meglévő
-   elemet jelent (/to-dos/last/order → 3). */
+   Elcsúszva ez NÉMÁN romlik el: a léptető felenged egy olyan pozíciót, ami nem
+   létezik — a mentés a lista szélére kérné az elemet, nem oda, ahova a felhasználó
+   tette. A mock 3 meglévő elemet ad (ORDER_IDS). */
 describe("Save — a sorszám-választó felső korlátja", () => {
     // A stepper száma a tooltip-horgonyon ül; a + gomb a Bootstrap-ikon.
     const orderValue = () => requireElement('[data-tooltip-id="order-tooltip"]', HTMLElement).textContent;
@@ -581,15 +585,15 @@ describe("Save — a sorszám-választó felső korlátja", () => {
    A válaszokat itt nem a mock süti el, hanem a teszt, kézzel, rossz sorrendben. */
 describe("Save — versenyhelyzet a betöltésben", () => {
     /* A /to-dos/id hívások callbackjeit összegyűjti ahelyett, hogy válaszolna; a
-       többi végpont (sorszám, lista) marad automatikus, különben a szerkesztő a
-       betöltőn ragadna. */
+       többi végpont (azonosító-lista, lista) marad automatikus, különben a szerkesztő
+       a betöltőn ragadna. */
     const capturePendingLoads = () => {
         /* A típus kimondja, mit tart a tömb: a kért to-do azonosítóját és azt a
            visszahívást, ami MAJD a to-dót kapja. */
         const pending: {id: string; then: (response: AxiosResponse<Todo>) => void}[] = [];
         handleAxios.mockImplementation((url, data, then) => {
             if (url === "/to-dos/id") pending.push({id: idOf(data), then});
-            else if (url === "/to-dos/last/order") then(axiosResponse(3));
+            else if (url === "/to-dos/order") then(axiosResponse(ORDER_IDS));
             else if (url === "/to-dos") then(axiosResponse([TODO]));
             else then(axiosResponse({}));
             return Promise.resolve();
@@ -646,22 +650,174 @@ describe("Save — versenyhelyzet a betöltésben", () => {
         expect(window.location.pathname).toBe("/to-dos/update/todo-1");
         expect(screen.getByPlaceholderText("Cím")).toHaveValue("Friss to-do");
     });
+
+    /* Az AZONOSÍTÓ-LISTA visszahívásának őre. A lista a léptető korlátját ÉS a mentéskor
+       küldött szomszédokat adja — egy LEJÁRT futás késve érkező listája felülírhatná a
+       frisset (a léptető a régi korláttal, a mentés a régi szomszédokkal dolgozna), és
+       egy fölösleges betöltést is indítana a lejárt elemre. A két listát itt KÜLÖN
+       hosszal küldjük, hogy a felülírás a léptető korlátján látsszon. */
+    it("a lejárt :id KÉSVE érkező azonosító-listája nem írja felül a frisset", async () => {
+        const lists: ((response: AxiosResponse<string[]>) => void)[] = [];
+        handleAxios.mockImplementation((url, data, then) => {
+            if (url === "/to-dos/order") lists.push(then);
+            else if (url === "/to-dos/id") then(axiosResponse({...TODO, _id: idOf(data)}));
+            else then(axiosResponse({}));
+            return Promise.resolve();
+        });
+        window.history.pushState({}, "", "/to-dos/update/todo-1");
+        window.history.pushState({}, "", "/to-dos/update/todo-2");
+        renderRoutes();
+        await waitFor(() => expect(lists).toHaveLength(1));
+        window.history.back();
+        await waitFor(() => expect(lists).toHaveLength(2));
+
+        // Előbb a FRISS (todo-1) listája: 3 elem; aztán a LEJÁRT (todo-2) listája: 5 elem.
+        act(() => at(lists, 1)(axiosResponse(["todo-1", "todo-2", "todo-3"])));
+        await waitFor(() => expect(screen.getByPlaceholderText("Cím")).toHaveValue("Bevásárlás"));
+        act(() => at(lists, 0)(axiosResponse(["todo-2", "todo-1", "a", "b", "c"])));
+
+        // A léptető a FRISS listát látja: a todo-1 az 1. helyen, és csak a 3.-ig léphet.
+        const orderValue = () => requireElement('[data-tooltip-id="order-tooltip"]', HTMLElement).textContent;
+        expect(orderValue()).toBe("1");
+        const plus = requireElement(".bi-plus-circle", SVGSVGElement);
+        for (let step = 0; step < 4; step++) {
+            fireEvent.mouseDown(plus);
+            fireEvent.mouseUp(plus);
+            await act(async () => { await new Promise((resolve) => setTimeout(resolve, 150)); });
+        }
+        expect(orderValue()).toBe("3");
+    });
 });
 
-/* A SORSZÁM-KORLÁT LEKÉRÉSÉNEK BUKÁSA — ezt az átvizsgálás találta (2026-08-18).
+/* A LÉPTETŐ MINT ÁTHELYEZÉS. A ritka sorszámozás óta a léptető értéke a LÁTHATÓ
+   POZÍCIÓ (a rendezett azonosító-listából), és a mentés nem számot küld, hanem a két
+   szomszédot (CardList/placement.ts; a szerver fele: backend controllers/placement.test.js).
+   A user feltétele: a léptető útja megmarad — létrehozásnál a lista eleje (az
+   alapértelmezés) és vége, módosításnál a mozgatás —, és ha a pozíció NEM változott, a
+   mentés helyet sem kér: a to-do a helyén marad. */
+describe("Save — a léptető helyet kér, nem sorszámot", () => {
+    const orderValue = () => requireElement('[data-tooltip-id="order-tooltip"]', HTMLElement).textContent;
+    /* Egy KATTINTÁS a léptetőn (lenyomás + azonnali felengedés): a kattintás egyetlen
+       lépése is az időzítőn megy (Todos/order.tsx STEP_DELAY_MS), tehát megvárjuk. */
+    const stepTo = async (direction: "plus" | "dash", target: string) => {
+        const button = requireElement(`.bi-${direction}-circle`, SVGSVGElement);
+        while (orderValue() !== target) {
+            const before = orderValue();
+            fireEvent.mouseDown(button);
+            fireEvent.mouseUp(button);
+            await waitFor(() => expect(orderValue()).not.toBe(before));
+        }
+    };
+    const sentBody = (url: string) => handleAxios.mock.calls.find((call) => call[0] === url)?.[1];
+    const openUpdate = async (id: string) => {
+        window.history.pushState({}, "", "/to-dos/update/" + id);
+        renderRoutes();
+        await waitFor(() => expect(screen.getByPlaceholderText("Cím")).toHaveValue("Bevásárlás"));
+    };
 
-   A szerkesztő két kérést indít: a to-dót (csak /update-nél) és a sorszám felső
-   korlátját (/to-dos/last/order, MINDIG). A betöltő karika akkor tűnik el, ha
-   `lastOrder` megérkezett — a hibaága viszont csak naplózott. Vagyis a korlát
-   lekérésének bukása után a karika ÖRÖKKÉ pörög, és pont azt ígéri, ami sosem
-   jön. A /create ágon ez a KIZÁRÓLAGOS kérés, tehát ott egy hálózati zökkenő
-   használhatatlan képernyőt hagy maga után.
+    beforeEach(() => {
+        handleAxios.mockImplementation((url, data, then) => {
+            if (url === "/to-dos/id") then(axiosResponse({...TODO, _id: idOf(data)}));
+            else if (url === "/to-dos/order") then(axiosResponse(ORDER_IDS));
+            else then(axiosResponse({}));
+            return Promise.resolve();
+        });
+    });
+
+    const fillNewTodo = async () => {
+        window.history.pushState({}, "", "/to-dos/create");
+        renderRoutes();
+        await userEvent.type(await screen.findByPlaceholderText("Cím"), "Új");
+        await userEvent.type(screen.getByPlaceholderText("Kategória"), "otthon");
+    };
+
+    it("LÉTREHOZÁS alapból a lista ELEJÉRE: az első elem elé — sorszám nélkül", async () => {
+        await fillNewTodo();
+        expect(orderValue()).toBe("1");
+
+        await userEvent.click(screen.getByRole("button", {name: "Mentés"}));
+
+        await waitFor(() => expect(sentBody("/to-dos/create")).toMatchObject({after: null, before: "todo-1"}));
+        expect(sentBody("/to-dos/create")).not.toHaveProperty("order");
+    });
+
+    it("LÉTREHOZÁS a lista VÉGÉRE (N+1. hely): az utolsó elem után", async () => {
+        await fillNewTodo();
+        await stepTo("plus", "4");
+
+        await userEvent.click(screen.getByRole("button", {name: "Mentés"}));
+
+        await waitFor(() => expect(sentBody("/to-dos/create")).toMatchObject({after: "todo-3", before: null}));
+    });
+
+    it("ha a szerkesztett to-do NINCS a rendezett listában, az betöltési hiba — nem „1. hely”", async () => {
+        /* A két kérés között törölték, vagy a szerver önellentmondó: a pozíció nem
+           kitalálható, és egy kitalált 1 a mentéskor rossz helyet kérne. */
+        handleAxios.mockImplementation((url, data, then) => {
+            if (url === "/to-dos/id") then(axiosResponse({...TODO, _id: idOf(data)}));
+            else if (url === "/to-dos/order") then(axiosResponse(["todo-2", "todo-3"]));
+            else then(axiosResponse({}));
+            return Promise.resolve();
+        });
+        window.history.pushState({}, "", "/to-dos/update/todo-1");
+        renderRoutes();
+
+        expect(await screen.findByText(/Hiba az oldal betöltése közben/)).toBeVisible();
+        expect(screen.queryByPlaceholderText("Cím")).not.toBeInTheDocument();
+    });
+
+    it("MÓDOSÍTÁS: a léptető a listabeli HELYET mutatja (todo-2 → 2)", async () => {
+        await openUpdate("todo-2");
+
+        expect(orderValue()).toBe("2");
+    });
+
+    it("MÓDOSÍTÁS lefelé: a saját helye nélküli listában számolt szomszédok", async () => {
+        await openUpdate("todo-1");
+        await stepTo("plus", "3");
+
+        await userEvent.click(screen.getByRole("button", {name: "Mentés"}));
+
+        // A todo-1 nélkül [todo-2, todo-3]: a 3. hely a todo-3 UTÁN.
+        await waitFor(() => expect(sentBody("/to-dos/update")).toMatchObject({after: "todo-3", before: null}));
+    });
+
+    it("MÓDOSÍTÁS felfelé, a lista ELEJÉRE", async () => {
+        await openUpdate("todo-3");
+        await stepTo("dash", "1");
+
+        await userEvent.click(screen.getByRole("button", {name: "Mentés"}));
+
+        await waitFor(() => expect(sentBody("/to-dos/update")).toMatchObject({after: null, before: "todo-1"}));
+    });
+
+    it("MÓDOSÍTÁS a pozíció változtatása NÉLKÜL: a mentés helyet sem kér (a helyén marad)", async () => {
+        await openUpdate("todo-2");
+        await userEvent.type(screen.getByPlaceholderText("Cím"), " ma");
+
+        await userEvent.click(screen.getByRole("button", {name: "Mentés"}));
+
+        await waitFor(() => expect(sentBody("/to-dos/update")).toBeDefined());
+        expect(sentBody("/to-dos/update")).not.toHaveProperty("after");
+        expect(sentBody("/to-dos/update")).not.toHaveProperty("before");
+        expect(sentBody("/to-dos/update")).not.toHaveProperty("order");
+    });
+});
+
+/* AZ AZONOSÍTÓ-LISTA LEKÉRÉSÉNEK BUKÁSA — ezt az átvizsgálás találta (2026-08-18), még
+   a sorszám-korlát (akkor /to-dos/last/order) lekérésén.
+
+   A szerkesztő MINDIG lekéri a rendezett azonosító-listát (/to-dos/order), /update-nél
+   utána a to-dót is. A betöltő karika akkor tűnik el, ha a lista megérkezett — ha a
+   lekérés bukása csak naplózna, a karika ÖRÖKKÉ pörögne, és pont azt ígérné, ami
+   sosem jön. A /create ágon ez a KIZÁRÓLAGOS kérés, tehát ott egy hálózati zökkenő
+   használhatatlan képernyőt hagyna maga után.
 
    Ugyanaz a hibaosztály, mint a listáé volt: a felület nem hazudik szándékosan,
    csak épp semmit nem mond — a felhasználó vár valamire, ami nem fog megjönni. */
-describe("A sorszám-korlát lekérése elbukik", () => {
-    const failLastOrder = () => handleAxios.mockImplementation((url, data, then, catchError) => {
-        if (url === "/to-dos/last/order") catchError(new Error("Network Error"));
+describe("Az azonosító-lista lekérése elbukik", () => {
+    const failOrderIds = () => handleAxios.mockImplementation((url, data, then, catchError) => {
+        if (url === "/to-dos/order") catchError(new Error("Network Error"));
         else if (url === "/to-dos/id") then(axiosResponse(TODO));
         else if (url === "/to-dos") then(axiosResponse([TODO]));
         else then(axiosResponse({}));
@@ -669,7 +825,7 @@ describe("A sorszám-korlát lekérése elbukik", () => {
     });
 
     it("/create: nem pörög örökké a karika, hanem kimondja, hogy nem tölthető be", async () => {
-        failLastOrder();
+        failOrderIds();
         window.history.pushState({}, "", "/to-dos/create");
 
         renderRoutes();
@@ -678,8 +834,8 @@ describe("A sorszám-korlát lekérése elbukik", () => {
         expect(document.querySelector(".spinner-border")).not.toBeInTheDocument();
     });
 
-    it("/update: ugyanígy (a to-do maga megjött, a korlát nem)", async () => {
-        failLastOrder();
+    it("/update: ugyanígy (a lista nélkül a to-do betöltése el sem indul)", async () => {
+        failOrderIds();
         window.history.pushState({}, "", "/to-dos/update/todo-1");
 
         renderRoutes();
@@ -690,8 +846,8 @@ describe("A sorszám-korlát lekérése elbukik", () => {
     it("az ÚJRA gomb megismétli a lekérést, és siker után megnyílik a szerkesztő", async () => {
         let shouldFail = true;
         handleAxios.mockImplementation((url, data, then, catchError) => {
-            if (url === "/to-dos/last/order" && shouldFail) catchError(new Error("Network Error"));
-            else if (url === "/to-dos/last/order") then(axiosResponse(3));
+            if (url === "/to-dos/order" && shouldFail) catchError(new Error("Network Error"));
+            else if (url === "/to-dos/order") then(axiosResponse(ORDER_IDS));
             else if (url === "/to-dos/id") then(axiosResponse(TODO));
             else then(axiosResponse({}));
             return Promise.resolve();
@@ -772,7 +928,7 @@ describe("TodoSave — piszkozat", () => {
                 taskOrder: [7],
             },
             base: {
-                title: TODO.title, category: TODO.category, color: TODO.color, order: TODO.order,
+                title: TODO.title, category: TODO.category, color: TODO.color, order: 1,
                 tasks: TODO.tasks, taskOrder: TODO.taskOrder,
             },
         }));
@@ -821,7 +977,7 @@ describe("Save — mentés közben nem lehet elhagyni a szerkesztőt", () => {
         const pending: Array<{ok: () => void; fail: () => void}> = [];
         handleAxios.mockImplementation((url, data, then, catchError) => {
             if (url === "/to-dos/id") then(axiosResponse(TODO));
-            else if (url === "/to-dos/last/order") then(axiosResponse(3));
+            else if (url === "/to-dos/order") then(axiosResponse(ORDER_IDS));
             else if (url === "/to-dos") then(axiosResponse([TODO]));
             else if (url === "/to-dos/update") pending.push({
                 ok: () => then(axiosResponse({})),
@@ -1058,7 +1214,7 @@ describe("Save — a create azonosítója", () => {
     it("a piszkozatba is BEKERÜL az azonosító, ha a mentés elbukik", async () => {
         // Enélkül a fenti visszatöltésnek nem lenne mit visszaadnia.
         handleAxios.mockImplementation((url, data, then, catchError) => {
-            if (url === "/to-dos/last/order") then(axiosResponse(3));
+            if (url === "/to-dos/order") then(axiosResponse(ORDER_IDS));
             else if (url === "/to-dos") then(axiosResponse([]));
             else if (url === "/to-dos/create") catchError({message: "timeout"});
             else then(axiosResponse({}));
@@ -1164,8 +1320,9 @@ describe("TodoSave — a piszkozat-kulcs kapuja", () => {
            piszkozatot a LEGELSŐ renderben olvassa ki, a kulcs viszont csak egy
            kérésnyivel később érkezik — ha a belseje a kulcs előtt lefutna, a
            mentetlen munka némán elveszne. */
+        // A pillanatkép `order`-e a LÁTHATÓ POZÍCIÓ (a todo-1 az ORDER_IDS első eleme).
         const server = {title: TODO.title, category: TODO.category, color: TODO.color,
-            order: TODO.order, tasks: TODO.tasks, taskOrder: TODO.taskOrder};
+            order: 1, tasks: TODO.tasks, taskOrder: TODO.taskOrder};
         saveDraft("notes-draft:to-dos:todo-1", {...server, title: "A mentetlen címem"}, server);
         clearDraftKey();
         window.history.pushState({}, "", "/to-dos/update/todo-1");

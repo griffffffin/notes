@@ -13,7 +13,7 @@ app.use(express.json());
 app.post("/todo", validateTodoBody, (request_, response) => response.json(request_.body));
 
 // Érvényes alap, amiből a tesztek egy-egy mezőt rontanak el.
-const VALID = {title: "Bevásárlás", category: "otthon", color: "warning", order: 1, tasks: {}, taskOrder: []};
+const VALID = {title: "Bevásárlás", category: "otthon", color: "warning", tasks: {}, taskOrder: []};
 const post = (body) => request(app).post("/todo").send(body);
 
 test("érvényes to-dót átenged", async () => {
@@ -34,14 +34,10 @@ test("ismeretlen színt elutasít (400)", async () => {
     assert.strictEqual((await post({...VALID, color: "kek"})).status, 400);
 });
 
-test("nulla és negatív sorszámot elutasít (400)", async () => {
-    assert.strictEqual((await post({...VALID, order: 0})).status, 400);
-    assert.strictEqual((await post({...VALID, order: -5})).status, 400);
-});
-
-test("tört sorszámot elutasít (400)", async () => {
-    assert.strictEqual((await post({...VALID, order: 1.5})).status, 400);
-});
+/* A SORSZÁM nem része a törzsnek: a kliens a helyet szomszédokkal kéri, és azt a közös
+   hely-validátor nézi (validators.test.js validatePlacement); a sorszámot a szerver
+   számolja. Hogy egy mégis küldött `order` mezőt a szerver figyelmen kívül hagy, azt a
+   végpont-teszt kéri számon (controllers/placement.test.js). */
 
 test("túl hosszú címet elutasít (400)", async () => {
     assert.strictEqual((await post({...VALID, title: "a".repeat(201)})).status, 400);

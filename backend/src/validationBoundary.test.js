@@ -20,7 +20,7 @@
 
    A minta a serializeBoundary.test.js-é (közös router-szonda): a szekció-lista az
    exportName-ből származik, a láncot a FELÉPÜLT routerből olvassuk, és MUTÁCIÓ-
-   PRÓBA van beépítve — a törzs NÉLKÜLI végpontok (/delete csak id-t, /last/order
+   PRÓBA van beépítve — a törzs NÉLKÜLI végpontok (/delete csak id-t, /order
    olvas) láncában a jelölő NEM lehet ott, különben a detektor konstans-igaz. */
 const {describe, it} = require("node:test");
 const assert = require("node:assert");
@@ -43,7 +43,7 @@ const sections = fs.readdirSync(MODELS_DIR).filter(isModelFile).sort()
    az csak az id-t kapja (nincs mit törzsben validálni) — épp ezért jó KONTROLL. */
 const BODY_WRITES = ["create", "update"];
 /* Törzs NÉLKÜLI végpontok — a jelölő itt NEM lehet jelen (a detektor diszkriminál). */
-const NON_BODY_OPS = ["delete", "last/order"];
+const NON_BODY_OPS = ["delete", "order"];
 
 // Van-e a `/<op>` láncában törzs-validátornak JELÖLT réteg?
 const chainHasBodyValidator = (subRouter, op) =>

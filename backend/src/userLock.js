@@ -1,17 +1,23 @@
 /* EGY FELHASZNÁLÓ SORSZÁM-MŰVELETEI EGYMÁS UTÁN — nem egyszerre.
 
-   MIÉRT KELL. Minden sorszám-változás KÉT adatbázis-művelet: a szomszédok
-   eltolása, majd magának az elemnek az írása. A kettő nem köthető atomi egységbe,
-   mert TRANZAKCIÓ NINCS — mérve (2026-08-21): a FerretDB v2 a `commitTransaction`
-   parancsot sem ismeri. Két párhuzamos kérés így egymásba fűzi a saját feleit, és
-   a lista elromlik. MÉRVE, izolált adatbázisban, esetenként ép listáról indulva:
+   MIÉRT KELL. Egy hely kiszámítása OLVAS, majd ÍR: megkeresi a két szomszédot, a
+   sorszámukból felezőpontot számol, és azt írja az elemre — szűkösnél előtte egy
+   ablakot újraoszt (l. ordering.js). A lépések nem köthetők atomi egységbe, mert
+   TRANZAKCIÓ NINCS — mérve (2026-08-21): a FerretDB v2 a `commitTransaction`
+   parancsot sem ismeri. Két párhuzamos kérés ugyanazt a két szomszédot olvasná, és
+   ugyanazt a felezőpontot írná (holtverseny), egy újraosztás pedig egy másik írás
+   közepébe eshetne. A változás-számláló léptetései is így nem keverednek
+   (changes.js).
+
+   A SŰRŰ sorszámozás idején (amikor minden írás a szomszédokat is eltolta) ez MÉRVE
+   tette tönkre a listát, izolált adatbázisban, esetenként ép listáról indulva:
 
      két KÜLÖNBÖZŐ create párhuzamosan  → [1, 3, 3, 4, 5, 6, 7]   ütközés + hézag
      két ÁTHELYEZÉS párhuzamosan        → [2, 2, 3, 4, 5]         ütközés + hézag
      két TÖRLÉS párhuzamosan            → [1, 2, 3, 3]            ütközés
      soros műveletek (kontroll)         → [1 … 10]                ép
 
-   Semmi nem hibázik közben: a válasz mindháromszor "sikerült". A kár néma, és a
+   Semmi nem hibázott közben: a válasz mindháromszor "sikerült". A kár néma, és a
    rendezés meg a húzás is ezekből a számokból dolgozik.
 
    HOGYAN. Ha atomivá nem tehetjük a párt, akkor ne legyen mivel átfednie: a

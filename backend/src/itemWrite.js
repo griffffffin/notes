@@ -18,15 +18,22 @@
    A MODELL PARAMÉTER (nem import): így ugyanez szolgálja ki a Todos-t, a Quotes-ot és
    minden jövőbeli szekciót. */
 const {countChanges} = require("./changes");
+const {orderForSlot} = require("./ordering");
 
-/* EGY ELEM MÓDOSÍTÁSA (tartalom, sorszám vagy mindkettő).
+/* EGY ELEM MÓDOSÍTÁSA: tartalom, hely vagy mindkettő.
+
+   A `slot` az új hely (ordering.js resolveSlot) — vagy null, ha az elem a helyén marad.
+   A hely ÉRTÉKE a számláló zárójelén BELÜL születik: ha nincs hely a két szomszéd közt,
+   az újraosztás más elemeket is ír, és az is változás, amiről a mentésnek tudnia kell.
 
    Az updatedAt-et továbbra is bumpolja. A napi mentés MÁR NEM ebből dönt (hanem a
    számlálóból), a mezőt pedig az E2EE-menet F3a fázisa vezeti ki (E2EE.md 6.3/D7) —
    addig viszont ne hazudjon: aki a dokumentumot nézi, annak az utolsó módosítás
    idejét mutassa. */
-const writeItem = (Model, userId, id, fields) => countChanges(Model, userId, () =>
-    Model.findByIdAndUpdate(id, {...fields, updatedAt: new Date()}, {runValidators: true}));
+const writeItem = (Model, userId, id, fields, slot = null) => countChanges(Model, userId, async () => {
+    const placed = slot ? {order: await orderForSlot(Model, userId, slot, id)} : {};
+    return Model.findByIdAndUpdate(id, {...fields, ...placed, updatedAt: new Date()}, {runValidators: true});
+});
 
 /* EGY ELEM TÖRLÉSE. Önálló függvény, nem egy sor a controllerben: a törlés az az
    írás, amit a régi, időbélyeg-alapú mentés-döntés NEM látott — ha valahol nyersen

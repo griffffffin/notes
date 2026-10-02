@@ -21,7 +21,8 @@ import ValidationTooltip from "../Editor/validationTooltip";
 import {useEscapeSubmit} from "../Editor/useEscapeSubmit";
 import {useIdleTimer} from "../Editor/useIdleTimer";
 import {isTodoColor} from "../../todoColors";
-import {todoSchema, lastOrderSchema, tasksSchema} from "../../types/api";
+import {todoSchema, orderIdsSchema, tasksSchema, type Id} from "../../types/api";
+import {placementAt, positionOf, type Placement} from "../CardList/placement";
 import type {TodoDraft, SetTask, SetTaskOrder} from "./todoDraft";
 import {PATHS} from "../../paths";
 import {parseResponse} from "../../contractFault";
@@ -46,15 +47,23 @@ const snapshotSchema = v.object({
        másolatból: egy szín-lista bővítés vagy mező-átnevezés így egy helyen
        történik. A `tasks`/`taskOrder` itt KÖTELEZŐ (a szerkesztő mindig kitölti,
        akár üresen), míg a szerver válaszában opcionális. */
-    ...v.pick(todoSchema, ["title", "category", "color", "order"]).entries,
+    ...v.pick(todoSchema, ["title", "category", "color"]).entries,
+    /* A léptető értéke: a LÁTHATÓ POZÍCIÓ (1-től) a rendezett listában — nem a tárolt
+       ritka sorszám (azt a szerver számolja, l. CardList/placement.ts). A neve
+       SZÁNDÉKOSAN `order` maradt: a piszkozat (drafts.ts) ezzel a sémával íródik és
+       olvasódik, és a sűrű sorszámozás idején született piszkozatokban ugyanez a szám
+       állt. Egy átnevezés a régieket sémahibásnak, tehát törlendőnek látná. */
+    order: v.number(),
     tasks: tasksSchema,
     taskOrder: v.array(v.number()),
 });
 type TodoSnapshot = v.InferOutput<typeof snapshotSchema>;
 
-/* A MENTENDŐ adat: a pillanatkép + update-nél a szerkesztett elem id-je. A három
-   mentési útvonal (blocker, leváláskori mentés, autosave) ezt küldi. */
-type TodoPayload = TodoSnapshot & {id?: string};
+/* A MENTENDŐ adat: a pillanatkép tartalmi mezői + a szerkesztett elem id-je + a KÉRT
+   HELY ({after, before}) — a pozíció (a pillanatkép `order`-e) NEM megy ki, a sorszámot a
+   szerver számolja. A három mentési útvonal (blocker, leváláskori mentés, autosave) ezt
+   küldi, a payloadFor-ból. */
+type TodoPayload = Omit<TodoSnapshot, "order"> & {id?: string} & Partial<Placement>;
 
 /* A PISZKOZAT ugyanaz, mint a pillanatkép — ezért UGYANAZ a séma áll mögötte,
    nem egy második leírás. A piszkozat a böngésző tárolójából jön VISSZA, tehát
@@ -120,6 +129,8 @@ function TodoEditor(props: SaveProps) {
     const [isColorAngleClicked, setIsColorAngleClicked] = useState(false);
     const [title, setTitle] = useState("");
     const [isTitleValid, setIsTitleValid] = useState(false);
+    /* A léptető értéke: a LÁTHATÓ POZÍCIÓ (1-től). Create-nél 1 — az új to-do alapból a
+       lista ELEJÉRE kerül —, update-nél a betöltés állítja a listabeli helyére. */
     const [order, setOrder] = useState(1);
     const [todo, setTodo] = useState<TodoDraft>({
         tasks: {},
@@ -131,8 +142,11 @@ function TodoEditor(props: SaveProps) {
     const [isDisabled, setIsDisabled] = useState(true);
     const {id} = useParams();
     const location = useLocation();
-    const [lastOrder, setLastOrder] = useState<number | null>(null);
-    /* A BETÖLTÉS ELBUKOTT-e. A karika eltűnése a `lastOrder` megérkezéséhez van
+    /* A saját to-dók AZONOSÍTÓI, a lista sorrendjében (/to-dos/order): ebből jön a
+       léptető felső korlátja, a betöltött to-do pozíciója és a mentéskor küldött két
+       szomszéd. A típus kimondva: a kezdőérték null (még nem jött meg). */
+    const [orderIds, setOrderIds] = useState<Id[] | null>(null);
+    /* A BETÖLTÉS ELBUKOTT-e. A karika eltűnése az azonosító-lista megérkezéséhez van
        kötve, tehát a lekérés bukása után magától SOSEM tűnne el — a felület
        örökké várakozna valamire, ami nem jön (a /create ágon ez az EGYETLEN
        kérés, ott tehát az egész szerkesztő használhatatlan maradna). */
@@ -291,91 +305,99 @@ function TodoEditor(props: SaveProps) {
        lejárt kérés callbackje már nem ír semmit. Minta: CardList/useSortableCards.ts. */
     useEffect(() => {
         let active = true;
-        if (todoId) {
-            handleAxios(ENDPOINTS.todoById, {id: todoId}, (response) => {
-                if (!active) return;
-                /* Az ELLENŐRZÉS AZ ELSŐ, minden state-írás ELŐTT: ha a válasz nem
-                   to-do alakú, a v.parse dob, és a hibaágon a szerkesztő kilép a
-                   listára. Fordított sorrendben (előbb írni, aztán ellenőrizni) a
-                   szerkesztő félig kitöltött, felemás állapotban maradna. */
-                const loaded = parseResponse(todoSchema, response.data, ENDPOINTS.todoById);
-                // Pillanatkép arról, AMIT a szerver adott — a beküldéskor ehhez
-                // hasonlítunk, hogy egy változatlan űrlap ne írjon feleslegesen.
-                loadedTodo.current = {
-                    title: loaded.title,
-                    category: loaded.category,
-                    color: loaded.color,
-                    order: loaded.order,
-                    tasks: loaded.tasks ?? {},
-                    taskOrder: loaded.taskOrder ?? [],
-                };
-                setColor(loaded.color);
-                setTitle(loaded.title);
-                setIsTitleValid(true);
-                setOrder(loaded.order);
-                setTodo({
-                    tasks: loaded.tasks ? loaded.tasks : {},
-                    // A taskOrder a Todo-n OPCIONÁLIS: hiányában üres tömb (a fenti
-                    // pillanatkép is így őrzi) — enélkül a draft taskOrder-je undefined
-                    // lenne, amin a húzható lista végigmenne.
-                    columns: {"createColumn": {id: "createColumn", taskOrder: loaded.taskOrder ?? []}},
-                    columnOrder: ["createColumn"]
+        /* ELŐBB A RENDEZETT AZONOSÍTÓ-LISTA, utána (update-nél) maga a to-do: a léptető
+           pozíciója a listából SZÁRMAZIK, tehát a to-do betöltésekor már tudnunk kell, hol
+           áll. A sorrend egy kérésnyi késést jelent — a lista letöltése úgyis a hosszabb.
+           Mindkét visszahívás az `active` őrrel kezd: egy elavult lista se indíthasson
+           betöltést. */
+        handleAxios(ENDPOINTS.todoOrder, {}, (orderResponse) => {
+            if (!active) return;
+            const ids = parseResponse(orderIdsSchema, orderResponse.data, ENDPOINTS.todoOrder);
+            setOrderIds(ids);
+            if (todoId) {
+                handleAxios(ENDPOINTS.todoById, {id: todoId}, (response) => {
+                    if (!active) return;
+                    /* Az ELLENŐRZÉS AZ ELSŐ, minden state-írás ELŐTT: ha a válasz nem
+                       to-do alakú, a v.parse dob, és a hibaágon a szerkesztő kilép a
+                       listára. Fordított sorrendben (előbb írni, aztán ellenőrizni) a
+                       szerkesztő félig kitöltött, felemás állapotban maradna. */
+                    const loaded = parseResponse(todoSchema, response.data, ENDPOINTS.todoById);
+                    /* A LÁTHATÓ POZÍCIÓ a rendezett listából. Ha a to-do nincs benne — a két
+                       kérés között törölték, vagy a szerver önellentmondó —, az nem „1. hely",
+                       hanem betöltési hiba: ez is az ellenőrzés része, minden state-írás előtt. */
+                    const position = positionOf(ids, todoId);
+                    if (position === null) throw new Error("A szerkesztett to-do nincs a rendezett listában.");
+                    // Pillanatkép arról, AMIT a szerver adott — a beküldéskor ehhez
+                    // hasonlítunk, hogy egy változatlan űrlap ne írjon feleslegesen.
+                    loadedTodo.current = {
+                        title: loaded.title,
+                        category: loaded.category,
+                        color: loaded.color,
+                        order: position,
+                        tasks: loaded.tasks ?? {},
+                        taskOrder: loaded.taskOrder ?? [],
+                    };
+                    setColor(loaded.color);
+                    setTitle(loaded.title);
+                    setIsTitleValid(true);
+                    setOrder(position);
+                    setTodo({
+                        tasks: loaded.tasks ? loaded.tasks : {},
+                        // A taskOrder a Todo-n OPCIONÁLIS: hiányában üres tömb (a fenti
+                        // pillanatkép is így őrzi) — enélkül a draft taskOrder-je undefined
+                        // lenne, amin a húzható lista végigmenne.
+                        columns: {"createColumn": {id: "createColumn", taskOrder: loaded.taskOrder ?? []}},
+                        columnOrder: ["createColumn"]
+                    });
+                    setCategory(loaded.category);
+                    setIsCategoryValid(true);
+                    setIsDisabled(false);
+
+                    /* A PISZKOZAT MAGÁTÓL VISSZAÁLL, ha nincs mivel ütköznie — a
+                       feltétel és az indoklás a Quotes/save.tsx azonos pontján. Az
+                       összevetés az `isUnchanged`, ugyanaz, amivel a "változott-e az
+                       űrlap" kérdést is eldöntjük. */
+                    if (loadedTodo.current) decideDraftRef.current(loadedTodo.current);
+                }, (error) => {
+                    if (!active) return;
+                    logRequestError(error);
+                    /* A SZERVER VÁLASZA DÖNT, nem a hiba puszta ténye — ugyanaz a
+                       szabály, mint az idézet-szerkesztő betöltésénél (Quotes/save.tsx).
+
+                       403: az elem nem érhető el nekünk. A backend ezt adja a nem
+                       létezőre ÉS az idegenre is (ownership.js, szándékosan
+                       megkülönböztethetetlenül), a szerkesztőt viszont csak a SAJÁT
+                       elemünkre lehet megnyitni — a gyakorlatban tehát az elem
+                       időközben megszűnt (pl. másik eszközön törölted). Ilyenkor a
+                       listára megyünk: nincs mit betölteni, és az újrapróbálás is
+                       ugyanezt a 403-at kapná.
+
+                       MINDEN MÁS: nem tudjuk, hogy az elem eltűnt-e, tehát nem is
+                       állítunk róla semmit. Státusz nélkül (időtúllépés, megszakadt
+                       kapcsolat, séma-bukás) el sem jutottunk a szerverig; 500-nál
+                       (serverError.js) a szerver akadt meg, nem az elem szűnt meg.
+                       A kinavigálás ilyenkor AZT ÁLLÍTANÁ, hogy az elem odalett —
+                       holott csak egy wifi-váltás vagy egy épp újrainduló szerver
+                       jött közbe, és a felhasználó a szerkesztőjét veszíti el egy
+                       múló zökkenőért. Maradunk, és felkínáljuk az újrapróbálást.
+
+                       A betöltő ettől sem pörög örökké (ez volt a navigáció eredeti
+                       indoka): a `loadFailed` a spinner ELŐTT térít el a renderben,
+                       tehát a karika helyett a jelzés látszik. */
+                    if (responseStatus(error) === 403) leaveEditor();
+                    else setLoadFailed(true);
                 });
-                setCategory(loaded.category);
-                setIsCategoryValid(true);
-                setIsDisabled(false);
-
-                /* A PISZKOZAT MAGÁTÓL VISSZAÁLL, ha nincs mivel ütköznie — a
-                   feltétel és az indoklás a Quotes/save.tsx azonos pontján. Az
-                   összevetés az `isUnchanged`, ugyanaz, amivel a "változott-e az
-                   űrlap" kérdést is eldöntjük. */
-                if (loadedTodo.current) decideDraftRef.current(loadedTodo.current);
-            }, (error) => {
-                if (!active) return;
-                logRequestError(error);
-                /* A SZERVER VÁLASZA DÖNT, nem a hiba puszta ténye — ugyanaz a
-                   szabály, mint az idézet-szerkesztő betöltésénél (Quotes/save.tsx).
-
-                   403: az elem nem érhető el nekünk. A backend ezt adja a nem
-                   létezőre ÉS az idegenre is (ownership.js, szándékosan
-                   megkülönböztethetetlenül), a szerkesztőt viszont csak a SAJÁT
-                   elemünkre lehet megnyitni — a gyakorlatban tehát az elem
-                   időközben megszűnt (pl. másik eszközön törölted). Ilyenkor a
-                   listára megyünk: nincs mit betölteni, és az újrapróbálás is
-                   ugyanezt a 403-at kapná.
-
-                   MINDEN MÁS: nem tudjuk, hogy az elem eltűnt-e, tehát nem is
-                   állítunk róla semmit. Státusz nélkül (időtúllépés, megszakadt
-                   kapcsolat, séma-bukás) el sem jutottunk a szerverig; 500-nál
-                   (serverError.js) a szerver akadt meg, nem az elem szűnt meg.
-                   A kinavigálás ilyenkor AZT ÁLLÍTANÁ, hogy az elem odalett —
-                   holott csak egy wifi-váltás vagy egy épp újrainduló szerver
-                   jött közbe, és a felhasználó a szerkesztőjét veszíti el egy
-                   múló zökkenőért. Maradunk, és felkínáljuk az újrapróbálást.
-
-                   A betöltő ettől sem pörög örökké (ez volt a navigáció eredeti
-                   indoka): a `loadFailed` a spinner ELŐTT térít el a renderben,
-                   tehát a karika helyett a jelzés látszik. */
-                if (responseStatus(error) === 403) leaveEditor();
-                else setLoadFailed(true);
-            });
-        }
+            }
+        }, (error) => {
+            if (!active) return;
+            logRequestError(error);
+            /* NEM navigálunk el (mint a to-do betöltésének hibaágán): itt a
+               felhasználó lehet, hogy már gépel is. A karika helyett
+               kimondjuk, mi történt — a szöveg a helyén marad. */
+            setLoadFailed(true);
+        });
         // CREATE: nincs betöltendő elem, tehát a piszkozatnak nincs mivel ütköznie.
         if (!todoId) decideDraftRef.current(null);
-        handleAxios(ENDPOINTS.todoLastOrder, {},
-            (response) => {
-                if (!active) return;
-                const lastOrder = parseResponse(lastOrderSchema, response.data, ENDPOINTS.todoLastOrder);
-                setLastOrder(lastOrder === 0 ? 0 : (isUpdate ? lastOrder - 1 : lastOrder));
-            },
-            (error) => {
-                if (!active) return;
-                logRequestError(error);
-                /* NEM navigálunk el (mint a to-do betöltésének hibaágán): itt a
-                   felhasználó lehet, hogy már gépel is. A karika helyett
-                   kimondjuk, mi történt — a szöveg a helyén marad. */
-                setLoadFailed(true);
-            });
         return () => { active = false; };
     }, [isUpdate, todoId, handleAxios, leaveEditor, retryCount, draftStorageKey]);
 
@@ -479,10 +501,11 @@ function TodoEditor(props: SaveProps) {
     const decideDraftRef = useRef(decideDraft);
     decideDraftRef.current = decideDraft;
 
-    /* Az AKTUÁLIS űrlap adata egy objektumban — a mentés és a "változott-e"
-       ellenőrzés is ezt használja. A user-azonosítót NEM küldjük: a szerver a
-       tokenből veszi (a régi app itt hitt a kliensnek — ez volt a fő gyengesége). */
-    const currentData = (): TodoPayload => ({
+    /* Az AKTUÁLIS űrlap PILLANATKÉPE egy objektumban — a "változott-e" ellenőrzés, a
+       piszkozat és (a payloadFor-on át) a mentés is ezt használja. A user-azonosítót a
+       mentés NEM küldi: a szerver a tokenből veszi (a régi app itt hitt a kliensnek — ez
+       volt a fő gyengesége). */
+    const currentData = (): TodoSnapshot => ({
         title: title,
         tasks: todo.tasks,
         taskOrder: todo.columns["createColumn"].taskOrder,
@@ -490,6 +513,19 @@ function TodoEditor(props: SaveProps) {
         color: color,
         order: order,
     });
+
+    /* A SZERVERNEK MENŐ TÖRZS egy pillanatképből: a tartalmi mezők, az azonosító és a
+       KÉRT HELY. A helyet létrehozásnál mindig küldjük (a szerver megköveteli),
+       módosításnál csak akkor, ha a léptető tényleg elmozdult — különben a to-do a
+       helyén marad, és egy elavult lista se mozdíthassa el egy pusztán tartalmi
+       szerkesztés miatt. A pozíció maga (`order`) nem megy ki: a sorszám a szerveré. */
+    const payloadFor = useCallback((snapshot: TodoSnapshot): TodoPayload => {
+        const {order: position, ...content} = snapshot;
+        const moved = !isUpdate || position !== loadedTodo.current?.order;
+        const placement = moved && orderIds !== null
+            ? placementAt(orderIds, position, isUpdate ? savedItemId : null) : {};
+        return {...content, ...(savedItemId ? {id: savedItemId} : {}), ...placement};
+    }, [isUpdate, orderIds, savedItemId]);
 
     /* Van-e mentenivaló? ÉRINTETLEN űrlapot nem mentünk. Create-nél ez az üres
        űrlap (se cím, se kategória, se listaelem); update-nél a betöltöttel egyező
@@ -571,7 +607,7 @@ function TodoEditor(props: SaveProps) {
         };
         /* AZ AZONOSÍTÓ MINDIG MEGY — create-nél is: a szerver ebből ismeri fel a
            megismételt létrehozást (createOnce.js), és a végpont meg is követeli. */
-        const data: TodoPayload = {...snapshot, ...(savedItemId ? {id: savedItemId} : {})};
+        const data = payloadFor(snapshot);
         /* A BUKÁS ÁGA. Maradunk a szerkesztőben (reset), és HÁROM dolgot teszünk:
            (1) a mentés-állapotot lezárjuk, tehát a gomb felirata "Mentés…"-ről
                visszaáll "Mentés"-re — ez maga a visszajelzés, hogy gikszer volt;
@@ -608,7 +644,7 @@ function TodoEditor(props: SaveProps) {
             blocker.proceed();
         }, (error) => { settled(); failSave(error); });
     }, [blocker, isTitleValid, isCategoryValid, title, category, color, order, todo,
-        isUpdate, todoId, url, handleAxios, props, draftStorageKey, markSaving, savedItemId]);
+        isUpdate, todoId, url, handleAxios, props, draftStorageKey, markSaving, savedItemId, payloadFor]);
 
     /* A BUKÁS UTÁN A MENTÉS GOMBRA KERÜL A FÓKUSZ — ugyanaz a fogás, amit a
        törlés-modal használ a hibája után (Todos/modal.tsx).
@@ -654,7 +690,7 @@ function TodoEditor(props: SaveProps) {
         if (!hasSilentWork()) return Promise.resolve();
         // L. a Quotes/save.tsx azonos pontját: a kijelentkezés megvárja ezt a mentést.
         leftViaForm.current = true;
-        const data: TodoPayload = {...currentData(), ...(savedItemId ? {id: savedItemId} : {})};
+        const data = payloadFor(currentData());
         /* NINCS TÖBBÉ ZÁRVÁNYOLT TOKEN. A hitelesítés HttpOnly sütiből megy, amit
            a böngésző a React-fa lebomlása után is elküld — korábban itt a
            leváláskor még érvényes tokent kellett kézzel átadni, mert a
@@ -729,8 +765,7 @@ function TodoEditor(props: SaveProps) {
            az volna baj, ha közben elveszne a munkája. A markSaving egyszerre
            állítja a shouldBlock refjét és a felirat state-jét. */
         markSaving(true);
-        const snapshot = currentData();
-        const data: TodoPayload = {...snapshot, ...(savedItemId ? {id: savedItemId} : {})};
+        const data = payloadFor(currentData());
         // Az autosave ígérete is a kijelentkezésnek szól (l. inFlightRef).
         let settled: () => void = () => undefined;
         inFlightRef.current = new Promise<void>((resolve) => { settled = resolve; });
@@ -765,23 +800,26 @@ function TodoEditor(props: SaveProps) {
     /* A színre már nem kell várni (a témából indul, nem egy kérés hozza), csak
        a sorszám-korlátra — szerkesztéskor ráadásul a betöltött to-do mezőire. */
     useEffect(() => {
-        if (lastOrder === null) return;
+        if (orderIds === null) return;
         if (isUpdate) {
             if (title && isTitleValid && category && isCategoryValid) setIsLoading(false);
         } else setIsLoading(false);
-    }, [isUpdate, lastOrder, title, isTitleValid, category, isCategoryValid]);
+    }, [isUpdate, orderIds, title, isTitleValid, category, isCategoryValid]);
 
     // Escape = mentés + vissza, a "Mentés" gombbal azonos úton (l. useEscapeSubmit).
     useEscapeSubmit(formRef);
 
-    // A betöltő spinner az isLoading-ig; a `lastOrder === null` ág vele EGYÜTT igaz
-    // (az isLoading csak a sorszám-korlát beérkezte után lesz false), de kimondva a
-    // fordítónak is: innentől a lastOrder number, így az Order `last`-ja nem number|null.
+    // A betöltő spinner az isLoading-ig; az `orderIds === null` ág vele EGYÜTT igaz
+    // (az isLoading csak az azonosító-lista beérkezte után lesz false), de kimondva a
+    // fordítónak is: innentől az orderIds tömb, így a léptető korlátja szám.
     if (loadFailed) return (
         <LoadFailedNotice message="Hiba az oldal betöltése közben"
                           onRetry={() => { setLoadFailed(false); setRetryCount((count) => count + 1); }}/>
     );
-    if (isLoading || lastOrder === null) return <Spinner class="min-vh-75"/>;
+    if (isLoading || orderIds === null) return <Spinner class="min-vh-75"/>;
+    /* A léptető felső korlátja: a meglévő to-dók száma — update-nél eggyel kevesebb, mert
+       a szerkesztett a saját helyén már bent van (az Order ehhez ad még egyet). */
+    const lastPosition = orderIds.length - (isUpdate ? 1 : 0);
 
     /* A PISZKOZAT VISSZATÖLTÉSE: a mezőket írja felül, a bejegyzést pedig
        eltünteti — a visszatöltött tartalom innentől a szerkesztőben él, és a
@@ -797,7 +835,7 @@ function TodoEditor(props: SaveProps) {
                 <NoFocusInput id="createColumn" value={title} onChange={handleTitleChange} placeholder="Cím"
                               autoComplete="off" autoFocus={true} required={true} color={color}
                               class="card-header caveat ms-1"/>
-                <Order current={order} setOrder={setOrder} last={lastOrder} color={color}/>
+                <Order current={order} setOrder={setOrder} last={lastPosition} color={color}/>
             </div>
 
             <div className="card-body py-1">

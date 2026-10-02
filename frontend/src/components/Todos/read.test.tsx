@@ -70,9 +70,9 @@ const filterOf = (data: unknown): string => {
     throw new Error(`a szűrt lekérés törzsében nincs category: ${JSON.stringify(data)}`);
 };
 
-/* A sorszámok SZÁNDÉKOSAN nem 1,2,3: egy szűrt nézetben (kategória/szín) a
-   lista részhalmaz, tehát a sorszámok hézagosak. A húzásnak ott is helyesen
-   kell működnie — épp ezért nem az indexet küldjük a szervernek. */
+/* A sorszámok SZÁNDÉKOSAN hézagosak és nem 1,2,3: a ritka sorszámozásnál ilyenek, és a
+   kliens semmit nem számol belőlük — a húzás a CÉLKÁRTYÁT küldi, nem számot (l.
+   CardList/placement.ts). */
 /* A közös mezők, amiket a szerver MINDEN to-dóval küld. A `user` és az időbélyegek
    SZÁNDÉKOSAN nincsenek itt: a lista-válasz whitelistje (backend models/todos.js
    toJSON) nem adja ki őket, mert a frontend nem használja. A fixtúra ezt tükrözi. */
@@ -133,10 +133,23 @@ describe("Read", () => {
         act(() => endDrag(dragEndEvent(activeId, overId)));
     };
 
-    it("másik kártyára húzva a CÉLKÁRTYA sorszámát küldi, nem az indexét", async () => {
+    /* A HÚZÁS a célkártyát küldi: lefelé „utána", felfelé „elé" — a szerver keresi meg
+       a másik szomszédot (backend ordering.js). Sorszámot a kliens nem küld. */
+    it("LEFELÉ húzva a célkártya UTÁN kéri — az utolsóra húzva így a lista VÉGÉRE", async () => {
         await dropOn("a", "c");
-        // A "Cékla" sorszáma 9 (nem 2), mert a szűrt nézetek listája hézagos.
-        expect(handleAxios).toHaveBeenCalledWith("/to-dos/reorder", {id: "a", order: 9},
+        expect(handleAxios).toHaveBeenCalledWith("/to-dos/reorder", {id: "a", after: "c", before: null},
+            expect.any(Function), expect.any(Function));
+    });
+
+    it("FELFELÉ húzva a célkártya ELÉ kéri — az elsőre húzva így a lista ELEJÉRE", async () => {
+        await dropOn("c", "a");
+        expect(handleAxios).toHaveBeenCalledWith("/to-dos/reorder", {id: "c", after: null, before: "a"},
+            expect.any(Function), expect.any(Function));
+    });
+
+    it("a szomszédos kártyára húzva is csak a célkártyát küldi", async () => {
+        await dropOn("b", "a");
+        expect(handleAxios).toHaveBeenCalledWith("/to-dos/reorder", {id: "b", after: null, before: "a"},
             expect.any(Function), expect.any(Function));
     });
 
@@ -230,6 +243,26 @@ describe("Szűrő az URL-ből", () => {
             const call = handleAxios.mock.calls.find((c) => c[0] === "/to-dos/category");
             expect(call?.[1]).toEqual({category: "otthoni teendők"});
         });
+    });
+
+    it("SZŰRT nézetben is csak a célkártyát küldi — a GLOBÁLIS szomszédot a szerver keresi", async () => {
+        /* A szűrt lista részhalmaz: [Alma, Cékla] — a Banán nem látszik, pedig globálisan
+           közöttük áll. Ha a kliens a nézetbeli szomszédot küldené („Alma után"), az elem
+           a Banán ELÉ kerülne; a célkártya („Cékla előtt") viszont a globális helyét adja. */
+        handleAxios.mockImplementation((url, data, then) => {
+            then(axiosResponse(url === "/to-dos/category" ? [at(TODOS, 0), at(TODOS, 2)] : TODOS));
+            return Promise.resolve();
+        });
+        renderRoutes("/to-dos/category/x");
+        await screen.findByText("Cékla");
+        handleAxios.mockClear();
+        if (!dnd.endDrag) throw new Error("a DndContext-pótlék nem kapott onDragEnd-et");
+        const endDrag = dnd.endDrag;
+
+        act(() => endDrag(dragEndEvent("a", "c")));
+
+        expect(handleAxios).toHaveBeenCalledWith("/to-dos/reorder", {id: "a", after: "c", before: null},
+            expect.any(Function), expect.any(Function));
     });
 
     it("csupasz /to-dos/category a listát adja, nem szűr és nem pörög", async () => {

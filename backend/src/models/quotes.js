@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Schema = mongoose.Schema;
 const {publicJsonTransform} = require("../publicJson");
+const {isValidOrder} = require("../ordering");
 
 /* Az idézetek külön collectionben élnek, nem a to-dók közé keverve (a projekt
    adatmodell-elve: szekciónként külön tábla).
@@ -32,11 +33,11 @@ const quoteSchema = new Schema({
         type: String,
         required: true
     },
+    // A RITKA sorszám, mint a to-dónál (models/todos.js): biztonságos egész a határon belül.
     order: {
         type: Number,
         required: true,
-        // Mint a to-dónál: a sorszám 1-től indul, második védvonal a middleware mögött.
-        min: 1
+        validate: {validator: isValidOrder, message: "Érvénytelen sorszám."}
     },
     /* Az utolsó módosítás ideje, mint a to-dónál (models/todos.js). A napi mentés MÁR
        NEM ebből dönt, hanem a változás-számlálóból (changes.js); a mezőt az F3a
@@ -50,8 +51,9 @@ const quoteSchema = new Schema({
     }
 });
 
-/* Index — a {user, order} a lista rendezését ÉS a sorszám-eltolást szolgálja ki
-   (updateMany user + order tartományra). A korábbi {user, author} index MEGSZŰNT: a
+/* Index — a {user, order} a lista szűrését ÉS a hely kiszámítását szolgálja ki
+   (a szomszéd keresése korlátos sorszám-ablakban, l. ordering.js). A korábbi
+   {user, author} index MEGSZŰNT: a
    szerző a titkosított blobba került, szerver-oldali szerző-szűrés/-autocomplete
    nincs többé (F3 hozza vissza kliens-oldalon). A tervezett elemszámnál (akár
    ~10 000) az order-index nélkül minden oldalbetöltés a teljes collection

@@ -13,8 +13,9 @@
    Innen a tesztek: nem azt nézik, hogy be lehet-e lépni, hanem hogy MI TÖRTÉNIK
    a tárolt hash-sel.
 
-   Adatbázis nincs: a Users modellt a require.cache-ben cseréljük (a
-   Quotes/ordering.test.js mintájára), és rögzítjük, mit mentett volna. */
+   Adatbázis nincs: a Users modellt a require.cache-ben cseréljük (a többi
+   controller-teszt mintájára, pl. Quotes/ownership.test.js), és rögzítjük, mit
+   mentett volna. */
 const test = require("node:test");
 const assert = require("node:assert");
 const bcrypt = require("bcrypt");

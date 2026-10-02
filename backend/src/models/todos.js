@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Schema = mongoose.Schema;
 const {publicJsonTransform} = require("../publicJson");
+const {isValidOrder} = require("../ordering");
 
 const todoSchema = new Schema({
     /* A tulajdonos azonosítója SZÖVEGKÉNT, nem ObjectId-ref-ként. Ez tudatos:
@@ -45,14 +46,15 @@ const todoSchema = new Schema({
         type: Number,
         required: true
     },
+    /* A RITKA sorszám (l. ordering.js): rendezési kulcs, nem pozíció — a szerver
+       számolja, a kliens nem küldi. Lehet 0 vagy negatív is (a lista eleje elé
+       mindig fér egy GAP), de csak BIZTONSÁGOS EGÉSZ a ±2^52 határon belül: ott marad a
+       felezés pontos. Második védvonal: a kódunk is így számol, de egy szkript vagy egy
+       jövőbeli végpont, ami megkerülné, itt akadna el. */
     order: {
         type: Number,
         required: true,
-        /* Második védvonal a validáló middleware mögött (validateTodo.js): a
-           sorszám 1-től indul, 0 vagy negatív sosem érvényes. A middleware ma is
-           ellenőrzi, de ha egy szkript vagy jövőbeli végpont megkerülné, a modell
-           itt akkor is elutasítja. */
-        min: 1
+        validate: {validator: isValidOrder, message: "Érvénytelen sorszám."}
     },
     createdAt: {
         type: Date,
@@ -78,9 +80,10 @@ const todoSchema = new Schema({
    másolat a kulcsokról, amiben az adatbázis egyenesen a találatokhoz ugrik.
 
    Az összetett index MEZŐSORRENDJE számít: balról jobbra használható. A
-   {user, order} tehát kiszolgálja a "user szerint szűrj, order szerint rendezz"
-   kérdést egyetlen lépésben — ez a főoldal listája ÉS a sorszám-eltolás
-   (updateMany user + order tartományra).
+   {user, order} tehát kiszolgálja a "user szerint, egy sorszám-tartományban"
+   kérdést — ezen áll a hely kiszámítása (a szomszéd keresése korlátos ablakban és
+   az újraosztás, l. ordering.js) és a lista szűrése. (A RENDEZÉST a FerretDB nem az
+   index sorrendjéből adja, hanem külön lépésben — mérve, l. ordering.js.)
 
    Ára: minden íráskor az indexeket is karban kell tartani, és helyet
    foglalnak. Ezen a méreten ez elhanyagolható a nyereséghez képest. */

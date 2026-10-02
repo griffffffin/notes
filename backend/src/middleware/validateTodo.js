@@ -1,19 +1,19 @@
-const {isText, isInteger, isValidOrder} = require("./validators");
+const {isText, isInteger} = require("./validators");
 
 /* A kérés törzsének ellenőrzése, MIELŐTT bármi az adatbázisig jutna.
 
    A to-do SAJÁT SZABÁLYAI (mezők, hosszkorlátok, színpaletta, listaelemek)
    SZÁNDÉKOSAN itt élnek, nem az idézetekkel közösen: a két szekció validációja
    egymástól függetlenül változhasson. Ami minden szekcióban azonos — a
-   típus-ellenőrzők, a sorszám felső korlátja, az id- és a sorszám-middleware —,
-   az a közös validators.js-ből jön.
+   típus-ellenőrzők, az id- és a hely-middleware ({after, before}) —, az a közös
+   validators.js-ből jön.
 
    Miért kell, ha a Mongoose-sémán is van required/type? Két okból:
    (1) a findByIdAndUpdate alapból NEM futtat sémavalidátort, tehát a módosítás
        eddig bármit beírhatott (üres cím, kitalált szín);
-   (2) a séma a TÍPUST nézi, a tartalmat nem — hosszkorlát, szín-paletta és
-       sorszám-tartomány nélkül egy saját kliens tetszőleges méretű és értékű
-       adatot tölthetett volna be.
+   (2) a séma a TÍPUST nézi, a tartalmat nem — hosszkorlát és szín-paletta
+       nélkül egy saját kliens tetszőleges méretű és értékű adatot tölthetett
+       volna be.
 
    A típus-szigor egyben NoSQL-injekció ellen is véd: ha egy string helyére
    valaki {"$ne": null}-t küld, azt a Mongoose lekérdezés-OPERÁTORKÉNT olvasná,
@@ -52,8 +52,6 @@ function todoErrors(body) {
         errors.push(`A kategória legfeljebb ${MAX_CATEGORY} karakter lehet.`);
 
     if (!COLORS.includes(body.color)) errors.push("Ismeretlen szín.");
-
-    if (!isValidOrder(body.order)) errors.push("Érvénytelen sorszám.");
 
     // A tasks elhagyható (üres to-do), de ha van, valódi objektum legyen —
     // tömb és null nem: azokon a lenti bejárás csendben rosszat csinálna.
@@ -167,6 +165,6 @@ const validateColorFilter = (request, response, next) => {
     next();
 };
 
-/* Az id- és a sorszám-ellenőrzés NEM innen jön: azok minden szekcióban azonosak,
+/* Az id- és a hely-ellenőrzés NEM innen jön: azok minden szekcióban azonosak,
    ezért a közös validators.js-ben élnek, és a routes.js onnan is importálja őket. */
 module.exports = {validateTodoBody, validateCategoryFilter, validateColorFilter};

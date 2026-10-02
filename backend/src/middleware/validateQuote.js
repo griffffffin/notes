@@ -1,4 +1,4 @@
-const {isText, isValidOrder} = require("./validators");
+const {isText} = require("./validators");
 
 /* Az idézet-kérések törzsének ellenőrzése, MIELŐTT bármi az adatbázisig jutna —
    ugyanazokból az okokból, mint a to-dónál (validateTodo.js): a findByIdAndUpdate
@@ -12,14 +12,15 @@ const {isText, isValidOrder} = require("./validators");
    3–4.). Így a tartalom SZABÁLYAIT (kötelező-e a szöveg, milyen hosszú lehet a
    szerző, mekkora a betűméret) a szerver nem is TUDJA már ellenőrizni — azok a
    kliens dolgai, a titkosítás ELŐTT. Ami marad: a boríték ALAKJA (nem-üres szöveg,
-   józan felső korláttal) és a nyílt sorszám. A korábbi szerző-szűrő, keresés- és
+   józan felső korláttal). A sorszámot a kliens már nem küldi: a helyet szomszédokkal
+   kéri (validators.js validatePlacement). A korábbi szerző-szűrő, keresés- és
    szerző-előtag-validátorok ELTŰNTEK a szerver-oldali kereséssel/szűréssel együtt
    (F3 hozza vissza kliens-oldalon).
 
    ELTÉRÉS a to-do validátorától (validateTodo.js): a két modul SZÁNDÉKOSAN nem
    importál egymásból. Az idézet ma már egyetlen borítékot tárol; a to-do egyelőre
    nyílt mezőket (a to-do E2EE-átállása külön menet). Ami minden szekcióban azonos —
-   a típus-ellenőrzők, a sorszám- és az id-middleware —, az a közös validators.js-ből
+   a típus-ellenőrzők, a hely- és az id-middleware —, az a közös validators.js-ből
    jön. */
 
 /* A TITKOSÍTOTT BORÍTÉK felső hosszkorlátja. A szerepe TISZTÁN DoS-védelem: a
@@ -43,8 +44,6 @@ function quoteErrors(body) {
     else if (body.ciphertext.length > MAX_CIPHERTEXT)
         errors.push(`A titkosított tartalom legfeljebb ${MAX_CIPHERTEXT} karakter lehet.`);
 
-    if (!isValidOrder(body.order)) errors.push("Érvénytelen sorszám.");
-
     return errors;
 }
 
@@ -59,6 +58,6 @@ const validateQuoteBody = (request, response, next) => {
    validationBoundary.test.js-ben. */
 validateQuoteBody.validatesBody = true;
 
-/* Az id- és a sorszám-ellenőrzés NEM innen jön: azok minden szekcióban azonosak,
+/* Az id- és a hely-ellenőrzés NEM innen jön: azok minden szekcióban azonosak,
    ezért a közös validators.js-ben élnek, és a routes.js onnan is importálja őket. */
 module.exports = {validateQuoteBody};

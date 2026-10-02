@@ -3,24 +3,31 @@
    kódot kétszer); mióta egy middleware szolgálja ki mindkettőt, egy helyen van a
    helye — egy új szekció pedig ingyen kapja ezt a hálót.
 
-   A sorszám-middleware (/reorder) itt kap ELŐSZÖR tesztet: eddig egyik szekció
-   tesztfájljában sem szerepelt, pedig ez zárja ki, hogy a húzás egy tetszőleges
-   számot (vagy egy operátor-objektumot) írjon a sorszámba. */
+   A HELY-middleware (validatePlacement) is itt: a kliens nem sorszámot küld, hanem a
+   két szomszéd azonosítóját ({after, before}) — ez zárja ki, hogy egy kérés
+   operátor-objektumot, fél helyet vagy önmagára mutató szomszédot vigyen a
+   hely-számításba. */
 const test = require("node:test");
 const assert = require("node:assert");
 const express = require("express");
 const mongoose = require("mongoose");
 const request = require("supertest");
 
-const {validateObjectId, validateOrderOnly, isValidOrder, MAX_ORDER} = require("./validators");
+const {validateObjectId, validatePlacement, placementOf} = require("./validators");
 
 const app = express();
 app.use(express.json());
 app.post("/id", validateObjectId, (request_, response) => response.json({ok: true}));
-app.post("/order", validateOrderOnly, (request_, response) => response.json({ok: true}));
+app.post("/required", validatePlacement({required: true}), (request_, response) => response.json({ok: true}));
+app.post("/optional", validatePlacement({required: false}), (request_, response) => response.json({ok: true}));
 
 const postId = (body) => request(app).post("/id").send(body);
-const postOrder = (body) => request(app).post("/order").send(body);
+const postRequired = (body) => request(app).post("/required").send(body);
+const postOptional = (body) => request(app).post("/optional").send(body);
+
+const SELF = "507f1f77bcf86cd799439011";
+const A = "507f1f77bcf86cd7994390aa";
+const B = "507f1f77bcf86cd7994390bb";
 
 test("érvényes ObjectId-t átenged", async () => {
     assert.strictEqual((await postId({id: new mongoose.Types.ObjectId().toString()})).status, 200);
@@ -59,32 +66,44 @@ test("NAGYBETŰS hexát átenged (ugyanaz az azonosító)", async () => {
     assert.strictEqual((await postId({id: "507F1F77BCF86CD799439011"})).status, 200);
 });
 
-test("érvényes sorszámot átenged", async () => {
-    assert.strictEqual((await postOrder({order: 1})).status, 200);
-    assert.strictEqual((await postOrder({order: MAX_ORDER})).status, 200);
+test("a kért hely: két azonosító, egy azonosító + null, vagy két null (üres lista)", async () => {
+    for (const placement of [{after: A, before: B}, {after: A, before: null}, {after: null, before: B},
+        {after: null, before: null}]) {
+        assert.strictEqual((await postRequired({id: SELF, ...placement})).status, 200, JSON.stringify(placement));
+    }
 });
 
-test("nullát, negatívat és a felső korlát fölöttit elutasít (400)", async () => {
-    assert.strictEqual((await postOrder({order: 0})).status, 400);
-    assert.strictEqual((await postOrder({order: -3})).status, 400);
-    assert.strictEqual((await postOrder({order: MAX_ORDER + 1})).status, 400);
+test("ahol a hely KÖTELEZŐ (létrehozás, átsorolás), a hiánya és a FÉL hely is 400", async () => {
+    // A félig megadott hely nem „alapértelmezés", hanem hibás kérés — nem találgatjuk ki.
+    assert.strictEqual((await postRequired({id: SELF})).status, 400);
+    assert.strictEqual((await postRequired({id: SELF, after: A})).status, 400);
+    assert.strictEqual((await postRequired({id: SELF, before: B})).status, 400);
 });
 
-test("tört sorszámot, szöveget és operátort elutasít (400)", async () => {
-    assert.strictEqual((await postOrder({order: 1.5})).status, 400);
-    assert.strictEqual((await postOrder({order: "1"})).status, 400);
-    assert.strictEqual((await postOrder({order: {$gt: 0}})).status, 400);
-    assert.strictEqual((await postOrder({})).status, 400);
+test("ahol ELHAGYHATÓ (módosítás), a hely nélküli kérés átmegy — de a fél hely ott is 400", async () => {
+    assert.strictEqual((await postOptional({id: SELF})).status, 200);
+    assert.strictEqual((await postOptional({id: SELF, after: A})).status, 400);
+    assert.strictEqual((await postOptional({id: SELF, after: A, before: null})).status, 200);
 });
 
-/* A sorszám-szabály a middleware-en KÍVÜL is használatos (a törzs-validátorok
-   hívják ugyanezt), ezért a tiszta függvényt külön is rögzítjük — így egy jövőbeli
-   szekció validátora bizonyítottan ugyanazt a tartományt kapja. */
-test("az isValidOrder ugyanazt a tartományt engedi, mint a middleware", () => {
-    assert.strictEqual(isValidOrder(1), true);
-    assert.strictEqual(isValidOrder(MAX_ORDER), true);
-    assert.strictEqual(isValidOrder(0), false);
-    assert.strictEqual(isValidOrder(MAX_ORDER + 1), false);
-    assert.strictEqual(isValidOrder(2.5), false);
-    assert.strictEqual(isValidOrder("2"), false);
+test("a szomszéd helyén csak azonosító vagy null állhat — szám, szöveg, OPERÁTOR nem (400)", async () => {
+    for (const bad of [12345, "nem-id", "", {$ne: null}, {$gt: ""}, [A], undefined]) {
+        assert.strictEqual((await postRequired({id: SELF, after: bad, before: null})).status, 400, JSON.stringify(bad));
+        assert.strictEqual((await postRequired({id: SELF, after: null, before: bad})).status, 400, JSON.stringify(bad));
+    }
+});
+
+test("ÖNMAGÁRA mutató szomszéd, vagy kétszer ugyanaz: értelmetlen hely, 400 — nagybetűvel is", async () => {
+    assert.strictEqual((await postRequired({id: SELF, after: SELF, before: null})).status, 400);
+    assert.strictEqual((await postRequired({id: SELF, after: null, before: SELF})).status, 400);
+    assert.strictEqual((await postRequired({id: SELF, after: A, before: A})).status, 400);
+    // Az azonosító-alak a nagybetűset is elfogadja — az összevetés sem lehet kisbetű-érzékeny.
+    assert.strictEqual((await postRequired({id: SELF, after: SELF.toUpperCase(), before: null})).status, 400);
+    assert.strictEqual((await postRequired({id: SELF, after: A, before: A.toUpperCase()})).status, 400);
+});
+
+test("a validált hely kiolvasása: a két szomszéd, vagy null, ha a kérés nem kér helyet", () => {
+    assert.deepStrictEqual(placementOf({id: SELF, after: A, before: null}), {after: A, before: null});
+    assert.strictEqual(placementOf({id: SELF}), null);
+    assert.strictEqual(placementOf(undefined), null);
 });

@@ -7,6 +7,7 @@ import type {HandleAxios} from "../../contexts/auth-context";
 import type {Endpoint} from "../../endpoints";
 import type {Id, Validator} from "../../types/api";
 import {parseResponse} from "../../contractFault";
+import {dropPlacement} from "./placement";
 
 /* Ujjal ennyit kell a kártyán tartani, mire a húzás elindul. Ez választja szét a
    GÖRGETÉST a húzástól: enélkül minden felfelé simítás megfogná a kártyát. A
@@ -25,11 +26,12 @@ const MOUSE_DRAG_START_PX = 8;
 const SINGLE_COLUMN_QUERY = "(max-width: 575.98px)";
 
 /* Amit egy kártyától MEGKÖVETELÜNK — és pontosan csak azt. A hook nem tudja (és
-   nem is akarja tudni), hogy to-dót vagy idézetet rendezünk: neki két dolog kell,
-   az azonosító a húzáshoz és a sorszám az átrendezéshez. A `T extends SortableCard`
-   ezt mondja ki: bármi jöhet, ami legalább ennyit tud, és a hívó a SAJÁT teljes
-   típusát kapja vissza a `cards`-ban — nem egy megcsonkított alakot. */
-export type SortableCard = {_id: Id; order: number};
+   nem is akarja tudni), hogy to-dót vagy idézetet rendezünk: neki egyetlen dolog kell,
+   az azonosító — a húzáshoz és a kért helyhez is (a sorszámot a szerver számolja, l.
+   placement.ts). A `T extends SortableCard` ezt mondja ki: bármi jöhet, ami legalább
+   ennyit tud, és a hívó a SAJÁT teljes típusát kapja vissza a `cards`-ban — nem egy
+   megcsonkított alakot. */
+export type SortableCard = {_id: Id};
 
 type SortableCardsOptions<T> = {
     // A lista LEKÉRÉSÉNEK végpontja (nem a böngésző címe) — l. endpoints.ts.
@@ -59,7 +61,7 @@ type SortableCardsOptions<T> = {
    utóbbi a SortableCardGrid render-propja).
 
    A kártyák azonosítója egységesen a MongoDB `_id` (mindkét szekcióban az), a
-   sorrend pedig az `order` mező — a húzás ezekre épül. */
+   sorrend pedig az, ahogy a szerver a listát adja — (order, _id) szerint. */
 export function useSortableCards<T extends SortableCard>(
     {url, filter, reorderUrl, handleAxios, schema}: SortableCardsOptions<T>,
 ) {
@@ -188,20 +190,19 @@ export function useSortableCards<T extends SortableCard>(
         const to = cards.findIndex((card) => card._id === over.id);
         if (from === -1 || to === -1) return;
 
-        /* A szervernek NEM az új indexet küldjük, hanem a célhelyen álló kártya
-           TÉNYLEGES sorszámát. Az index csak a szűretlen listán egyezne a
-           sorszámmal; egy szűrt nézetben a lista részhalmaz, ott a 3. helyre
-           húzott elem nem a 3. sorszámot kapja. A "tedd oda, ahol ez a kártya
-           áll" viszont mindkét esetben ugyanazt jelenti. */
-        /* A `to` a `findIndex`-ből jön, és a -1 esetet fentebb kizártuk — a
+        /* A szervernek NEM az új indexet küldjük, és nem is a célkártya sorszámát,
+           hanem a CÉLKÁRTYÁT: lefelé húzva „utána", felfelé „elé" (placement.ts). Az
+           index csak a szűretlen listán jelentene globális helyet; egy szűrt nézetben a
+           lista részhalmaz. A „tedd közvetlenül e kártya mellé" viszont mindkét
+           esetben ugyanazt jelenti — a globális szomszédot a szerver keresi meg. */
+        /* A két kártya a `findIndex`-ből jön, és a -1 esetet fentebb kizártuk — a
            fordító viszont ezt nem tudja végigvezetni, és jól teszi: az
            `Array.prototype[i]` bármelyik indexre adhat `undefined`-ot (ritka
            tömb, közben módosított lista). A valódi vizsgálat olcsó, és ha valaha
-           mégis bekövetkezik, itt áll meg, nem a szervernek küldött
-           `undefined` sorszámnál. */
+           mégis bekövetkezik, itt áll meg, nem a szervernek küldött `undefined`-nál. */
+        const moving = cards[from];
         const target = cards[to];
-        if (!target) return;
-        const targetOrder = target.order;
+        if (!moving || !target) return;
         const previous = cards;
 
         // Optimista: azonnal a helyére ugrik. Ha a mentés megbukik, visszaállunk
@@ -209,7 +210,7 @@ export function useSortableCards<T extends SortableCard>(
         // derülne ki.
         setCards(arrayMove(cards, from, to));
 
-        handleAxios(reorderUrl, {id: active.id, order: targetOrder},
+        handleAxios(reorderUrl, {id: moving._id, ...dropPlacement(from, to, target._id)},
             () => {},
             (error) => {
                 logRequestError(error);

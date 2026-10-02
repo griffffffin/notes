@@ -7,20 +7,13 @@
    validateQuote.js), hogy egymástól függetlenül változhassanak: az idézet
    hosszkorlátja nem befolyásolhatja a to-do címét.
 
-   Amit viszont eddig a kézi szinkron tartott össze — a MAX_ORDER és az azonos
-   alakú id-/sorszám-ellenőrzés —, az most tényleg egy helyen van. A régi
-   megoldásnál a validateQuote kommentje figyelmeztetett, hogy "a MAX_ORDER a
-   to-dóéval EGYEZIK, ha ott változik, itt is állítandó" — pontosan az a fajta
-   némán elromló kötés, amit egy új szekció felvételekor senki nem néz meg. */
-
-/* A sorszám felső korlátja. Nem tárolási kényszer (a Number bőven bírná), hanem
-   józansági határ: efölött a kérés biztosan nem a felületről jön. Ha egyszer
-   emelni kell, itt EGY helyen kell. */
-const MAX_ORDER = 100000;
+   Amit viszont eddig a kézi szinkron tartott össze — az azonos alakú id- és
+   hely-ellenőrzés —, az most tényleg egy helyen van. (Korábban a sorszám felső
+   korlátja, a MAX_ORDER is itt élt, mert a kliens SZÁMOT küldött; a ritka
+   sorszámozás óta a kliens szomszédokat küld, l. validatePlacement.) */
 
 const isText = (value) => typeof value === "string";
 const isInteger = (value) => typeof value === "number" && Number.isInteger(value);
-const isValidOrder = (value) => isInteger(value) && value >= 1 && value <= MAX_ORDER;
 
 /* Az azonosító FORMÁJA: pontosan 24 hexa karakter — ennyi egy ObjectId (12 bájt).
 
@@ -47,11 +40,38 @@ const validateObjectId = (request, response, next) => {
     next();
 };
 
-/* Az átsoroláshoz (/reorder) csak a sorszám kell, a teljes törzs nem — az id-t a
-   validateObjectId nézi meg mellette. */
-const validateOrderOnly = (request, response, next) => {
-    if (!isValidOrder(request.body?.order)) return response.status(400).json("Érvénytelen sorszám.");
+/* A KÉRT HELY: a két szomszéd azonosítója ({after, before}), mindkettő 24-hexás
+   azonosító vagy null. A kliens nem SZÁMOT küld (az a szerver dolga, a felhasználónkénti
+   zár alatt — l. ordering.js), hanem azt, hova akarja tenni az elemet.
+
+   `required`: a létrehozásnak és az átsorolásnak KELL hely; a módosításnak nem — ott a
+   tartalom a hely nélkül is változhat. De ha a kérés kér helyet, mindkét kulcs kell: a
+   félig megadott hely nem „alapértelmezés", hanem hibás kérés, és nem találgatjuk ki.
+
+   ELUTASÍTJUK, ami értelmetlen: ha a szomszéd maga a mozgatott elem, vagy a két
+   szomszéd ugyanaz. Az összevetés kisbetűsítve megy, mert az azonosító-alak (`/i`) a
+   nagybetűset is elfogadja — enélkül egy „ABC…" szomszéd átcsúszna a saját „abc…"
+   azonosítója mellett. */
+const isAnchor = (value) => value === null || isObjectIdHex(value);
+const sameAnchor = (first, second) =>
+    typeof first === "string" && typeof second === "string" && first.toLowerCase() === second.toLowerCase();
+
+const validatePlacement = ({required}) => (request, response, next) => {
+    const body = request.body ?? {};
+    const hasAfter = Object.hasOwn(body, "after");
+    const hasBefore = Object.hasOwn(body, "before");
+    if (!required && !hasAfter && !hasBefore) return next();
+    if (!hasAfter || !hasBefore || !isAnchor(body.after) || !isAnchor(body.before)
+        || sameAnchor(body.after, body.id) || sameAnchor(body.before, body.id)
+        || sameAnchor(body.after, body.before)) {
+        return response.status(400).json("Érvénytelen hely.");
+    }
     next();
 };
 
-module.exports = {MAX_ORDER, isText, isInteger, isValidOrder, validateObjectId, validateOrderOnly};
+/* A validált hely a kérés törzséből — vagy null, ha a kérés nem kér helyet. A
+   validatePlacement MÖGÖTT hívandó: ott dől el, hogy a két kulcs vagy együtt van, vagy
+   egyik sincs, és mindkettő azonosító vagy null. */
+const placementOf = (body) => (Object.hasOwn(body ?? {}, "after") ? {after: body.after, before: body.before} : null);
+
+module.exports = {isText, isInteger, validateObjectId, validatePlacement, placementOf};

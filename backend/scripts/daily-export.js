@@ -44,7 +44,9 @@ const RETENTION_COUNT = 30;
 /* Egy szekció exportja: a teljes (szűkített) tartalom egy fájlba. Hogy KELL-e, azt a
    hívó dönti el (runExport) — ez csak ír. */
 async function exportSection({section, scope, exportDir, labelDate}) {
-    const documents = await section.model.find(scope).sort("user order").lean();
+    /* A rendezés kulcsa a lista sorrendje, (order, _id) — holtversenyben is
+       determinisztikus, így két egymást követő napi fájl diffelhető. */
+    const documents = await section.model.find(scope).sort("user order _id").lean();
     /* A fájlnév dátuma a LEZÁRT nap (labelDate), HELYI idő szerint (l. localDate.js). Az
        ISO-alak itt egy napot visszalépne: a helyi éjfél UTC-ben az előző nap
        22:00 (nyáron), amitől a mentés címkéje hazudna egy napot. */

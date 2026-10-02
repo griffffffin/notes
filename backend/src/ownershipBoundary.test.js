@@ -51,7 +51,7 @@ const sectionModels = fs.readdirSync(MODELS_DIR).filter(isModelFile).sort()
 // Az OWNER tulajdonú elem, amit a mockolt findById ad vissza (a mezők a delete/
 // reorder controllereknek elegek: user, order, plusz szekció-specifikus tartalom —
 // a to-do címe, az idézet titkosított borítéka).
-const ownerItem = () => ({_id: ITEM_ID, user: OWNER, order: 5, title: "x", ciphertext: "e2ee1.iv.ct"});
+const ownerItem = () => ({_id: ITEM_ID, user: OWNER, order: 65536, title: "x", ciphertext: "e2ee1.iv.ct"});
 
 describe("több-bérlős tulajdon: minden szekció idegent kizár (derived)", () => {
     /* KONTROLL az elnémult gate ellen: ha a felderítés elromlik, a lenti hurok
@@ -85,11 +85,11 @@ describe("több-bérlős tulajdon: minden szekció idegent kizár (derived)", ()
             Model.findById = async () => ownerItem();
             try {
                 const stranger = await request(app).post(`${base}/reorder`)
-                    .set("Cookie", sessionCookieFor(STRANGER)).send({id: ITEM_ID, order: 3});
+                    .set("Cookie", sessionCookieFor(STRANGER)).send({id: ITEM_ID, after: null, before: null});
                 assert.strictEqual(stranger.status, 403,
                     `${base}/reorder idegennek nem 403 (hanem ${stranger.status}) — hiányzik a findOwned?`);
                 const owner = await request(app).post(`${base}/reorder`)
-                    .set("Cookie", sessionCookieFor(OWNER)).send({id: ITEM_ID, order: 3});
+                    .set("Cookie", sessionCookieFor(OWNER)).send({id: ITEM_ID, after: null, before: null});
                 assert.notStrictEqual(owner.status, 403,
                     `${base}/reorder a TULAJDONOST is elutasította — a 403 feltétel nélküli?`);
             } finally {

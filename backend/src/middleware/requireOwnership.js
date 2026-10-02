@@ -18,8 +18,9 @@ const serverError = require("../serverError");
    értelmetlen legyen.
 
    HOL A LÁNCBAN. Az írás-végpontokon a `serializePerUser` MÖGÖTT áll: így a
-   betöltés (és vele a `todo.order`, amire az eltolás épül) a per-user zár alatt,
-   FRISSEN történik — nem csúszhat el egy párhuzamos írással. A body-validáció
+   betöltés (és vele az elem sorszáma, amiből a hely-számítás a „már ott áll?"
+   kérdést dönti el, l. ordering.js resolveSlot) a per-user zár alatt, FRISSEN
+   történik — nem csúszhat el egy párhuzamos írással. A body-validáció
    ELÉ kerül, mert nincs szüksége a törzsre (csak a `request.body.id`-re, amit a
    validateObjectId már ellenőrzött) — így az /update tulajdon-ellenőrzése is
    elérhető pusztán az id-val, ezért derived-teszttel fedhető.

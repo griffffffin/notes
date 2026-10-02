@@ -16,8 +16,9 @@ import {fieldAnchor, type FieldAnchor} from "../Editor/fieldAnchor";
 import ValidationTooltip from "../Editor/validationTooltip";
 import {useEscapeSubmit} from "../Editor/useEscapeSubmit";
 import {useIdleTimer} from "../Editor/useIdleTimer";
-import {quoteForEditSchema, lastOrderSchema} from "../../types/api";
-import type {QuoteContent} from "../../types/api";
+import {quoteForEditSchema, orderIdsSchema} from "../../types/api";
+import type {Id, QuoteContent} from "../../types/api";
+import {placementAt, positionOf, type Placement} from "../CardList/placement";
 import {encryptQuote, decryptQuote} from "./quoteContent";
 import {PATHS} from "../../paths";
 import {parseResponse} from "../../contractFault";
@@ -42,6 +43,12 @@ const DEFAULT_FONT_SIZE = 155;
 const snapshotSchema = v.object({
     quote: v.string(),
     author: v.string(),
+    /* A léptető értéke: a LÁTHATÓ POZÍCIÓ (1-től) a rendezett listában — nem a tárolt
+       ritka sorszám (azt a szerver számolja, l. CardList/placement.ts). A neve
+       SZÁNDÉKOSAN `order` maradt: a piszkozat (drafts.ts) ugyanezzel a sémával íródik
+       és olvasódik, és a sűrű sorszámozás idején született piszkozatokban ugyanez a
+       szám állt (ott a sorszám maga volt a pozíció). Egy átnevezés a régieket
+       sémahibásnak, tehát törlendőnek látná — a felhasználó mentetlen szövegével. */
     order: v.number(),
     fontSize: v.number(),
 });
@@ -53,13 +60,14 @@ const SAVE_BUTTON_ID = "quoteSaveButton";
 
 /* A SZERVERNEK KÜLDÖTT MENTÉS a VÉGPONTOK KÖZÖTTI TITKOSÍTÁS (E2EE) után: a tartalmi
    mezők (quote, author, fontSize, createdAt) egyetlen titkosított borítékba (`ciphertext`)
-   kerülnek, nyílt marad az `id` és az `order` (l. quoteContent.ts). A három mentési
-   útvonal (blocker, leváláskori mentés, autosave) ezt küldi.
+   kerülnek, nyílt marad az `id` és a KÉRT HELY ({after, before}, l. CardList/placement.ts
+   — a sorszámot a szerver számolja). A három mentési útvonal (blocker, leváláskori
+   mentés, autosave) ezt küldi.
 
    KÜLÖNBÖZIK a PISZKOZATTÓL: a piszkozat a NYERS, szerkeszthető pillanatképet tárolja
    (QuoteSnapshot), mert azt kell visszatölteni a mezőkbe — és a böngésző tárolóján a
    piszkozat SAJÁT titkosítása véd (draftCrypto.ts), nem ez a boríték. */
-type QuoteServerPayload = {id: string; ciphertext: string; order: number};
+type QuoteServerPayload = {id: string; ciphertext: string} & Partial<Placement>;
 
 /* A PISZKOZAT ugyanaz a négy mező, mint a pillanatkép — ezért UGYANAZ a séma áll
    mögötte, nem egy második leírás. A piszkozat a böngésző tárolójából jön VISSZA,
@@ -117,11 +125,16 @@ function QuoteEditor(props: SaveProps) {
     const [quote, setQuote] = useState("");
     const [author, setAuthor] = useState("");
     const [isQuoteValid, setIsQuoteValid] = useState(false);
-    // Az Order kezdőértéke 1 — pontosan a to-do mintájára: create-nél az új idézet
-    // alapból a lista ELEJÉRE kerül (1), onnan léptethető lejjebb.
+    /* A léptető értéke: a LÁTHATÓ POZÍCIÓ (1-től), nem a tárolt sorszám — azt a szerver
+       számolja (l. CardList/placement.ts). Kezdőértéke 1, pontosan a to-do mintájára:
+       create-nél az új idézet alapból a lista ELEJÉRE kerül, onnan léptethető lejjebb;
+       update-nél a betöltés állítja a listabeli helyére. */
     const [order, setOrder] = useState(1);
-    const [lastOrder, setLastOrder] = useState<number | null>(null);
-    /* A BETÖLTÉS ELBUKOTT-e. A karika eltűnése a `lastOrder` megérkezéséhez van
+    /* A saját idézetek AZONOSÍTÓI, a lista sorrendjében (/quotes/order). Ebből jön a
+       léptető felső korlátja és a mentéskor küldött két szomszéd. A típus kimondva:
+       a kezdőérték null (még nem jött meg). */
+    const [orderIds, setOrderIds] = useState<Id[] | null>(null);
+    /* A BETÖLTÉS ELBUKOTT-e. A karika eltűnése az azonosító-lista megérkezéséhez van
        kötve, tehát a lekérés bukása után magától SOSEM tűnne el — a felület
        örökké várakozna valamire, ami nem jön (a /create ágon ez az EGYETLEN
        kérés, ott tehát az egész szerkesztő használhatatlan maradna). */
@@ -355,8 +368,8 @@ function QuoteEditor(props: SaveProps) {
     /* Versenyhelyzet-őr: az effekt a `quoteId` változásakor újrafut (pl. /update/:id1 →
        /update/:id2 UGYANAZON a szerkesztő-példányon — a route key="quote-update", tehát
        nincs remount), és a `leaveEditor` váltásakor is (deps: location.key). Ilyenkor a
-       KÉT lekérés (/quotes/edit + /quotes/last/order) újra elindul, és két párhuzamos
-       válasz FORDÍTOTT sorrendben is visszaérhet — a RÉGI id válasza felülírhatná a
+       KÉT lekérés (/quotes/order, majd /quotes/edit) újra elindul, és két futás
+       válaszai FORDÍTOTT sorrendben is visszaérhetnek — a RÉGI id válasza felülírhatná a
        frisset (a state-eket ÉS a `loaded` pillanatképet is). Az `active` zászló a
        leszereléskor és minden újrafutáskor hamisra vált, így a lejárt kérés callbackje
        már nem ír semmit.
@@ -368,72 +381,80 @@ function QuoteEditor(props: SaveProps) {
        Minta: CardList/useSortableCards.ts. */
     useEffect(() => {
         let active = true;
-        if (quoteId) {
-            // A szerkesztő betöltése a HITELESÍTETT /quotes/edit-ről megy (nem a
-            // publikus /quotes/id-ról): innen jön a sorszám is, tulajdonos-
-            // ellenőrzés mögött. Idegen/törölt idézetnél 403 → leaveEditor.
-            handleAxios(ENDPOINTS.quoteForEdit, {id: quoteId}, (response) => {
-                if (!active) return;
-                /* Az ELLENŐRZÉS AZ ELSŐ, minden state-írás előtt: hibás alaknál a
-                   v.parse dob, és a szerkesztő a hibaágon lép ki a listára —
-                   nem marad félig kitöltve. A válasz a titkosított BORÍTÉK + a sorszám;
-                   a tartalmat a mesterkulccsal fejtjük vissza (E2EE, l. quoteContent.ts).
-                   A visszafejtés is DOBHAT (megbuherált/olvashatatlan blob) — ekkor a
-                   catch-ág (lentebb) a betöltési hibát mutatja, nem marad félig kész. */
-                const q = parseResponse(quoteForEditSchema, response.data, ENDPOINTS.quoteForEdit);
-                const content = decryptQuote(quoteId, q.ciphertext);
-                const author = content.author ?? "";
-                setQuote(content.quote);
-                setAuthor(author);
-                setOrder(q.order);
-                setFontSize(content.fontSize);
-                setIsQuoteValid(Boolean(content.quote));
-                // A createdAt-et a blobból hordozzuk tovább — egy szerkesztés ne írja felül.
-                createdAtRef.current = content.createdAt;
-                /* A kurzort a betöltött szöveg VÉGÉRE tesszük (update, a to-do mintájára).
-                   UGYANAZON az úton, mint a Ctrl+B: a pendingSelection-t a lenti layout-
-                   effekt fókusz + setSelectionRange + scrollCaretIntoView hármassal
-                   dolgozza fel. A scrollCaretIntoView getBoundingClientRect-je reflow-t
-                   kényszerít, ami a villogó jelet AZONNAL kirajzolja (asztali Chrome enélkül
-                   csak billentyűleütésre mutatta), és a kurzort láthatóvá is görgeti. */
-                pendingSelection.current = [content.quote.length, content.quote.length];
-                // A sorszám ÉS a betűméret is része a "változott-e" ellenőrzésnek: az
-                // Order- és a Betűméret-stepperrel a felhasználó a szöveg érintése
-                // nélkül is módosíthatja az idézetet.
-                loaded.current = {quote: content.quote, author, order: q.order,
-                    fontSize: content.fontSize};
-
-                /* A PISZKOZATRÓL a betöltött állapot ismeretében döntünk:
-                   visszaáll, ha a szerveren azóta semmi nem változott — különben
-                   a frissebb, szerver-oldali változat nyer (l. decideDraft). */
-                decideDraftRef.current(loaded.current);
-            }, (error) => {
-                if (!active) return;
-                logRequestError(error);
-                /* A SZERVER VÁLASZA DÖNT — az indoklás teljes egészében a to-do
-                   szerkesztőjében (Todos/save.tsx, ugyanezen a hibaágon), mert a
-                   két végpont szabálya azonos: a readForEdit.js is 403-at ad a
-                   nem létezőre és az idegenre egyaránt. Röviden: a 403 az
-                   EGYETLEN válasz, amiből tudjuk, hogy nincs mit betölteni —
-                   minden más (státusz nélküli hiba, 500) csak annyit jelent,
-                   hogy most nem sikerült, és arra az újrapróbálás a válasz, nem
-                   a szerkesztőből való kinavigálás. */
-                if (responseStatus(error) === 403) leaveEditor();
-                else setLoadFailed(true);
-            });
-        }
-        /* Az Order felső korlátja PONTOSAN a to-do mintáját követi (a viselkedés ne
-           térjen el a to-dótól): create-nél az idézetek száma (N), update-nél N-1 —
-           a szerkesztett elem a saját helyén már bent van, tehát a többiek közé
-           tolható. Üres listánál 0. */
-        handleAxios(ENDPOINTS.quoteLastOrder, {}, (response) => {
+        /* ELŐBB A RENDEZETT AZONOSÍTÓ-LISTA, utána (update-nél) maga az idézet: a
+           léptető pozíciója a listából SZÁRMAZIK, tehát az idézet betöltésekor már
+           tudnunk kell, hol áll. A sorrend egy kérésnyi késést jelent — a lista
+           letöltése úgyis a hosszabb. Mindkét visszahívás az `active` őrrel kezd: egy
+           elavult lista se indíthasson betöltést. */
+        handleAxios(ENDPOINTS.quoteOrder, {}, (orderResponse) => {
             if (!active) return;
-            const last = parseResponse(lastOrderSchema, response.data, ENDPOINTS.quoteLastOrder);
-            setLastOrder(last === 0 ? 0 : (isUpdate ? last - 1 : last));
+            const ids = parseResponse(orderIdsSchema, orderResponse.data, ENDPOINTS.quoteOrder);
+            setOrderIds(ids);
+            if (quoteId) {
+                // A szerkesztő betöltése a HITELESÍTETT /quotes/edit-ről megy (nem a
+                // publikus /quotes/id-ról), tulajdonos-ellenőrzés mögött. Idegen/törölt
+                // idézetnél 403 → leaveEditor.
+                handleAxios(ENDPOINTS.quoteForEdit, {id: quoteId}, (response) => {
+                    if (!active) return;
+                    /* Az ELLENŐRZÉS AZ ELSŐ, minden state-írás előtt: hibás alaknál a
+                       v.parse dob, és a szerkesztő a hibaágon lép ki a listára —
+                       nem marad félig kitöltve. A válasz a titkosított BORÍTÉK;
+                       a tartalmat a mesterkulccsal fejtjük vissza (E2EE, l. quoteContent.ts).
+                       A visszafejtés is DOBHAT (megbuherált/olvashatatlan blob) — ekkor a
+                       catch-ág (lentebb) a betöltési hibát mutatja, nem marad félig kész. */
+                    const q = parseResponse(quoteForEditSchema, response.data, ENDPOINTS.quoteForEdit);
+                    const content = decryptQuote(quoteId, q.ciphertext);
+                    /* A LÁTHATÓ POZÍCIÓ a rendezett listából (a válasz a sorszámot nem is
+                       adja). Ha az idézet nincs a listában — a két kérés között törölték, vagy
+                       a szerver önellentmondó —, az nem „1. hely", hanem betöltési hiba: ez
+                       is az ELLENŐRZÉS része, tehát minden state-írás előtt dob. */
+                    const position = positionOf(ids, quoteId);
+                    if (position === null) throw new Error("A szerkesztett idézet nincs a rendezett listában.");
+                    const author = content.author ?? "";
+                    setQuote(content.quote);
+                    setAuthor(author);
+                    setOrder(position);
+                    setFontSize(content.fontSize);
+                    setIsQuoteValid(Boolean(content.quote));
+                    // A createdAt-et a blobból hordozzuk tovább — egy szerkesztés ne írja felül.
+                    createdAtRef.current = content.createdAt;
+                    /* A kurzort a betöltött szöveg VÉGÉRE tesszük (update, a to-do mintájára).
+                       UGYANAZON az úton, mint a Ctrl+B: a pendingSelection-t a lenti layout-
+                       effekt fókusz + setSelectionRange + scrollCaretIntoView hármassal
+                       dolgozza fel. A scrollCaretIntoView getBoundingClientRect-je reflow-t
+                       kényszerít, ami a villogó jelet AZONNAL kirajzolja (asztali Chrome enélkül
+                       csak billentyűleütésre mutatta), és a kurzort láthatóvá is görgeti. */
+                    pendingSelection.current = [content.quote.length, content.quote.length];
+                    // A sorszám ÉS a betűméret is része a "változott-e" ellenőrzésnek: az
+                    // Order- és a Betűméret-stepperrel a felhasználó a szöveg érintése
+                    // nélkül is módosíthatja az idézetet.
+                    loaded.current = {quote: content.quote, author, order: position,
+                        fontSize: content.fontSize};
+
+                    /* A PISZKOZATRÓL a betöltött állapot ismeretében döntünk:
+                       visszaáll, ha a szerveren azóta semmi nem változott — különben
+                       a frissebb, szerver-oldali változat nyer (l. decideDraft). */
+                    decideDraftRef.current(loaded.current);
+                }, (error) => {
+                    if (!active) return;
+                    logRequestError(error);
+                    /* A SZERVER VÁLASZA DÖNT — az indoklás teljes egészében a to-do
+                       szerkesztőjében (Todos/save.tsx, ugyanezen a hibaágon), mert a
+                       két végpont szabálya azonos: a readForEdit.js is 403-at ad a
+                       nem létezőre és az idegenre egyaránt. Röviden: a 403 az
+                       EGYETLEN válasz, amiből tudjuk, hogy nincs mit betölteni —
+                       minden más (státusz nélküli hiba, 500) csak annyit jelent,
+                       hogy most nem sikerült, és arra az újrapróbálás a válasz, nem
+                       a szerkesztőből való kinavigálás. */
+                    if (responseStatus(error) === 403) leaveEditor();
+                    else setLoadFailed(true);
+                });
+            }
         }, (error) => {
             if (!active) return;
             logRequestError(error);
-            // Ugyanaz, mint a to-do szerkesztőjében: a karika helyett kimondjuk.
+            /* A karika helyett kimondjuk, hogy nem tölthető be — ugyanaz, mint a to-do
+               szerkesztőjében. */
             setLoadFailed(true);
         });
         // CREATE: nincs betöltendő elem, tehát a piszkozatnak nincs mivel ütköznie.
@@ -445,15 +466,15 @@ function QuoteEditor(props: SaveProps) {
         return () => { active = false; };
     }, [isUpdate, quoteId, handleAxios, leaveEditor, retryCount, draftStorageKey]);
 
-    /* A betöltő feloldása a to-do mintájára: create-nél amint a felső korlát
+    /* A betöltő feloldása a to-do mintájára: create-nél amint az azonosító-lista
        megvan; update-nél amint a betöltött idézet is beérkezett (a tartalom
        megjelent). Külön effekt, mert az adat több válaszból áll össze. */
     useEffect(() => {
-        if (lastOrder === null) return;
+        if (orderIds === null) return;
         if (isUpdate) {
             if (quote && isQuoteValid) setIsLoading(false);
         } else setIsLoading(false);
-    }, [isUpdate, lastOrder, quote, isQuoteValid]);
+    }, [isUpdate, orderIds, quote, isQuoteValid]);
 
     // Escape = mentés + vissza, a "Mentés" gombbal azonos úton (l. useEscapeSubmit).
     useEscapeSubmit(formRef);
@@ -615,8 +636,14 @@ function QuoteEditor(props: SaveProps) {
             quote: normalizeBold(quote), author: author, fontSize: fontSize,
             createdAt: createdAtRef.current || new Date().toISOString(),
         };
-        return {id: savedItemId, ciphertext: encryptQuote(savedItemId, content), order: order};
-    }, [quote, author, order, fontSize, savedItemId]);
+        /* A KÉRT HELY: létrehozásnál mindig (a szerver megköveteli), módosításnál csak
+           akkor, ha a léptető tényleg elmozdult — különben az idézet a helyén marad, és
+           egy elavult lista se mozdíthassa el egy pusztán szöveges szerkesztés miatt. */
+        const moved = !isUpdate || order !== loaded.current?.order;
+        const placement = moved && orderIds !== null
+            ? placementAt(orderIds, order, isUpdate ? savedItemId : null) : {};
+        return {id: savedItemId, ciphertext: encryptQuote(savedItemId, content), ...placement};
+    }, [quote, author, order, fontSize, savedItemId, isUpdate, orderIds]);
 
     /* A NAVIGÁCIÓ-ELKAPÓ mentés magja: a blocker akkor billen "blocked"-ba, ha van
        mentenivaló ÉS navigálni próbálnak (Mentés, Escape, logó, "+", Vissza gomb,
@@ -811,14 +838,17 @@ function QuoteEditor(props: SaveProps) {
         });
     });
 
-    // A betöltő spinner az isLoading-ig; a `lastOrder === null` ág vele EGYÜTT igaz
-    // (az isLoading csak a sorszám-korlát beérkezte után lesz false), de kimondva a
-    // fordítónak is: innentől a lastOrder number, így az Order `last`-ja nem number|null.
+    // A betöltő spinner az isLoading-ig; az `orderIds === null` ág vele EGYÜTT igaz
+    // (az isLoading csak az azonosító-lista beérkezte után lesz false), de kimondva a
+    // fordítónak is: innentől az orderIds tömb, így a léptető korlátja szám.
     if (loadFailed) return (
         <LoadFailedNotice message="Hiba az oldal betöltése közben"
                           onRetry={() => { setLoadFailed(false); setRetryCount((count) => count + 1); }}/>
     );
-    if (isLoading || lastOrder === null) return <Spinner class="min-vh-75"/>;
+    if (isLoading || orderIds === null) return <Spinner class="min-vh-75"/>;
+    /* A léptető felső korlátja: a meglévő idézetek száma — update-nél eggyel kevesebb,
+       mert a szerkesztett a saját helyén már bent van (az Order ehhez ad még egyet). */
+    const lastPosition = orderIds.length - (isUpdate ? 1 : 0);
 
     return (
         <form ref={formRef} noValidate onSubmit={handleSubmit}
@@ -854,7 +884,7 @@ function QuoteEditor(props: SaveProps) {
                     — a régi, nyílt idézet-linkes megosztás egy titkosított tartalomhoz nem való.
                     Így a jobb oldali oszlop egyelőre csak a sorszám-léptetőt tartja. */}
                 <div className="editor-side-column d-flex flex-column align-items-end flex-shrink-0">
-                    <Order current={order} setOrder={setOrder} last={lastOrder}/>
+                    <Order current={order} setOrder={setOrder} last={lastPosition}/>
                 </div>
             </div>
 

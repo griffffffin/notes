@@ -107,7 +107,7 @@ test("útvonalnak nem látszó kulcsot elutasít (400)", async () => {
 test("a kötőjeles és többszintű kulcsokat viszont átengedi", async () => {
     const lines = await captureLog(async () => {
         assert.strictEqual((await post({endpoint: "/quotes/search-mode"})).status, 204);
-        assert.strictEqual((await post({endpoint: "/to-dos/last/order"})).status, 204);
+        assert.strictEqual((await post({endpoint: "/to-dos/order"})).status, 204);
     });
     assert.strictEqual(lines.length, 2);
 });

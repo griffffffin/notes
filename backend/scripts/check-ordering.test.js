@@ -1,45 +1,50 @@
 /* A SORSZÁM-ELLENŐRZÉS SZABÁLYA — adatbázis nélkül.
 
-   A szkript maga csak olvas és jelent; a döntés, hogy MI a sérülés, ebben az egy
-   tiszta függvényben él. Két különböző bajt kell megkülönböztetnie, mert a
-   súlyuk és a javításuk is más: az ÜTKÖZÉS (két elem ugyanazon a helyen) a
-   rendezést teszi kiszámíthatatlanná, a HÉZAG csak esztétikai. */
+   A szkript maga csak olvas és jelent; a döntés, hogy MI a lelet, ebben az egy tiszta
+   függvényben él. Két különböző súlyú dolgot kell megkülönböztetnie: a HIBÁS sorszám
+   (hiányzó, nem egész, határon kívüli) a rendezést teszi kiszámíthatatlanná, a
+   HOLTVERSENY viszont legális — az (order, _id) kulcs feloldja —, csak tájékoztatás. A
+   ritka sorszámozás óta a HÉZAG nem lelet. */
 const test = require("node:test");
 const assert = require("node:assert");
 const {problemsFor} = require("./check-ordering");
+const {GAP, ORDER_LIMIT} = require("../src/ordering");
 
-test("hézag- és ütközésmentes lista: nincs baj", () => {
-    assert.deepStrictEqual(problemsFor([1, 2, 3, 4]), {duplicates: [], hasGap: false});
+const items = (...orders) => orders.map((order, index) => ({_id: "id" + index, order}));
+
+test("ritka, hézagos lista: nincs lelet", () => {
+    assert.deepStrictEqual(problemsFor(items(GAP, 2 * GAP, 2 * GAP + 7, 9 * GAP)), {invalid: [], ties: []});
+});
+
+test("a régi, sűrű lista is ép (az átállítás előtti adat) — és a 0, a negatív is", () => {
+    assert.deepStrictEqual(problemsFor(items(1, 2, 3, 4)), {invalid: [], ties: []});
+    assert.deepStrictEqual(problemsFor(items(-GAP, 0, GAP)), {invalid: [], ties: []});
 });
 
 test("a sorrend nem számít — a HALMAZ számít", () => {
-    // A find() sorrendje nem garantált; a szabály a sorszámok halmazáról szól.
-    assert.deepStrictEqual(problemsFor([3, 1, 4, 2]), {duplicates: [], hasGap: false});
+    assert.deepStrictEqual(problemsFor(items(3 * GAP, GAP, 2 * GAP)), {invalid: [], ties: []});
 });
 
 test("üres lista ép (új felhasználó)", () => {
-    assert.deepStrictEqual(problemsFor([]), {duplicates: [], hasGap: false});
+    assert.deepStrictEqual(problemsFor([]), {invalid: [], ties: []});
 });
 
-test("ÜTKÖZÉST jelent, és megnevezi a sorszámot", () => {
-    /* Ez a mért kár alakja: két azonos create párhuzamosan [1,2,2,4,5,6,7]-et
-       hagyott maga után (l. controllers/createOnce.js). */
-    const {duplicates} = problemsFor([1, 2, 2, 4, 5, 6, 7]);
+test("a HIBÁS sorszámú elemeket azonosítóval megnevezi", () => {
+    const list = [
+        {_id: "jó", order: GAP},
+        {_id: "hiányzik"},
+        {_id: "szöveg", order: "5"},
+        {_id: "tört", order: 1.5},
+        {_id: "túl-nagy", order: ORDER_LIMIT + 1},
+        {_id: "nem-szám", order: NaN},
+    ];
 
-    assert.deepStrictEqual(duplicates, [2]);
+    assert.deepStrictEqual(problemsFor(list).invalid, ["hiányzik", "szöveg", "tört", "túl-nagy", "nem-szám"]);
 });
 
-test("ütközésnél a hézagot NEM minősíti (előbb az ütközést kell rendezni)", () => {
-    assert.strictEqual(problemsFor([1, 2, 2, 4]).hasGap, null);
-});
+test("a HOLTVERSENY nem hiba, csak tájékoztatás — sorszámonként egyszer", () => {
+    const {invalid, ties} = problemsFor(items(GAP, GAP, GAP, 2 * GAP, 5 * GAP, 5 * GAP));
 
-test("HÉZAGOT jelent, ha nem 1-től folytonos", () => {
-    assert.strictEqual(problemsFor([1, 2, 4]).hasGap, true);
-    assert.strictEqual(problemsFor([2, 3, 4]).hasGap, true, "nem 1-től indul");
-});
-
-test("többszörös ütközést mindegyik sorszámmal jelent, egyszer", () => {
-    const {duplicates} = problemsFor([1, 1, 1, 3, 3]);
-
-    assert.deepStrictEqual(duplicates, [1, 3]);
+    assert.deepStrictEqual(invalid, []);
+    assert.deepStrictEqual(ties, [GAP, 5 * GAP]);
 });

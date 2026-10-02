@@ -36,7 +36,7 @@ const MODELS_DIR = path.join(__dirname, "../src/models");
    src/changes.js és daily-export.js —, az export tehát az updatedAt-et nem olvassa.) */
 const REQUIRED_PATHS = {
     user: "erre szűkít az EXPORT_USER_ID (enélkül idegen adat is a fájlba kerülne)",
-    order: "erre rendez a sort(\"user order\") — enélkül a napi fájlok sorrendje esetleges, és nem diffelhetők",
+    order: "erre rendez a sort(\"user order _id\") — enélkül a napi fájlok sorrendje esetleges, és nem diffelhetők",
 };
 
 /* Egy modell nyilatkozatának értelmezése: szekció-leíró objektum, vagy `null`,

@@ -100,7 +100,7 @@ describe("App — versenyhelyzet a kategórialista lekérésében", () => {
         handleAxios.mockImplementation((url, data, then) => {
             if (url === "/to-dos/categories") pending.push({then});
             else if (url === "/to-dos/id") then(axiosResponse(TODO));
-            else if (url === "/to-dos/last/order") then(axiosResponse(3));
+            else if (url === "/to-dos/order") then(axiosResponse(["todo-1"]));
             else if (url === "/to-dos") then(axiosResponse([TODO]));
             else then(axiosResponse({}));
             return Promise.resolve();

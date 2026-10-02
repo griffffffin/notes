@@ -29,11 +29,13 @@ const findOwned = (Model, id, userId) =>
    van, nincs hova elfelejteni. A hívó `filter`-e csak SZŰKÍTHET — a saját
    tulajdont felülírni nem tudja, mert a user kulcsot utána tesszük rá.
 
-   A rendezés MINDIG a sorszám: ez a lista tartós, húzással állított sorrendje, és
-   minden nézetben ugyanaz kell legyen. A {user: 1, order: 1} index pontosan ezt a
-   kérdést szolgálja ki (l. models/todos.js). */
+   A rendezés MINDIG a sorszám, holtversenyben az azonosító — (order, _id), a ritka
+   sorszámozás rendezési kulcsa (l. ordering.js): ez a lista tartós, húzással
+   állított sorrendje, és minden nézetben ugyanaz kell legyen. Az `_id` nélkül két
+   azonos sorszámú elem sorrendje lekérdezésenként más lehetne. A {user: 1, order: 1}
+   index a szűrést szolgálja ki (l. models/todos.js). */
 const findOwnedList = (Model, userId, filter = {}) =>
-    Model.find({...filter, user: userId}).sort("order");
+    Model.find({...filter, user: userId}).sort({order: 1, _id: 1});
 
 /* A findOwnedList TESTVÉREI — ugyanaz a biztonsági tulajdonság MÁS lekérdezés-
    alakokra, amiket a lista-helper nem szolgál ki (létezés, darabszám, egyetlen
