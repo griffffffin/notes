@@ -164,7 +164,8 @@ Az E2EE megöli a szerveroldali keresést és szűrést (`readSearch`, `readSear
 költöznek. **Az élesítés előfeltétele** — a user kérte, hogy „a többi funkció is
 működjön": az E2EE-t nem kapcsoljuk be, amíg ez nincs kész.
 
-> **Állapot (2026-10-01):** TERV két mérési körrel (M0a, M0b — 6.2). **Eldöntve (✅):**
+> **Állapot (2026-10-02):** az **F3-0 KÉSZ** (ritka sorszám + szekciónkénti változás-számláló,
+> 6.6); a többi TERV két mérési körrel (M0a, M0b — 6.2). **Eldöntve (✅):**
 > ékezet-érzékeny részszöveg-keresés, mint eddig; delta = felhasználónkénti `seq` + sírkő
 > + zár alatti szinkron-olvasás + elemszám-riasztó (részletek: 6.4); **D1** ritka sorszám;
 > **D2** szókincs-index (Web Workerben építve); **D3** O3 + O6; **D4** ablakozás; **D5**
@@ -337,14 +338,37 @@ Beszúrás két szomszéd közé = a felezőpont; a lista elejére/végére = ±
 nincs eltolás. Ha két szomszéd közt elfogy a hely (ugyanoda 16 beszúrás után), a szerver egy
 kis ablakot újraoszt — ritka, és sorrend-megtartó írási sorrenddel, hogy egy félbeszakadás
 se rontsa el a rendezettséget. A kliens nem számot küld, hanem a szomszédokat
-(`{after: id | null, before: id | null}`); a szerver a per-user zár alatt két pont-olvasással
-számol. A felületen látható pozíció (a szerkesztő sorszám-léptetője) SZÁRMAZTATOTT: a kliens
+(`{after: id | null, before: id | null}`); a szerver a per-user zár alatt számol (a horgony
+pont-olvasása után a valódi szomszédot korlátos ablakban keresi — l. lent). A felületen látható pozíció (a szerkesztő sorszám-léptetője) SZÁRMAZTATOTT: a kliens
 a rendezett listából számolja. Holtverseny (két eszköz ugyanoda) esetén a rendezés kulcsa
 `(order, _id)`. Hatás: egy írás = 1 dokumentum (mérve 20 ms), a delta 1 sor, és az
 `ordering.js` eltoló+visszavevő algebrája (`shiftFor*`, `undoShiftFor*`, `shiftThenWrite`)
 a közös útból KIESIK — a nem-atomi többdokumentumos írás csak az újraosztásban marad. A
-meglévő adat átállása egyszeri: `order × 2^16`. A `check-ordering` invariánsa „1..N hézag
+meglévő adat átállása egyszeri, a RANGBÓL: `(rang+1) · 2^16`. A `check-ordering` invariánsa „1..N hézag
 nélkül"-ről „szigorúan rendezett `(order, _id)`"-re vált.
+- **✅ MEGVALÓSÍTVA (F3-0, 2026-10-02)** — három commit: `feat(backend): count changes per
+  section and back up when they move`, `feat: place items between neighbours with sparse
+  ordering`, `feat(backend): spread existing orders into gaps`. A tervhez képesti
+  PONTOSÍTÁSOK (mind a user feltételéből vagy a mérésből):
+  - *A valódi szomszédot a szerver keresi meg* — nem „két pont-olvasás”. Az egyoldalú kérés
+    jelentése „közvetlenül X mellé”: a HÚZÁS csak a célkártyát küldi (lefelé `after`, felfelé
+    `before`), mert szűrt/találati nézetben a kliens a globális szomszédot nem ismeri; a
+    SZERKESZTŐ mindkét szomszédot küldi (a rendezett azonosító-listából — új végpont:
+    `/to-dos/order`, `/quotes/order`; az idézetnél F3b-ig átmeneti). A szerver a horgony
+    pont-olvasása után egy KORLÁTOS ABLAKBAN keresi a szomszédot (a `sort + limit` a FerretDB-n
+    Sort-csomópont, 50k-n ~0,5 s); az első ablak 64·2^16 széles, mert az ára alig függ a
+    szélességtől. Így elavult nézetből sem keletkezik holtverseny. Eltűnt (törölt) vagy idegen
+    szomszéd = hiányzó: a másik dönt, mindkettő híján a kérés iránya (volt `after` → a lista
+    vége, különben az eleje). A pozíció miatt mentés nem bukik el.
+  - *Az átállítás a rangból számol* (`scripts/spread-ordering.js`, alapból száraz, `--write`):
+    egy második futtatás ugyanazt a rangot, tehát ugyanazt az értéket kapja, és nem ír semmit.
+  - *Mérve (FerretDB a Pi-n, idézet-alakkal; a teljes kérés):* létrehozás/húzás/léptető
+    10k-n és 50k-n is ~45–60 ms (a sűrű sorszámozásnál az első helyre beszúrás 12 s / 60 s
+    volt); helyben hagyó húzás 17 ms; törlés 24 ms; elavult horgony (rendezett lekérdezés)
+    0,11 / 0,40 s; a szerkesztő azonosító-listája 0,44 / 2,3 s; az átállítás 10k-n ~10 s,
+    50k-n ~55 s. A véletlen műveletsor (beszúrás, húzás, léptető, törlés, elavult horgony,
+    újraosztást kényszerítő beszúrás) valódi FerretDB-n minden lépés után a szándék szerinti
+    sorrendet adta.
 - *Alternatíva:* **tört-rang szövegként** (fractional indexing): soha nincs újraosztás, de a
   kulcs hossza nő, és a FerretDB szöveg-rendezését (bájtsorrend?) előbb mérni kell.
 - *Kompromisszum, az árával:* sűrű sorszám marad, a delta csak-sorszám sorokat küld (50k-n
@@ -420,6 +444,12 @@ váltása ezért már az **F3-0-ban** jön, a ritka sorszámmal EGYÜTT (a dokum
 `updatedAt`-alapú döntés nem lát olyan törlést, ami senkit nem tol el (kódból levezetve: ma a
 lista utolsó elemének törlése; ritka sorszámozással MINDEN törlés) — a mentés ilyenkor kimarad,
 és a következő mentésig a törölt elemet őrzi.
+- **✅ AZ ELSŐ FELE KÉSZ (F3-0, 2026-10-02):** a számláló felhasználónként ÉS szekciónként él
+  (`users.changes.<szekció>`, a user döntése 2026-10-01: így a mentés továbbra is szekciónként
+  dönt, a 30-as retenció szemantikája nem változik). Minden írás — a törlés és az újraosztás is
+  — az írás ELŐTT és UTÁN is léptet (előtte: a második léptetés bukása ellen; utána: a mentés
+  közben célba érő írás ellen). A mentés a számlálót a lementés ELŐTT olvassa, és a legutóbb
+  mentett értéket a mentés-könyvtár `.export-state` fájljában őrzi (atomi csere, 0600).
 
 **✅ D8 — Kiürítés és `persist()` — ELDÖNTVE 2026-10-01.** A helyi tár gyorsítótár, nem
 forrás (6.5). *A döntés:* a `navigator.storage.persist()` EGYSZER, az első teljes szinkron után (a Chrome nem kérdez,
@@ -442,7 +472,8 @@ marad kulcs (a 6.5 fenyegetésmodelljének egyetlen nyitott rése a helyi tárn�
 
 ### 6.4 ✅ A delta-szinkron protokollja (eldöntve; a mérés diktálta részletek is jóváhagyva 2026-10-01)
 
-- **`seq`:** felhasználónkénti számláló (a `users`-en), minden írás (create/update/delete,
+- **`seq`:** felhasználónkénti, SZEKCIÓNKÉNTI számláló (`users.changes.<szekció>` — az F3-0
+  óta él, l. D7; a szinkron úgyis szekciónkénti), minden írás (create/update/delete,
   átsorolás, újraosztás) a per-user zár (`serializePerUser`) ALATT `$inc`-kel kap értéket,
   amit az érintett dokumentum(ok)ra ír (`writeItem` mellé, ugyanabba az invariáns-modulba).
   Többdokumentumos írásnál (D1 újraosztás) minden dokumentum SAJÁT értéket kap (`$inc: K`) —
@@ -528,12 +559,17 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
 ### 6.6 Fázisok (mindegyik teszttel + mutáció-próbával)
 
 - **M0c — telefonos mérés:** az alapkör kész; a maradék mérések időzítése: 6.7.
-- **F3-0 — sorrend-modell (D1), MINDEN szekcióra:** ritka sorszám, szomszéd-alapú API,
-  újraosztás, átállító szkript (a rangsor alapján újraszámoz, tehát ismételten futtatva sem
-  ront), a `check-ordering` új invariánsa; a régi eltoló-algebra UGYANABBAN a lépésben
-  törlendő. Vele EGYÜTT a felhasználónkénti változás-számláló és a napi mentés átállása rá
-  (a D7 első fele) — enélkül egyetlen köztes commitban sem ismerné fel a mentés a törlést.
-  (Az E2EE-től függetlenül is kell: a skála-követelményt ma a létrehozás sem bírja.)
+- **✅ F3-0 — sorrend-modell (D1), MINDEN szekcióra — KÉSZ (2026-10-02),** három commitban
+  (a részletek és a mérés: D1, D7). Minden kapu zöld volt commitonként; a mutáció-próbák
+  (az 1. commitban 17, a 2.-ban 46, a 3.-ban 6) egy-egy ekvivalens mutánstól eltekintve mind
+  a saját tesztjükön buktak. **ÉLESÍTÉSKOR (F4) a sorrend:** a `notes.service` leállítása →
+  `check-ordering` → `spread-ordering` (száraz, majd `--write`) → `check-ordering` → az új kód
+  indítása; utána a `/opt/backups/notes/daily/.export-state` törlése (az első futás így mindent
+  lement) és annak ellenőrzése, hogy az írások léptetik a `users.changes`-t. ⚠ A napi mentés az
+  időzítőből a MUNKAFA kódját futtatja, az élő app viszont a régit (2026-09-18 óta) — a
+  számláló-alapú döntés mellett a régi app írásairól nem tud, tehát a napi mentés F4-ig
+  gyakorlatilag szünetel (a heti `pg_dump` megy; a user döntése 2026-10-02: „élesítéstől
+  működik”).
 - **F3a — backend-szinkron:** dokumentumonkénti `seq` + sírkő + `/quotes/sync` (ablakos
   olvasás) + index, véletlen `_id` (D6), az `updatedAt` kivezetése (D7 második fele), a régi
   lista-végpont törlése.
@@ -592,8 +628,9 @@ változik.
   Express-példányon (a `notes.service`-hez nem nyúlunk).
 - **F2 — mentés-visszafejtő** (`decrypt-export.js`) + kör-teszt.
 - **F3 — kliens-index + keresés/szűrés + chunk/delta szinkron** (az élesítés előfeltétele;
-  terv és mérések a 6. szakaszban). Előtte **F3-0: a sorrend-modell** (6.3/D1) — az E2EE-től
-  függetlenül is kell, mert a mai sorszámozás a skálán a létrehozást sem bírja.
+  terv és mérések a 6. szakaszban). Előtte **F3-0: a sorrend-modell** (6.3/D1) — ✅ KÉSZ
+  (2026-10-02), az E2EE-től függetlenül is kellett, mert a sűrű sorszámozás a skálán a
+  létrehozást sem bírta.
 - **HTTPS** — ingyenes aldomain + Let's Encrypt DNS-01 (bármikor, párhuzamosan).
 - **F4 — élesítés:** F1 + F3 + HTTPS + az **automatikus zárolás** (6.3) megléte után;
   globális kiléptetés + a saját (kicsi) adat migrációja: tiszta újraregisztráció VAGY egyszeri
@@ -619,3 +656,7 @@ változik.
 - ⬜ Az automatikus zárolás: az MK eldobása a lap lefagyasztásakor (Chrome `freeze`) — az
   F4 előtt, az Android háttér-viselkedésének mérése után (6.3).
 - ⏳ F3: a maradék telefonos/hálózati mérések (6.7); a D5 a hálózati mérés után újranézendő.
+- ⬜ F3a: egy adatbázis-visszaállítás után a szekció-számláló VISSZAESHET a kliens szinkron-
+  kurzora alá — a kliens ekkor „nincs új” választ kapna, és a visszaállított állapotot nem
+  látná. A szinkronnak generáció-azonosító kell (eltérésnél teljes újraszinkron). A napi
+  mentést ez nem érinti: az a különbséget nézi, nem a növekedést.
