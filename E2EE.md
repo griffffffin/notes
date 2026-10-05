@@ -7,9 +7,9 @@ megvalósítás terve; a fázisok külön menetekben, teszttel és mutáció-pr�
 
 > **Állapot:** F1 (kriptó-mag, beiratkozás/feloldás, quotes-boríték) és F2 (offline
 > mentés-visszafejtő + beiratkozás-mentés) KÉSZ és commitolva, NEM élesítve. F3 (6.
-> szakasz): terv mérésekkel, MINDEN döntés meghozva (6.3); az implementálás a user szavára
-> indul. Az **élesítés a HTTPS-en múlik** (l. lent), de a HTTPS ingyenes, nem a fizetős
-> domainen.
+> szakasz): az F3-0 KÉSZ; a többi terv mérésekkel, MINDEN döntés meghozva (6.3 — a D5
+> újranézve a hálózati mérés után, 2026-10-05); a következő az F3a. Az **élesítés a
+> HTTPS-en múlik** (l. lent), de a HTTPS ingyenes, nem a fizetős domainen.
 
 ## 1. Fenyegetésmodell — mit ad hozzá, mit NEM
 
@@ -164,14 +164,15 @@ Az E2EE megöli a szerveroldali keresést és szűrést (`readSearch`, `readSear
 költöznek. **Az élesítés előfeltétele** — a user kérte, hogy „a többi funkció is
 működjön": az E2EE-t nem kapcsoljuk be, amíg ez nincs kész.
 
-> **Állapot (2026-10-02):** az **F3-0 KÉSZ** (ritka sorszám + szekciónkénti változás-számláló,
-> 6.6); a többi TERV két mérési körrel (M0a, M0b — 6.2). **Eldöntve (✅):**
+> **Állapot (2026-10-05):** az **F3-0 KÉSZ** (ritka sorszám + szekciónkénti változás-számláló,
+> 6.6); a többi TERV három mérési körrel (M0a, M0b, M0c — 6.2). **Eldöntve (✅):**
 > ékezet-érzékeny részszöveg-keresés, mint eddig; delta = felhasználónkénti `seq` + sírkő
-> + zár alatti szinkron-olvasás + elemszám-riasztó (részletek: 6.4); **D1** ritka sorszám;
-> **D2** szókincs-index (Web Workerben építve); **D3** O3 + O6; **D4** ablakozás; **D5**
-> JSON, tömörítés nélkül (a hálózati mérés után újranézve); **D6** véletlen `_id`; **D7**
-> `updatedAt` → `seq`; **D8** `persist()` egyszer; + az automatikus zárolás az F4 elé. A
-> telefonos alapkör (M0c) lefutott (6.2 F); a maradék mérések időzítése: 6.7.
+> + zár alatti szinkron-olvasás + elemszám-riasztó + lap-átfedés (részletek: 6.4); **D1**
+> ritka sorszám; **D2** szókincs-index (Web Workerben építve); **D3** O3 + O6; **D4**
+> ablakozás; **D5** JSON + natív base64, tömörítés nélkül (a hálózati mérés után újranézve,
+> 6.2 G); **D6** véletlen `_id`; **D7** `updatedAt` → `seq`; **D8** `persist()` egyszer; + az
+> automatikus zárolás az F4 elé. A telefonos alapkör és a hálózati szakasz lefutott (6.2 F,
+> G); a maradék: 6.7.
 > **Hatókör:** a quotes (ma az egyetlen titkosított szekció) + egy szekció-független
 > szinkron-motor, amire a to-do/film E2EE-je később ráül; a 6.3/D1 sorrend-modell MINDEN
 > szekciót érint.
@@ -308,6 +309,79 @@ nem változtat; a D2-nél viszont kimondandó, hogy EZEN a telefonon, idézet-al
 pásztázós indítás is gyors (0,2 s) — az index előnye a jegyzet-alaknál, 50 000 fölött, gyengébb
 eszközön és a memóriában jelentkezik. (A `persist()`/kvóta a claude.ai-keretben nem mérvadó.)
 
+**G) Hálózat — az első szinkron átviteli formái (M0c, 2026-10-05)**
+
+Adatbázis nélküli mérő-szerver a Pi-n (a mérőszkriptek a repón kívül élnek): 50 000 idézet
+valós méretű, véletlen bájtos borítékkal (a méret a valódi tartalom-JSON-é + 16 bájt GCM-
+címke), véletlen `_id`-vel (D6) és ritka `order`-rel; 1000 elemes oldalak (6.4), 50 kérés
+egymás után, ahogy a kliens kérné. Négy forma, körönként váltakozó sorrendben, 3 körben:
+- `json` — a mai terv: JSON, a boríték base64-szövegként (`"e2ee1.<iv>.<ct>"`);
+- `bin` — teljesen bináris keret: elemenként fix mezők (`_id`, `seq`, `order`, IV, hossz) +
+  a nyers titkos bájtok;
+- `hyb` — JSON-fej (`_id`, `seq`, `order`, hossz) + a nyers bájtok egymás után; a szerkezetet
+  így továbbra is séma (valibot) ellenőrzi, csak a base64 esik ki;
+- `json+gz` — a `json` menet közbeni gzippel (6-os szint, folyamként, mint az Express
+  `compression`-je);
+- és `bin+db`: a `bin`, oldalanként 208 ms szerver-várakozással (= a FerretDB-olvasás mért
+  ideje, B tábla: 10,4 s / 50k).
+
+A kliens a letöltést (fetch → bájtok) és a feldolgozást külön méri; a base64-et az app VALÓDI
+`base64ToBytes`-ával és a natív `Uint8Array.fromBase64`-gyel is (a Chrome 151 és 153 tudja).
+
+| | json | bin | hyb | json+gz |
+|---|---|---|---|---|
+| dróton (MB) | 42,2 | **30,0** (−29%) | **32,0** (−24%) | 30,2 (−28%) |
+| a Pi CPU-ja kérésenként (1000 elem) | 15 ms | 15 ms | 15 ms | **117 ms** |
+| gzip 1 / 6 / 9 után (MB, letöltés nélkül) | 30,3 / 30,2 / 30,2 | 29,8 (×0,99) | 29,8 (×0,93) | — |
+
+A gzip a base64-szövegen ~28%-ot nyer, vagyis nagyjából a base64 +33%-os többletét veszi
+vissza — ugyanazt, amit a bináris keretezés CPU nélkül ad; a bináris formán semmit nem nyer,
+a hibriden 7%-ot. A gzip ára a Pi-n folyamként ~120 ms/MB nyers adat (egyben, `gzipSync`-kel
+73–82 ms/MB), 50 000 idézetnél ~5 s CPU szinkrononként. (A JSON-méret azért nagyobb, mint az
+A tábla 38,7 MB-ja, mert ott a boríték a tartalom egy szűkebb alakjából méreteződött;
+itt a valódi tartalom-JSON-ból, `createdAt`-tel és `fontSize`-zal, és a ritka `order`
+hosszabb.)
+
+*Telefon (a célkészülék, Chrome 153), otthoni Wi-Fi — medián 3 körből, másodpercben:*
+
+| | json | bin | hyb | json+gz | bin+db |
+|---|---|---|---|---|---|
+| teljes (letöltés + feldolgozás) | 4,49 | 2,03 | 1,98 | 9,61 | 15,31 |
+| ebből letöltés | 2,23 | 1,93 | 1,85 | 6,19 | 15,25 |
+| feldolgozás, az app mai base64-ével | **2,10** | 0,04 | 0,10 | 3,32 | 0,03 |
+| ugyanez natív `fromBase64`-gyel | 0,25 | — | — | 0,44 | — |
+| a leghosszabb lap a főszálon (ms) | 60 | 2 | 4 | 90 | 2 |
+
+*A feldolgozás gyengébb eszközön — laptop (Ryzen 7, Chrome 151, fej nélkül), 1× / 4×
+CPU-fojtás, medián 3 körből:* json az app mai base64-ével **1,81 / 7,49 s** (ebből a base64
+1,75 / 7,29 s; a JSON.parse 0,02 / 0,06 s, a valibot 0,01 / 0,05 s), natív `fromBase64`-gyel
+0,16 / 0,66 s; `bin` 0,011 / 0,044 s; `hyb` 0,033 / 0,11 s. A leghosszabb lap a főszálon 4×-en:
+json (app) 186 ms, `bin` 4 ms, `hyb` 4 ms.
+
+Megfigyelések:
+- **A JSON-út kliens-költségét az app mai base64-dekódolója adja** (`Uint8Array.from(atob(…),
+  cb)`, karakterenként egy függvényhívás), nem a `JSON.parse`: a natívnál 12–18× lassabb, 4×-en
+  50 000 idézetnél 7,3 s, laponként ~190 ms akadással.
+- **A gzip gyors hálón háromszor lassít** (Wi-Fin a letöltés 6,2 s a 2,2 helyett): ott a Pi
+  tömörítő CPU-ja a szűk keresztmetszet. A telefonon a lassan csorgó lapok feldolgozása is
+  ~1,5× lassabb volt (json+gz 3,32 s a json 2,10 s-ével szemben, ugyanazon az adaton) — a
+  valószínű ok a mobil CPU frekvencia-szabályozása a lapok közti szünetekben; nem bizonyított.
+- **A lapok közti szünet a telefonon nem csak hozzáadódik:** a `bin+db` 15,3 s, a várt
+  2,0 + 10,4 = 12,4 s helyett (+2,9 s, laponként ~60 ms). A szerver naplója szerint a
+  telefon kapcsolatán a három `bin+db` futásban 409 / 104 / 120 TCP-újraküldés volt, minden más
+  futásban 0–2, és a torlódási ablak a futás végén 45–69 szegmensre esett (máskor 180–650). A
+  laptopon ugyanez tisztán összeadódik (12,0 s ≈ 1,5 + 10,4 s), újraküldés nélkül. A valószínű
+  ok a telefon Wi-Fi-energiatakarékossága a ~200 ms-os csendekben; nem bizonyított.
+- A futások alatt a Pi más forgalmat is kiszolgált (a user döntése: a valós állapotot mérjük); a
+  Wi-Fis úton ez nem számít, mert a forgalom nem megy át az otthoni feltöltésen.
+
+*Mobilnet + WireGuard: nem mértük* (a user döntése, mobiladat). Az otthoni feltöltés felső
+korlátot ad a sebességre; ebből SZÁMOLVA, nem mérve: már a puszta letöltés is a Wi-Fis futás
+sokszorosa, és a bájtszámmal arányos (json > `hyb` > `bin`, l. a fenti tábla). Ehhez képest
+a kliens és a szerver költsége kicsi (az app
+mai base64-e a kivétel: 4×-en 7,5 s); a 10,4 s DB-idő hozzáadódik, ha a protokoll nem
+rejti el (azóta eldöntve, hogy elrejti: lap-átfedés, 6.4).
+
 **Amit a mérés mond:**
 1. **A mai sorszámozás nem bírja a skálát — az E2EE-től függetlenül.** Egy eltolás minden
    érintett dokumentumot újraír, a FerretDB ~1,2 ms-ot kér dokumentumonként: 10 000
@@ -324,7 +398,16 @@ eszközön és a memóriában jelentkezik. (A `persist()`/kvóta a claude.ai-ker
 5. **A szerver-olvasás a FerretDB-n ~0,2 ms/elem, de csak korlátos ablakkal:** az első teljes
    szinkron 50 000 idézetnél ~10 s szerveridő (egyszeri, folytatható); a delták ms-osak.
    A mai lista-végpont 50 000-nél 14 s — ez is megszűnik.
-6. A gzip −30% a dróton, de ~80–110 ms/MB CPU a Pi-n; a base64 +33%. → D5.
+6. **Átvitel (G): a bájt számít, nem a CPU.** A lassú (VPN-es) úton már a puszta letöltés is
+   több tíz másodperc, a kliens és a szerver feldolgozása ehhez képest tized másodpercek. A gzip a
+   base64-szövegen csak a base64-többletet veszi vissza, ~120 ms/MB Pi-CPU áráért, és gyors
+   hálón háromszor lassít; ugyanezt a bináris keretezés CPU nélkül adja (`bin` −29%, `hyb`
+   −24%). A kliensen a JSON-út költségét az app mai base64-dekódolója adja (4×: 7,3 s / 50k),
+   nem a `JSON.parse` (0,06 s). → D5.
+7. **A lapok közti szerver-szünet a telefonon nem csak hozzáadódik** (Wi-Fin laponként
+   ~60 ms, TCP-újraküldésekkel; G). Lassú, nagy késleltetésű úton ennél többre számítunk, de
+   ott nem mértük. → ✅ lap-átfedés (eldöntve 2026-10-05, 6.4): a következő lap kérése az előző
+   letöltése alatt indul, így se üres szünet, se a ~10 s adatbázis-idő nem marad a kritikus úton.
 
 ### 6.3 Döntési pontok
 
@@ -420,11 +503,39 @@ vödröket előre visszafejtjük. ⚠ jsdom-ban nincs elrendezés: a rács-teszt
   — egyszerűbb, de mélyre görgetve visszahozza a fenti költséget, és a dnd-kit minden
   kirajzolt kártyát végigmér.
 
-**✅ D5 — Átviteli formátum — ELDÖNTVE 2026-10-01.**
-*A döntés: most JSON + base64, tömörítés nélkül;* a VPN-es hálózati mérés (6.7) után
-újranézzük. Ha ott a hálózat dominál, az első lépés a BINÁRIS keretezés (a nyers bájtok
-base64 nélkül: −25%, CPU nélkül), nem a gzip (−30%, de ~80–110 ms/MB a Pi-n, és a FerretDB-
-olvasás amúgy is ~0,2 ms/elem).
+**✅ D5 — Átviteli formátum — ÚJRANÉZVE ÉS ELDÖNTVE 2026-10-05 (a 6.2 G mérés után).**
+*A döntés: JSON + base64, tömörítés nélkül; a kliens a base64-et a böngésző NATÍV
+`Uint8Array.fromBase64`-ével dekódolja, tartalék úttal.* A user szempontjai sorrendben: **a
+biztonság az első** („a biztonságból ne adjunk lejjebb"), a sebesség a második.
+- *Miért ez:* a legkisebb új felület. Nincs saját keretező kód, a szerver a borítékot nem
+  értelmezi, csak továbbadja, és a GCM által NEM védett szerkezeti mezőket (`seq`, `order`,
+  kurzor) a böngésző JSON-értelmezője + a valibot-séma olvassa. Olvasható, és
+  visszafordítható: az átviteli formát semmi nem tárolja (az adatbázis szövegként őrzi a
+  borítékot, a mentések nem függenek tőle), a szervert és a klienst együtt telepítjük.
+- *Az ára, kimondva:* a hibrid formához (JSON-fej + nyers bájtok) képest +32% bájt az első
+  teljes szinkronnál — 50 000 idézetnél 42,2 MB a 32,0 helyett; a lassú úton ez ~32%-kal
+  hosszabb letöltés (számolva). A napi delta-szinkronban nincs különbség.
+- *Szigorú boríték-ellenőrzés íráskor* (a D5 része, az F3a-ban): ma a szerver bármilyen nem
+  üres, legfeljebb 1 MB-os szöveget eltárol `ciphertext`-ként (`validateQuote.js`) — a
+  CLAUDE.md 9. szabálya („az engedélyezett mezőnév nem ellenőrzött érték") szerint a
+  formátumot is meg kell kötni (`e2ee1`, base64-ábécé, 12 bájtos IV, legalább 16 bájtos
+  titkos rész).
+- *Elvetve, mérve:*
+  - **gzip** — annyi bájtot nyer, mint a bináris keret, de ~120 ms/MB Pi-CPU-ba kerül (egy
+    kérés ára ~8×: egy belépett támadónak ennyivel olcsóbb leterhelni a gépet), gyors hálón
+    háromszor lassít, és a tömörítés a válasz méretét a tartalomtól teszi függővé (CRIME/
+    BREACH-család; itt nem kihasználható, de új, külön végiggondolandó felület);
+  - **teljesen bináris keret** (`bin`, −29%) — a hitelesítetlen szerkezeti mezőket saját,
+    kézzel írt dekóder olvasná: egy elcsúszás ott NÉMA (rossz kurzor → kimaradt változás),
+    és minden új mező formátumváltás;
+  - **hibrid** (`hyb`, −24%) — biztonságban egyenértékű lett volna (a szeletelés minden
+    elcsúszását a GCM hangosan elkapja), de saját keretet és a szerveren boríték-
+    értelmezést hoz; a user a legkisebb felületet választotta.
+- *Újranézni, ha* az első teljes szinkron a gyakorlatban lassúnak bizonyul (a hibrid kódolója
+  és szeletelője a mérőkódban megvan, a repón kívül).
+- *Előzmény:* 2026-10-01-én „most JSON + base64, tömörítés nélkül; a VPN-es mérés után
+  újranézzük". A mobilnetes mérés elmaradt (6.7), mert a döntéshez nem kellett: az otthoni
+  feltöltés felső korlátja alsó korlátot ad a letöltés idejére, és a lassú úton a bájt dönt.
 
 **✅ D6 — Az `_id` ma a létrehozás idejét hordozza (ÚJ lelet) — ELDÖNTVE 2026-10-01:
 véletlen azonosító MINDEN szekcióban** (egy generátor, nincs szekciónkénti kivétel).
@@ -494,6 +605,22 @@ marad kulcs (a 6.5 fenyegetésmodelljének egyetlen nyitott rése a helyi tárn�
   kurzort és az elemszámot.
 - **Folytatható első szinkron:** a kliens minden átvett lap után a titkosított manifestbe írja
   a kurzort — egy félbeszakadt szinkron onnan folytatódik.
+- **✅ Lap-átfedés (eldöntve 2026-10-05, a 6.2 G mérés után):** a szerver a következő lap
+  kurzorát a válasz egy fejlécében küldi; a `fetch` már a fejléceknél visszatér, így a kliens
+  a következő lapot azonnal kéri, és annak adatbázis-olvasása az előző lap letöltése alatt
+  fut. Egyszerre legfeljebb **2** kérés van úton — mélyebb átfedés nem hozna többet, mert a
+  szerver egy felhasználó olvasásait úgyis a zár alatt sorosítja. A kliens a lapokat
+  SORRENDBEN dolgozza fel és írja a manifestbe (a folytathatóság nem változik); hibánál a
+  futó kérést megszakítja (`AbortController`). A fejléc a szerver válaszának része, tehát
+  ugyanúgy séma szűri, mint a törzset; ha a törzs is hordozza a kurzort, a kettő egyezését a
+  kliens ellenőrzi (kétoldali kötés). A kérés-korlátnak felhasználónként 2 egyidejű
+  szinkron-kérést engednie kell. Versenyhelyzet-őr + teszt kell rá (CLAUDE.md, 3. pont).
+  *Haszna (a mért részekből számolva):* gyors hálón az üres szünetek és a szünet-büntetés
+  tűnik el (telefon, Wi-Fi: ~15–16 s → ~11 s), lassú úton a ~10 s adatbázis-idő,
+  formától függetlenül. *Elvetve (a user döntése):* **szerver-oldali
+  előolvasó gyorsítótár** (állapotot tart, és minden írásnál érvényteleníteni kell — a néma
+  hibák forrása) és **egyetlen, hosszan folyó válasz** (a hibát a folyamon belül kellene
+  jelezni, mert a 200-as állapot már kiment).
 - **Elemszám-riasztó:** ha a helyi tükör a delta után más elemszámot mutat, az protokoll-hiba
   → a helyi tár törlése, teljes újraszinkron + szerződés-hiba a naplóba (nem néma eltérés).
 - **Több lap:** egyszerre egy lap szinkronizál szekciónként (Web Locks API), a többi a
@@ -573,10 +700,13 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
   gyakorlatilag szünetel (a heti `pg_dump` megy; a user döntése 2026-10-02: „élesítéstől
   működik”).
 - **F3a — backend-szinkron:** dokumentumonkénti `seq` + sírkő + `/quotes/sync` (ablakos
-  olvasás) + index, véletlen `_id` (D6), az `updatedAt` kivezetése (D7 második fele), a régi
-  lista-végpont törlése.
+  olvasás, JSON — D5) + index, véletlen `_id` (D6), az `updatedAt` kivezetése (D7 második
+  fele), a régi lista-végpont törlése; a következő lap kurzora válasz-fejlécben is (lap-
+  átfedés, 6.4), a kérés-korlát 2 egyidejű szinkron-kérést enged; szigorú boríték-ellenőrzés
+  íráskor (D5).
 - **F3b — kliens-szinkron + helyi tár:** szekció-független motor (Web Locks, folytatható,
-  elemszám-riasztó), O3 + O6 (6.5), kiürítés-út, eszköz-titok végpont.
+  elemszám-riasztó, lap-átfedés legfeljebb 2 úton lévő kéréssel — 6.4), O3 + O6 (6.5),
+  kiürítés-út, eszköz-titok végpont.
 - **F3c — keresés:** szókincs-index Web Workerben (építés, delta-réteg, tömörítés), a mód-döntés
   (`A ∧ ¬S`), szerző-szűrés és -javaslat — a törölt backend-tesztek eseteivel.
 - **F3d — felület:** ablakozott rács + húzás (D4), a 6.1 listája visszahozva; a betöltő
@@ -586,17 +716,22 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
 
 ### 6.7 Telefonos mérés (M0c)
 
-**Kész:** az alapkör a user telefonján (6.2 F). **Hátra** (a user kérésére a projekt memóriája
-jegyzi, és a legalkalmasabb pillanatban kerül elő): (1) 50 000 idézet + 10 000 jegyzet a
-mérőlapon — legkésőbb az F3c (index) előtt, de bármikor futhat; (2) a hálózati szakasz
-mobilneten, VPN-en át — legkésőbb az F3a (szinkron-végpont) előtt, ettől függ a D5
-újranézése. Gyengébb eszközre utánzással mérünk, valódi gyengébb telefon nem kell.
+**Kész:** az alapkör a user telefonján (6.2 F) és a hálózati szakasz otthoni Wi-Fin, a
+telefonon és 4×-es fojtással (6.2 G, 2026-10-05) — ebből a D5 újranézve. **A mobilnet +
+WireGuard mérés elmaradt** (a user döntése: mobiladat, ~420 MB lett volna); a D5-höz nem
+kellett, mert az otthoni feltöltés felső korlátja alsó korlátot ad az időre. Ami így nem
+ismert: a valódi úton mért pontos idő, és hogy a lapok közti szünet mennyibe kerül mobilneten
+(a lap-átfedés ezt formától függetlenül elrejti). Ha egyszer adódik, idegen Wi-Fin (mobiladat
+nélkül) egy ~50 MB-os célzott futás pontosíthatja — nem feltétele semminek. **Hátra** (a
+user kérésére a projekt memóriája jegyzi, és a legalkalmasabb pillanatban kerül elő): 50 000
+idézet + 10 000 jegyzet a mérőlapon — legkésőbb az F3c (index) előtt, de bármikor futhat.
+Gyengébb eszközre utánzással mérünk, valódi gyengébb telefon nem kell.
 
 Privát mérőlap a claude.ai-on (a link a projekt memóriájában; HTTPS kell hozzá, mert a
 WebCrypto és a tárhely-API-k csak biztonságos kontextusban élnek — a Pi-n ez még nincs).
 Ugyanazt méri, mint a C) és az E) tábla (kitalált adaton), és az eredményt a lap saját
-tárolójába menti. A hálózati szakaszt (letöltés VPN-en) egy adatbázis nélküli mérő-szerver
-adja a Pi-n; az útmutató a lapon. ⚠ A mérőlap a claude.ai keretében fut: a tárhely ott
+tárolójába menti. A hálózati szakaszt egy adatbázis nélküli mérő-szerver adja a Pi-n (saját
+lappal, a repón kívül; 6.2 G). ⚠ A mérőlap a claude.ai keretében fut: a tárhely ott
 harmadik-féltől származó (partícionált), tehát a `persist()`/kvóta-válasza nem mérvadó az
 élő appra.
 
@@ -657,7 +792,8 @@ változik.
 - ⬜ Termék előtt újranézni: helyreállító kulcs hiánya (jelszóvesztés = teljes adatvesztés).
 - ⬜ Az automatikus zárolás: az MK eldobása a lap lefagyasztásakor (Chrome `freeze`) — az
   F4 előtt, az Android háttér-viselkedésének mérése után (6.3).
-- ⏳ F3: a maradék telefonos/hálózati mérések (6.7); a D5 a hálózati mérés után újranézendő.
+- ⏳ F3: a maradék telefonos mérés (50 000 idézet + 10 000 jegyzet, 6.7). A D5 újranézve
+  (2026-10-05); a mobilnetes hálózati mérés opcionális (6.7).
 - ⬜ F3a: egy adatbázis-visszaállítás után a szekció-számláló VISSZAESHET a kliens szinkron-
   kurzora alá — a kliens ekkor „nincs új” választ kapna, és a visszaállított állapotot nem
   látná. A szinkronnak generáció-azonosító kell (eltérésnél teljes újraszinkron). A napi
