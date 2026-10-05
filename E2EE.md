@@ -170,9 +170,9 @@ működjön": az E2EE-t nem kapcsoljuk be, amíg ez nincs kész.
 > + zár alatti szinkron-olvasás + elemszám-riasztó + lap-átfedés (részletek: 6.4); **D1**
 > ritka sorszám; **D2** szókincs-index (Web Workerben építve); **D3** O3 + O6; **D4**
 > ablakozás; **D5** JSON + natív base64, tömörítés nélkül (a hálózati mérés után újranézve,
-> 6.2 G); **D6** véletlen `_id`; **D7** `updatedAt` → `seq`; **D8** `persist()` egyszer; + az
-> automatikus zárolás az F4 elé. A telefonos alapkör és a hálózati szakasz lefutott (6.2 F,
-> G); a maradék: 6.7.
+> 6.2 G; a natív dekódolás kész); **D6** véletlen `_id`; **D7** `updatedAt` → `seq`; **D8**
+> `persist()` egyszer; + az automatikus zárolás az F4 elé. A telefonos alapkör és a hálózati
+> szakasz lefutott (6.2 F, G); a maradék: 6.7.
 > **Hatókör:** a quotes (ma az egyetlen titkosított szekció) + egy szekció-független
 > szinkron-motor, amire a to-do/film E2EE-je később ráül; a 6.3/D1 sorrend-modell MINDEN
 > szekciót érint.
@@ -348,20 +348,22 @@ hosszabb.)
 |---|---|---|---|---|---|
 | teljes (letöltés + feldolgozás) | 4,49 | 2,03 | 1,98 | 9,61 | 15,31 |
 | ebből letöltés | 2,23 | 1,93 | 1,85 | 6,19 | 15,25 |
-| feldolgozás, az app mai base64-ével | **2,10** | 0,04 | 0,10 | 3,32 | 0,03 |
+| feldolgozás, az app akkori base64-ével | **2,10** | 0,04 | 0,10 | 3,32 | 0,03 |
 | ugyanez natív `fromBase64`-gyel | 0,25 | — | — | 0,44 | — |
 | a leghosszabb lap a főszálon (ms) | 60 | 2 | 4 | 90 | 2 |
 
 *A feldolgozás gyengébb eszközön — laptop (Ryzen 7, Chrome 151, fej nélkül), 1× / 4×
-CPU-fojtás, medián 3 körből:* json az app mai base64-ével **1,81 / 7,49 s** (ebből a base64
+CPU-fojtás, medián 3 körből:* json az app akkori base64-ével **1,81 / 7,49 s** (ebből a base64
 1,75 / 7,29 s; a JSON.parse 0,02 / 0,06 s, a valibot 0,01 / 0,05 s), natív `fromBase64`-gyel
 0,16 / 0,66 s; `bin` 0,011 / 0,044 s; `hyb` 0,033 / 0,11 s. A leghosszabb lap a főszálon 4×-en:
 json (app) 186 ms, `bin` 4 ms, `hyb` 4 ms.
 
 Megfigyelések:
-- **A JSON-út kliens-költségét az app mai base64-dekódolója adja** (`Uint8Array.from(atob(…),
+- **A JSON-út kliens-költségét az app akkori base64-dekódolója adta** (`Uint8Array.from(atob(…),
   cb)`, karakterenként egy függvényhívás), nem a `JSON.parse`: a natívnál 12–18× lassabb, 4×-en
-  50 000 idézetnél 7,3 s, laponként ~190 ms akadással.
+  50 000 idézetnél 7,3 s, laponként ~190 ms akadással. **Azóta natív (D5):** ugyanez a
+  mérőlap a valódi `base64.ts`-sel, 4×-en a JSON-út feldolgozása **7,5 s → 0,6 s**, a
+  leghosszabb lap a főszálon **186 → 23 ms** (laptop, Chrome 151, fej nélkül, medián 3 körből).
 - **A gzip gyors hálón háromszor lassít** (Wi-Fin a letöltés 6,2 s a 2,2 helyett): ott a Pi
   tömörítő CPU-ja a szűk keresztmetszet. A telefonon a lassan csorgó lapok feldolgozása is
   ~1,5× lassabb volt (json+gz 3,32 s a json 2,10 s-ével szemben, ugyanazon az adaton) — a
@@ -379,8 +381,8 @@ Megfigyelések:
 korlátot ad a sebességre; ebből SZÁMOLVA, nem mérve: már a puszta letöltés is a Wi-Fis futás
 sokszorosa, és a bájtszámmal arányos (json > `hyb` > `bin`, l. a fenti tábla). Ehhez képest
 a kliens és a szerver költsége kicsi (az app
-mai base64-e a kivétel: 4×-en 7,5 s); a 10,4 s DB-idő hozzáadódik, ha a protokoll nem
-rejti el (azóta eldöntve, hogy elrejti: lap-átfedés, 6.4).
+akkori base64-e volt a kivétel: 4×-en 7,5 s, azóta 0,6 s); a 10,4 s DB-idő hozzáadódik, ha a
+protokoll nem rejti el (azóta eldöntve, hogy elrejti: lap-átfedés, 6.4).
 
 **Amit a mérés mond:**
 1. **A mai sorszámozás nem bírja a skálát — az E2EE-től függetlenül.** Egy eltolás minden
@@ -402,8 +404,8 @@ rejti el (azóta eldöntve, hogy elrejti: lap-átfedés, 6.4).
    több tíz másodperc, a kliens és a szerver feldolgozása ehhez képest tized másodpercek. A gzip a
    base64-szövegen csak a base64-többletet veszi vissza, ~120 ms/MB Pi-CPU áráért, és gyors
    hálón háromszor lassít; ugyanezt a bináris keretezés CPU nélkül adja (`bin` −29%, `hyb`
-   −24%). A kliensen a JSON-út költségét az app mai base64-dekódolója adja (4×: 7,3 s / 50k),
-   nem a `JSON.parse` (0,06 s). → D5.
+   −24%). A kliensen a JSON-út költségét az app akkori base64-dekódolója adta (4×: 7,3 s /
+   50k), nem a `JSON.parse` (0,06 s); natív dekódolással 0,6 s. → D5.
 7. **A lapok közti szerver-szünet a telefonon nem csak hozzáadódik** (Wi-Fin laponként
    ~60 ms, TCP-újraküldésekkel; G). Lassú, nagy késleltetésű úton ennél többre számítunk, de
    ott nem mértük. → ✅ lap-átfedés (eldöntve 2026-10-05, 6.4): a következő lap kérése az előző
@@ -505,8 +507,10 @@ vödröket előre visszafejtjük. ⚠ jsdom-ban nincs elrendezés: a rács-teszt
 
 **✅ D5 — Átviteli formátum — ÚJRANÉZVE ÉS ELDÖNTVE 2026-10-05 (a 6.2 G mérés után).**
 *A döntés: JSON + base64, tömörítés nélkül; a kliens a base64-et a böngésző NATÍV
-`Uint8Array.fromBase64`-ével dekódolja, tartalék úttal.* A user szempontjai sorrendben: **a
-biztonság az első** („a biztonságból ne adjunk lejjebb"), a sebesség a második.
+`Uint8Array.fromBase64`-ével dekódolja, tartalék úttal* (elkészült: a
+`frontend/src/e2ee/base64.ts` + `nativeBase64.d.ts`, teszttel és mutáció-próbával). A user
+szempontjai sorrendben: **a biztonság az első** („a biztonságból ne adjunk lejjebb"), a
+sebesség a második.
 - *Miért ez:* a legkisebb új felület. Nincs saját keretező kód, a szerver a borítékot nem
   értelmezi, csak továbbadja, és a GCM által NEM védett szerkezeti mezőket (`seq`, `order`,
   kurzor) a böngésző JSON-értelmezője + a valibot-séma olvassa. Olvasható, és
