@@ -168,11 +168,11 @@ működjön": az E2EE-t nem kapcsoljuk be, amíg ez nincs kész.
 > 6.6); a többi TERV három mérési körrel (M0a, M0b, M0c — 6.2). **Eldöntve (✅):**
 > ékezet-érzékeny részszöveg-keresés, mint eddig; delta = felhasználónkénti `seq` + sírkő
 > + zár alatti szinkron-olvasás + elemszám-riasztó + lap-átfedés (részletek: 6.4); **D1**
-> ritka sorszám; **D2** szókincs-index (Web Workerben építve); **D3** O3 + O6; **D4**
-> ablakozás; **D5** JSON + natív base64, tömörítés nélkül (a hálózati mérés után újranézve,
-> 6.2 G; a natív dekódolás kész); **D6** véletlen `_id`; **D7** `updatedAt` → `seq`; **D8**
-> `persist()` egyszer; + az automatikus zárolás az F4 elé. A telefonos alapkör és a hálózati
-> szakasz lefutott (6.2 F, G); a maradék: 6.7.
+> ritka sorszám; **D2** szókincs-index (Web Workerben építve); **D3** O3 + O6, a helyi tár
+> életciklusával (6.5); **D4** ablakozás; **D5** JSON + natív base64, tömörítés nélkül
+> (a hálózati mérés után újranézve, 6.2 G; a natív dekódolás kész); **D6** véletlen `_id`;
+> **D7** `updatedAt` → `seq`; **D8** `persist()` egyszer; + az automatikus zárolás az F4
+> elé. A telefonos alapkör és a hálózati szakasz lefutott (6.2 F, G); a maradék: 6.7.
 > **Hatókör:** a quotes (ma az egyetlen titkosított szekció) + egy szekció-független
 > szinkron-motor, amire a to-do/film E2EE-je később ráül; a 6.3/D1 sorrend-modell MINDEN
 > szekciót érint.
@@ -491,6 +491,10 @@ halmazon NEM keresünk (hamis „nincs találat" volna).
 fenyegetésmodellel: **6.5**. *A döntés: O3 + O6* — titkosított vödrök + manifest + index, HKDF-fel az MK-ból származtatott
 helyi kulcsokkal, és egy szerver-oldali eszköz-titokkal a HKDF sójában, ami kijelentkezéskor
 törlődik (a lemezen maradó maradvány attól fogva kriptográfiailag halott).
+**Életciklus — pontosítva 2026-10-05 (a user döntése):** a 15 perces tétlenség csak az MK-t
+dobja el, a helyi tár és az eszköz-titok MARAD (visszatéréskor jelszó, utána csak a delta
+jön le); a kézi kijelentkezés MINDENHONNAN kiléptet, és minden eszköz-titkot töröl; az az
+eszköz, amelyik **7 napig** nem lép be, magától elveszti az eszköz-titkát. Indoklás, ár: 6.5.
 
 **✅ D4 — Lista-renderelés: ABLAKOZÁS (virtualizálás) — ELDÖNTVE 2026-10-01.**
 *A döntés:* sor-alapú ablakozás dinamikus magasság-méréssel (a rács 1–4 oszlopos, a kártyák
@@ -578,7 +582,8 @@ mérhető (partícionált tár) — hogy a Chrome megadja-e, az élő HTTPS-orig
 automatikus zárolás, a KIJELENTKEZÉSI IDŐHÖZ kötve** (a user javaslata): nincs külön szám,
 EGY óra marad — a 15 perces tétlenségi kijelentkezés (`IDLE_LOGOUT_MS`, ami a token
 élettartamával egyezik). A tétlenségi ág ma is eldobja az MK-t (a kijelentkezés a függő
-mentések lefutása után `clearMasterKey`-t hív). A rés a REJTETT lap: a háttérbe tett lapon a
+mentések lefutása után `clearMasterKey`-t hív); a helyi tár és az eszköz-titok ilyenkor
+MARAD (életciklus: 6.5, O6). A rés a REJTETT lap: a háttérbe tett lapon a
 böngésző az időzítőket ritkítja, telefonon a lapot le is fagyaszthatja (dokumentált
 viselkedés) — a 15 perces ellenőrzés így nem fut le időben, az MK addig a memóriában ül.
 Ezért: (1) a lap visszatérésekor (`visibilitychange`/`resume`) a tartalom ELŐTT fut le
@@ -672,11 +677,37 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
   verziókat a manifest rögzíti → egy régi vödör visszacsempészése vagy két vödör felcserélése
   GCM-hibát ad.
 - **Az eszköz-titok (O6):** 32 véletlen bájt eszközönként a szerveren (atomi születés, mint a
-  `draftKey`-nél), a kliens véletlen eszköz-azonosítója alapján. Kijelentkezéskor a kliens
-  törli a helyi adatbázist, a szerver az eszköz-titkot → a lemezen maradt maradvány az MK
-  ismeretében sem nyitható. „Kijelentkezés mindenhonnan" = az összes titok törlése. Új
-  metaadat: a szerver tudja, hány eszköz-gyorsítótára van a felhasználónak (időbélyeg
-  nélkül). A szervernek a titok önmagában nem ad semmit (MK nélkül értéktelen).
+  `draftKey`-nél), a kliens véletlen eszköz-azonosítója alapján. Ha a szerver törli, a lemezen
+  maradt maradvány az MK ismeretében sem nyitható. A szervernek a titok önmagában nem ad
+  semmit (MK nélkül értéktelen). Új metaadat: a szerver tudja, hány eszköz-gyorsítótára van
+  a felhasználónak, és — a 7 napos lejárathoz — eszközönként a titok lejárati NAPJÁT (nap
+  pontossággal elég; a belépések pontos idejét nem kell tárolni).
+  **Életciklus — pontosítva 2026-10-05 (a user döntése):**
+
+  | esemény | MK (memória) | helyi tár + eszköz-titok | utána |
+  |---|---|---|---|
+  | 15 perc tétlenség | eldobva | **MARAD** | jelszó, majd csak a delta jön le |
+  | kézi kijelentkezés = MINDENHONNAN | eldobva | minden eszközé törölve | teljes szinkron mindenhol |
+  | az eszköz 7 napig nem lép be | — | az eszköz-titok magától lejár | teljes szinkron |
+
+  *Miért marad a tétlenségnél:* a helyi tár teljes egészében titkosított, a kulcs a 256 bites
+  MK-ból (+ az eszköz-titokból) származik, az MK pedig soha nincs a lemezen — kulcs nélkül
+  semmi nem nyitható, és offline jelszó-próbálgatásra sincs mód (a `wrappedMk` csak a
+  szerveren él). A törlés EGY forgatókönyv ellen véd: a lemezt most lemásolják, a jelszót
+  KÉSŐBB megszerzik (pl. adathalászattal) — és mivel a böngésző a felülírt és a törölt
+  értékeket is a lemezen hagyja (T2, mérve), a régi másolatban a közben törölt elemek is ott
+  lehetnek. Ez ellen elég a kézi kijelentkezéskor és a 7 napos lejáratkor törölni; minden
+  tétlenségnél törölve a teljes szinkron minden visszatéréskor lefutna (VPN-en, formától
+  függetlenül, percnyi várakozás). *Az ár, kimondva:* ha a telefont tétlen állapotban
+  ellopják, a tolvaj a 7 nap letelte előtt a jelszót is megszerzi, és közben senki nem
+  jelentkezik ki, a régi másolat — a törölt elemek maradványaival — olvasható (a jelenlegi
+  adatot a jelszóval a szerverről amúgy is megkapná).
+  ⚠ **A tétlenségi ágat le kell választani a globális kijelentkezésről (F3b).** Ma a
+  tétlenség ugyanazt a `logout()`-ot hívja, mint a gomb (`contexts/auth.tsx`), az pedig a
+  GLOBÁLIS `/logout`-ot (`tokenVersion`-növelés, `backend/src/controllers/Users/logout.js`).
+  Hogy ez nem léptet ki mindenhonnan, csak azon múlik, hogy addigra a token is lejár (15 perc
+  = a token élettartama), és a szerver 401-et ad — rejtett egybeesés. Ha az eszköz-titkok
+  törlése a `/logout`-ra kerül, a tétlenségi ág csak helyben zároljon, és ne hívja.
 - ⚠ **A piszkozat NEM kapja meg az eszköz-titkot** (ELTÉRÉS-jelölt döntés lesz): a
   gyorsítótár a szerverről bármikor újraépül, a piszkozat viszont mentetlen munka, ami a
   kijelentkezést is túl kell élje (l. `draft-encryption-design`, 8. szakasz).
@@ -709,8 +740,10 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
   átfedés, 6.4), a kérés-korlát 2 egyidejű szinkron-kérést enged; szigorú boríték-ellenőrzés
   íráskor (D5).
 - **F3b — kliens-szinkron + helyi tár:** szekció-független motor (Web Locks, folytatható,
-  elemszám-riasztó, lap-átfedés legfeljebb 2 úton lévő kéréssel — 6.4), O3 + O6 (6.5),
-  kiürítés-út, eszköz-titok végpont.
+  elemszám-riasztó, lap-átfedés legfeljebb 2 úton lévő kéréssel — 6.4), O3 + O6 (6.5) az
+  életciklussal (tétlenség: a tár marad; kézi kijelentkezés: mindenhonnan, minden eszköz-titok
+  törlődik; 7 nap belépés nélkül: lejár), a tétlenségi ág leválasztása a globális
+  `/logout`-ról, kiürítés-út, eszköz-titok végpont.
 - **F3c — keresés:** szókincs-index Web Workerben (építés, delta-réteg, tömörítés), a mód-döntés
   (`A ∧ ¬S`), szerző-szűrés és -javaslat — a törölt backend-tesztek eseteivel.
 - **F3d — felület:** ablakozott rács + húzás (D4), a 6.1 listája visszahozva; a betöltő
