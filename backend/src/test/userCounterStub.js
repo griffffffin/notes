@@ -1,7 +1,8 @@
 /* A FELHASZNÁLÓ VÁLTOZÁS-SZÁMLÁLÓJÁNAK pótléka a tesztekhez — a valódi Users modell
    helyett, PONTOSAN azzal a hívással, amit a changes.js használ: `findOneAndUpdate` egy
-   `$inc`-kel a `changes.<szekció>` útvonalon, `{new: true, lean: true}`-val, és a felhasználó
-   új állapota a válasz (`{_id, changes}`).
+   `$inc`-kel a `changes.<szekció>` útvonalon (és a szándék-napló `$set`/`$unset`-jével a
+   `pendingDeletes`-en), `{new: true, lean: true}`-val, és a felhasználó új állapota a válasz
+   (`{_id, changes, pendingDeletes}`); valamint a sírkő-padló `$max`-a (`updateOne`, deletions.js).
 
    MIÉRT KÖZÖS ÉS VÉGREHAJTÓ. Korábban minden tesztfájl a saját kézi `updateOne`-pótlékát
    írta, és mind `{matchedCount: 1}`-et adott vissza — egy számot, amit a valódi kód sosem
@@ -25,29 +26,59 @@
  */
 function userCounterStub({knownUsers = null, onBump = () => undefined} = {}) {
     const counters = new Map();   // felhasználó → {szekció: érték}
+    const pending = new Map();    // felhasználó → {"<szekció>:<azonosító>": true} (szándék-napló)
+    const floors = new Map();     // felhasználó → {szekció: padló}
+    const known = (user) => knownUsers === null || knownUsers.includes(user);
+
+    // Egy `<előtag>.<kulcs>` útvonal kulcsa — más előtagú útvonal HIBA (a valóság tükre).
+    const keyOf = (path, prefix) => {
+        if (!path.startsWith(prefix + ".")) throw new Error(`userCounterStub: váratlan útvonal: ${path}`);
+        return path.slice(prefix.length + 1);
+    };
 
     async function findOneAndUpdate(filter, update, options) {
         const user = String(filter?._id);
-        const entries = Object.entries(update?.$inc ?? {});
-        const unknownOperators = Object.keys(update ?? {}).filter((operator) => operator !== "$inc");
-        if (entries.length !== 1 || unknownOperators.length > 0 || !entries[0][0].startsWith("changes.")) {
+        const unknownOperators = Object.keys(update ?? {}).filter((operator) => !["$inc", "$set", "$unset"].includes(operator));
+        const increments = Object.entries(update?.$inc ?? {});
+        if (increments.length !== 1 || unknownOperators.length > 0) {
             throw new Error(`userCounterStub: váratlan hívás-alak: ${JSON.stringify(update)}`);
         }
         if (options?.new !== true || options?.lean !== true) {
             throw new Error(`userCounterStub: a changes.js {new: true, lean: true}-val hív — kaptam: ${JSON.stringify(options)}`);
         }
-        if (knownUsers !== null && !knownUsers.includes(user)) return null;
+        const [path, amount] = increments[0];
+        const section = keyOf(path, "changes");
+        const sets = Object.keys(update.$set ?? {}).map((entry) => keyOf(entry, "pendingDeletes"));
+        const unsets = Object.keys(update.$unset ?? {}).map((entry) => keyOf(entry, "pendingDeletes"));
+        if (!known(user)) return null;
 
-        const [path, amount] = entries[0];
-        const section = path.slice("changes.".length);
         const current = counters.get(user) ?? {};
         const value = (current[section] ?? 0) + amount;
         counters.set(user, {...current, [section]: value});
-        onBump({user, key: path, amount, value});
-        return {_id: user, changes: {...counters.get(user)}};
+        const marks = {...pending.get(user)};
+        for (const entry of sets) marks[entry] = true;
+        for (const entry of unsets) delete marks[entry];
+        pending.set(user, marks);
+        onBump({user, key: path, amount, value, set: sets, unset: unsets});
+        return {_id: user, changes: {...counters.get(user)}, pendingDeletes: {...marks}};
     }
 
-    return {counters, findOneAndUpdate};
+    /* A sírkő-padló emelése (deletions.js): csak `$max` a `syncFloors.<szekció>` útvonalon. */
+    async function updateOne(filter, update) {
+        const user = String(filter?._id);
+        const unknownOperators = Object.keys(update ?? {}).filter((operator) => operator !== "$max");
+        if (unknownOperators.length > 0) throw new Error(`userCounterStub: váratlan hívás-alak: ${JSON.stringify(update)}`);
+        if (!known(user)) return {matchedCount: 0};
+        const current = {...floors.get(user)};
+        for (const [path, value] of Object.entries(update.$max)) {
+            const section = keyOf(path, "syncFloors");
+            current[section] = Math.max(current[section] ?? 0, value);
+        }
+        floors.set(user, current);
+        return {matchedCount: 1};
+    }
+
+    return {counters, pending, floors, findOneAndUpdate, updateOne};
 }
 
 module.exports = {userCounterStub};

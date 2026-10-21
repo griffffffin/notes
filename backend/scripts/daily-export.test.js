@@ -54,6 +54,8 @@ const bumpOf = (user, section) => Users.findOneAndUpdate({_id: user}, {$inc: {["
 
 const userModelPath = require.resolve("../src/models/users");
 require.cache[userModelPath] = {id: userModelPath, filename: userModelPath, loaded: true, exports: Users};
+// A törlés sírkövet is ír (src/deletions.js) — memóriában, mielőtt a router betöltődne.
+require("../src/test/memoryModel").stubTombstones();
 
 /* Egy szekció modellje: elemek memóriában; a mentés `find(scope).sort().lean()`-nel
    olvas. A `duringDump` horog a lementés KÖZBEN fut — egy éppen célba érő írást mintáz. */
@@ -189,7 +191,9 @@ test("sérült állapotfájl: minden szekció új fájlt kap (a biztonságos ir�
 function quotesEndpointModel(items) {
     const model = sectionModel("quotes", items);
     model.findById = async (id) => model.items.find((item) => item._id === String(id)) ?? null;
-    model.findByIdAndDelete = async (id) => { model.items = model.items.filter((item) => item._id !== String(id)); };
+    model.deleteOne = async (filter) => {
+        model.items = model.items.filter((item) => !(item._id === String(filter._id) && item.user === filter.user));
+    };
     model.updateMany = async () => { throw new Error("a törlés nem tolhat el senkit"); };
     return model;
 }

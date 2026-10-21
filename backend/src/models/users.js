@@ -49,6 +49,26 @@ const Users = mongoose.model("Users", new Schema({
         type: Map,
         of: Number
     },
+    /* A TÖRLÉS SZÁNDÉK-NAPLÓJA (l. src/deletions.js, changes.js). Egy törlés két írás — az
+       elem törlése és a sírkő —, tranzakció pedig nincs (MÉRVE: a FerretDB v2.7 a
+       `commitTransaction`-t sem ismeri). Ezért a törlés a seq-foglalással EGY atomi írásban
+       feljegyzi ide, hogy „ez az elem törlés alatt áll" (kulcs: `<szekció>:<azonosító>`), és a
+       sikeres végén kiveszi. Ha félbeszakad, a bejegyzés itt marad, és a felhasználó következő,
+       zár alatti művelete ugyanabban a szekcióban befejezi. Normál esetben ÜRES.
+
+       MAP, mint a `changes`: a kulcs adatból jön; nem `required`, alapértéke sincs. */
+    pendingDeletes: {
+        type: Map,
+        of: Boolean
+    },
+    /* A SÍRKŐ-PADLÓ szekciónként (l. src/deletions.js): a legnagyobb seq, ameddig a régi
+       sírkövek már törölve lehetnek — a sírkövek száma fiókonként és szekciónként korlátos.
+       Az ennél régebbi kurzorú eszköz a szinkronban teljes újraszinkront kap, mert a közben
+       törölt elemekről már nem biztos, hogy van sírkő. A mező nélküli fiók padlója 0. */
+    syncFloors: {
+        type: Map,
+        of: Number
+    },
     /* A PISZKOZAT-TITKOSÍTÁS KULCSA — 32 véletlen bájt base64-ben. A miértje (mit
        véd, mit nem, és miért lustán születik) a draftKey.js élén.
 

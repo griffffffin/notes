@@ -35,6 +35,8 @@ const {userCounterStub} = require("./test/userCounterStub");
 const userModelPath = require.resolve("./models/users");
 const counter = userCounterStub({onBump: ({user, key}) => steps.push({bump: key, user})});
 require.cache[userModelPath] = {id: userModelPath, filename: userModelPath, loaded: true, exports: counter};
+// A törlés sírkövet is ír (deletions.js) — memóriában, az itemWrite betöltése ELŐTT.
+const Tombstones = require("./test/memoryModel").stubTombstones();
 const {writeItem, deleteItem} = require("./itemWrite");
 
 const CONTROLLERS_DIR = path.join(__dirname, "controllers");
@@ -88,10 +90,10 @@ function capturingModel(exportName = "quotes") {
             calls.push({id, payload, options});
             return Promise.resolve();
         },
-        findByIdAndDelete(id) {
+        deleteOne(filter) {
             steps.push("delete");
-            calls.push({id});
-            return Promise.resolve();
+            calls.push({id: filter._id, user: filter.user});
+            return Promise.resolve({deletedCount: 1});
         },
     };
 }
@@ -109,11 +111,15 @@ describe("elem-írás: a writeItem és a deleteItem mindig számlál (unit)", ()
 
     it("a TÖRLÉS ELŐTT és UTÁN is léptet — ezt a régi, időbélyeg-alapú döntés nem látta", async () => {
         const model = capturingModel("to-dos");
+        const before = counter.counters.get(USER)?.["to-dos"] ?? 0;
         await deleteItem(model, USER, "id1");
         assert.deepStrictEqual(steps, [
             {bump: "changes.to-dos", user: USER}, "delete", {bump: "changes.to-dos", user: USER},
         ]);
-        assert.strictEqual(model.calls[0].id, "id1");
+        // A törlés a tulajdonosra szűkít, és sírkövet hagy a törlés seq-jével.
+        assert.deepStrictEqual(model.calls[0], {id: "id1", user: USER});
+        const tombstone = Tombstones.state.find((item) => item.itemId === "id1" && item.section === "to-dos");
+        assert.strictEqual(tombstone?.seq, before + 1);
     });
 
     it("a HELY értéke a zárójelen BELÜL születik — az újraosztás is két léptetés közé esik", async () => {

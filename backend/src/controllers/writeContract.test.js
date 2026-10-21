@@ -25,7 +25,7 @@ const express = require("express");
 const {userStub, sessionCookieFor} = require("../test/authStub");
 const mongoose = require("mongoose");
 const request = require("supertest");
-const {memoryModel} = require("../test/memoryModel");
+const {memoryModel, stubTombstones} = require("../test/memoryModel");
 const {userCounterStub} = require("../test/userCounterStub");
 const {GAP} = require("../ordering");
 
@@ -83,6 +83,8 @@ const SECTIONS = [
 ];
 
 const userModelPath = require.resolve("../models/users");
+// A létrehozás a sírköveket is kérdezi, a törlés írja (src/deletions.js) — memóriában.
+stubTombstones();
 require.cache[userModelPath] = {
     id: userModelPath, filename: userModelPath, loaded: true,
     exports: {

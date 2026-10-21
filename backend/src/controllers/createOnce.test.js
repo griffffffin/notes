@@ -9,7 +9,7 @@
    duplikálódnak az elemek, vagy egy ismétlés újraosztást és mentést indít. */
 const test = require("node:test");
 const assert = require("node:assert");
-const {memoryModel, listOf} = require("../test/memoryModel");
+const {memoryModel, listOf, stubTombstones} = require("../test/memoryModel");
 const {userCounterStub} = require("../test/userCounterStub");
 const {GAP} = require("../ordering");
 
@@ -18,6 +18,8 @@ const {GAP} = require("../ordering");
    az írásait — így a léptetések helye is a vizsgált sorrend része. */
 const steps = [];
 const counter = userCounterStub({onBump: () => steps.push("léptetés")});
+// A feltámadás-őr a sírköveket kérdezi (src/deletions.js) — memóriában.
+stubTombstones();
 const userModelPath = require.resolve("../models/users");
 require.cache[userModelPath] = {
     id: userModelPath, filename: userModelPath, loaded: true,

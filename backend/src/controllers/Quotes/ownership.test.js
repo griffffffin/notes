@@ -19,7 +19,7 @@ process.env.JWT_SECRET = "teszt-titok-csak-a-teszthez";
 const modelPath = require.resolve("../../models/quotes");
 const userModelPath = require.resolve("../../models/users");
 const newId = () => new mongoose.Types.ObjectId().toString();
-const {memoryModel} = require("../../test/memoryModel");
+const {memoryModel, stubTombstones} = require("../../test/memoryModel");
 const {userCounterStub} = require("../../test/userCounterStub");
 const {GAP} = require("../../ordering");
 const OWNER = newId();
@@ -35,6 +35,8 @@ test.beforeEach(() => {
     QuotesModel.state.push({...OWNER_QUOTE});
 });
 require.cache[modelPath] = {id: modelPath, filename: modelPath, loaded: true, exports: QuotesModel};
+// A törlés sírkövet is ír (src/deletions.js) — memóriában.
+stubTombstones();
 require.cache[userModelPath] = {
     id: userModelPath, filename: userModelPath, loaded: true,
     exports: {

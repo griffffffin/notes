@@ -49,6 +49,8 @@ function project(document, projection) {
     return Object.fromEntries(keys.map((field) => [field, document[field]]));
 }
 
+const randomHexId = () => require("node:crypto").randomBytes(12).toString("hex");
+
 const compareBy = (spec) => (first, second) => {
     for (const [field, direction] of Object.entries(spec)) {
         const a = field === "_id" ? String(first[field]) : first[field];
@@ -115,6 +117,33 @@ function memoryModel(documents = [], {exportName = "quotes", modelName = "Memory
             const index = state.findIndex((document) => String(document._id) === String(id));
             return index === -1 ? null : state.splice(index, 1)[0];
         },
+        deleteOne: async (filter) => {
+            const index = state.findIndex((document) => matches(document, filter));
+            if (index !== -1) state.splice(index, 1);
+            return {deletedCount: index === -1 ? 0 : 1};
+        },
+        deleteMany: async (filter) => {
+            const before = state.length;
+            state.splice(0, state.length, ...state.filter((document) => !matches(document, filter)));
+            return {deletedCount: before - state.length};
+        },
+        /* Egy dokumentum `$set`-je; `upsert`-tel, ha nincs találat, a szűrő EGYENLŐSÉG-mezőiből
+           és a `$set`-ből új dokumentum születik, véletlen azonosítóval (mint a valódi sírkő-séma
+           alapértéke). Más operátor HIBA. */
+        updateOne: async (filter, update, options) => {
+            const unknown = Object.keys(update).filter((operator) => operator !== "$set");
+            if (unknown.length > 0) throw new Error(`A memóriamodell nem ismeri: ${unknown.join(", ")}`);
+            const document = state.find((item) => matches(item, filter));
+            if (document) {
+                Object.assign(document, update.$set);
+                return {matchedCount: 1, upsertedCount: 0};
+            }
+            if (!options?.upsert) return {matchedCount: 0, upsertedCount: 0};
+            const equalities = Object.fromEntries(Object.entries(filter)
+                .filter(([, condition]) => condition === null || typeof condition !== "object"));
+            state.push({_id: randomHexId(), ...equalities, ...update.$set});
+            return {matchedCount: 0, upsertedCount: 1};
+        },
         /* Rendezett bulkWrite: a műveletek SORBAN futnak. A `failAfter` horoggal egy
            félbeszakadás utánozható: ennyi művelet után a többit eldobja és hibát dob. A `$set`
            és az `$unset` fut le; más operátor HIBA, nem csendes kihagyás (l. matches). */
@@ -149,4 +178,16 @@ const listOf = (Model, user) => [...Model.state]
     .sort(compareBy({order: 1, _id: 1}))
     .map((document) => String(document._id));
 
-module.exports = {memoryModel, listOf};
+/* A SÍRKŐ-MODELL memóriabeli pótléka (models/tombstones.js), a require.cache-be téve. MIELŐTT a
+   törlés-könyvelés (deletions.js) — és vele a changes.js, az itemWrite.js, a createOnce.js vagy a
+   routes.js — betöltődne, KELL hívni: a valódi modell adatbázis nélkül pufferelve várna, és a
+   teszt nem a logikát mérné, hanem az időkorlátot. Az útvonalat e fájl helyéhez képest oldjuk fel,
+   így bármelyik tesztfájlból ugyanazt a modult cseréli. */
+function stubTombstones() {
+    const resolved = require.resolve("../models/tombstones");
+    const model = memoryModel([], {exportName: null, modelName: "Tombstones", itemQuota: null});
+    require.cache[resolved] = {id: resolved, filename: resolved, loaded: true, exports: model};
+    return model;
+}
+
+module.exports = {memoryModel, listOf, stubTombstones};

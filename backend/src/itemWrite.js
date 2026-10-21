@@ -18,8 +18,9 @@
 
    A MODELL PARAMÉTER (nem import): így ugyanez szolgálja ki a Todos-t, a Quotes-ot és
    minden jövőbeli szekciót. */
-const {countChanges} = require("./changes");
+const {countChanges, sectionKey} = require("./changes");
 const {orderForSlot} = require("./ordering");
+const {completeDeletion} = require("./deletions");
 
 /* EGY ELEM MÓDOSÍTÁSA: tartalom, hely vagy mindkettő.
 
@@ -37,7 +38,13 @@ const writeItem = (Model, userId, id, fields, slot = null) => countChanges(Model
 
 /* EGY ELEM TÖRLÉSE. Önálló függvény, nem egy sor a controllerben: a törlés az az
    írás, amit a régi, időbélyeg-alapú mentés-döntés NEM látott — ha valahol nyersen
-   maradna, pont ott veszne el a nyoma. */
-const deleteItem = (Model, userId, id) => countChanges(Model, userId, () => Model.findByIdAndDelete(id));
+   maradna, pont ott veszne el a nyoma.
+
+   A törlés SÍRKÖVET hagy (deletions.js): a szinkron ebből adja ki a többi eszköznek, hogy az
+   elemet törölni kell, és a késve érkező létrehozás-ismétlés ebből tudja, hogy nem kell újra
+   létrehozni. A két írást (elem, sírkő) a szándék-napló köti össze (`deleting`, changes.js):
+   ha félbeszakad, a következő írás befejezi. */
+const deleteItem = (Model, userId, id) => countChanges(Model, userId,
+    ({seq}) => completeDeletion(Model, sectionKey(Model), userId, id, seq), {deleting: id});
 
 module.exports = {writeItem, deleteItem};

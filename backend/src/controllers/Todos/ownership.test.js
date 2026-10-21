@@ -22,7 +22,7 @@ process.env.JWT_SECRET = "teszt-titok-csak-a-teszthez";
 const modelPath = require.resolve("../../models/todos");
 const userModelPath = require.resolve("../../models/users");
 const newId = () => new mongoose.Types.ObjectId().toString();
-const {memoryModel} = require("../../test/memoryModel");
+const {memoryModel, stubTombstones} = require("../../test/memoryModel");
 const {userCounterStub} = require("../../test/userCounterStub");
 const {GAP} = require("../../ordering");
 const OWNER = newId();
@@ -41,6 +41,8 @@ test.beforeEach(() => {
     TodosModel.state.push({...OWNER_LIST}, {...OWNER_SECOND});
 });
 require.cache[modelPath] = {id: modelPath, filename: modelPath, loaded: true, exports: TodosModel};
+// A törlés sírkövet is ír (src/deletions.js) — memóriában.
+stubTombstones();
 
 // Az őr azóta a user létezését is ellenőrzi — Anna és Béla is valódi fiók.
 require.cache[userModelPath] = {

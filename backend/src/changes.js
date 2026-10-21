@@ -44,6 +44,8 @@ const Users = require("./models/users");
 const {logError} = require("./log");
 // A seq érvényes értéke — a modellek validátora is ugyanezt kérdezi (seq.js).
 const {isValidSeq} = require("./seq");
+// A törlés könyvelése (sírkő, korlát) — a félbemaradt törlések befejezéséhez (l. lent).
+const {completeDeletion, pendingKey} = require("./deletions");
 
 /* A számláló KULCSA a szekció neve — az, amit a modell a napi mentésnek nyilatkozik
    magáról (Model.exportName, l. scripts/exportSections.js). Ugyanaz a név, amivel a
@@ -70,22 +72,39 @@ function sectionKey(Model) {
    A null eredmény vizsgálata nem díszítés: ha a felhasználót nem találja (törölt fiók), a
    parancs hiba nélkül, SEMMIT nem csinál — a számláló nem mozdul, a mentés nem tud az írásról,
    és seq sincs. A néma kimaradás helyett hiba. A visszakapott érték is ellenőrzött: egy sérült
-   (nem szám) számláló ne kerülhessen seq-ként egy dokumentumra. */
-async function bump(Model, userId, amount = 1) {
+   (nem szám) számláló ne kerülhessen seq-ként egy dokumentumra.
+
+   Az `extra` a szándék-napló írása (`$set`/`$unset` a `pendingDeletes`-en): UGYANABBAN az atomi
+   parancsban, mint a léptetés — a törlés szándéka így pontosan akkor kerül fel, amikor a seq-je
+   megszületik. A válasz a felhasználó függő törléseit is visszaadja (a kulcsaikat). */
+async function bump(Model, userId, amount = 1, extra = {}) {
     const key = sectionKey(Model);
-    const user = await Users.findOneAndUpdate({_id: userId}, {$inc: {["changes." + key]: amount}},
-        {new: true, projection: {changes: 1}, lean: true});
+    const user = await Users.findOneAndUpdate({_id: userId}, {$inc: {["changes." + key]: amount}, ...extra},
+        {new: true, projection: {changes: 1, pendingDeletes: 1}, lean: true});
     if (user === null || user === undefined) {
         throw new Error("A változás-számláló léptetése nem talált felhasználót.");
     }
     const value = user.changes?.[key];
     if (!isValidSeq(value)) throw new Error(`A változás-számláló értéke érvénytelen (${typeof value}).`);
-    return value;
+    return {value, pending: Object.keys(user.pendingDeletes ?? {})};
 }
+
+/* A szándék-napló bejegyzéseinek kivétele — üres listára üres frissítés (egy üres `$unset`
+   operátort nem küldünk). */
+const clearing = (entries) =>
+    (entries.length === 0 ? {} : {$unset: Object.fromEntries(entries.map((entry) => ["pendingDeletes." + entry, ""]))});
 
 /**
  * Lefuttat egy írást a változás-számláló két léptetése közé (l. a fájl elején, miért
  * kettő), és átadja neki a változás-jelét.
+ *
+ * A SZÁNDÉK-NAPLÓ (l. deletions.js). Egy törlés (`deleting`: az elem azonosítója) az első
+ * léptetéssel együtt feljegyzi magát, és csak a SIKERES írás utáni léptetés veszi ki. Ha
+ * félbeszakad, a bejegyzés megmarad — és a felhasználó KÖVETKEZŐ, ugyanebben a szekcióban
+ * futó írása (bármelyik: létrehozás, módosítás, átsorolás, törlés) a saját munkája ELŐTT
+ * befejezi, friss seq-kel: így az az eszköz is megkapja a sírkövet, amelyiknek a kurzora az
+ * eredeti seq-en már túlment. Más szekció bejegyzéséhez nem nyúl (annak a modelljét nem ismeri;
+ * azt a saját szekciójának következő írása fejezi be).
  *
  * Az írás egy objektumot kap: `seq` az első léptetés értéke — ezt írja a dokumentumra —,
  * `reserve(count)` pedig további `count` darab SAJÁT seq-et foglal egyetlen léptetéssel, és
@@ -97,33 +116,48 @@ async function bump(Model, userId, amount = 1) {
  * @param Model   a szekció modellje — a számláló kulcsa a nyilatkozatából jön
  * @param userId  a tulajdonos (a tokenből, nem a kérés törzséből)
  * @param work    az írás: ({seq, reserve}) => ígéret; a visszatérési értéke a hívóé
+ * @param options.deleting  törlésnél a törölt elem azonosítója (a szándék-naplóhoz)
  * @returns az írás eredménye; bukásnál az EREDETI hibával utasítódik el
  */
-async function countChanges(Model, userId, work) {
+async function countChanges(Model, userId, work, {deleting = null} = {}) {
+    const section = sectionKey(Model);
+    const intent = deleting === null ? null : pendingKey(section, deleting);
     /* Ha ez bukik el, az írás el sem indul: inkább maradjon el a mentés, mint hogy
        egy változás nyom nélkül történjen meg. */
-    const seq = await bump(Model, userId);
+    const first = await bump(Model, userId, 1, intent === null ? {} : {$set: {["pendingDeletes." + intent]: true}});
+    const seq = first.value;
     const reserve = async (count) => {
         /* Csak pozitív egész darab: a 0 vagy a tört semmit nem foglalna, mégis „első" értéket
            adna vissza — egy hívói hiba így hangos, nem egy fel nem foglalt seq. */
         if (!Number.isSafeInteger(count) || count < 1) throw new Error(`Érvénytelen seq-foglalás: ${count}.`);
-        return (await bump(Model, userId, count)) - count + 1;
+        return (await bump(Model, userId, count)).value - count + 1;
     };
+    /* Ennek a szekciónak a KORÁBBAN félbemaradt törlései (a mostani saját bejegyzésén kívül). */
+    const unfinished = first.pending.filter((entry) => entry !== intent && entry.startsWith(section + ":"));
+    const finished = [];
     let result;
     try {
+        for (const entry of unfinished) {
+            await completeDeletion(Model, section, userId, entry.slice(section.length + 1), await reserve(1));
+            finished.push(entry);
+        }
         result = await work({seq, reserve});
     } catch (error) {
         /* Az írás FÉLÚTON is elbukhatott (egy többlépéses írásnál az első lépés
-           megtörténhetett), tehát a második léptetés itt is jár. A hibája viszont nem
-           takarhatja el az eredetit: az mondja meg, mi történt valójában. */
-        await bump(Model, userId).catch(() => undefined);
+           megtörténhetett), tehát a második léptetés itt is jár — és kiveszi a már befejezett
+           régi bejegyzéseket, a MOSTANIT viszont nem: az épp félbemaradt, a következő írás
+           fejezi be. A hibája nem takarhatja el az eredetit: az mondja meg, mi történt. */
+        await bump(Model, userId, 1, clearing(finished)).catch(() => undefined);
         throw error;
     }
     /* SIKERES írás utáni léptetés hibája NEM buktatja a kérést: az írás megtörtént,
        a nyomát az előző léptetés már rögzítette, a kliens pedig egy hibaüzenetre
        újrapróbálna — egy törlésnél például a már törölt elemre, ami félrevezető hibát
-       adna. A naplóba viszont bekerül (a journal a hibakövető). */
-    await bump(Model, userId).catch((error) => logError("A változás-számláló utólagos léptetése", error));
+       adna. A naplóba viszont bekerül (a journal a hibakövető). Ha elbukik, a szándék-napló
+       bejegyzései bent maradnak — a következő írás ismételten „befejezi" őket, ami ugyanazt az
+       állapotot adja (és a sírkövet friss seq-kel újra kiadja — fölösleges, de nem hiba). */
+    await bump(Model, userId, 1, clearing(intent === null ? finished : [...finished, intent]))
+        .catch((error) => logError("A változás-számláló utólagos léptetése", error));
     return result;
 }
 

@@ -40,8 +40,9 @@
    nincs mit eltolni — tehát nincs mit visszavenni sem, ha valami elbukik. */
 
 const {findOwned} = require("../ownership");
-const {countChanges} = require("../changes");
+const {countChanges, sectionKey} = require("../changes");
 const {resolveSlot, orderForSlot} = require("../ordering");
+const {isTombstoned} = require("../deletions");
 
 const DUPLICATE_KEY = 11000;
 
@@ -58,8 +59,17 @@ async function createOnce({Model, userId, document, placement}) {
     /* Az ismételt kérés: a tulajdon-ellenőrzést a KÖZÖS findOwned végzi (ownership.js) —
        a sajátunkra az elemet adja, idegenre és nem létezőre null. */
     if (await findOwned(Model, document._id, userId)) return false;
+    /* A FELTÁMADÁS-ŐR (deletions.js): ha ezt az azonosítót MÁR TÖRÖLTÉK, a létrehozás is
+       megtörtént, a törlés is — egy késve érkező ismétlés nem hozhatja vissza. Ez a gyors út,
+       írás és léptetés nélkül, mint a fenti ismétlésé. */
+    const section = sectionKey(Model);
+    if (await isTombstoned(section, userId, document._id)) return false;
     const slot = await resolveSlot(Model, userId, placement);
     return countChanges(Model, userId, async ({seq, reserve}) => {
+        /* MÉG EGYSZER, a számláló zárójelén belül: a countChanges a munka ELŐTT befejezi a
+           szekció félbemaradt törléseit (szándék-napló). Ha épp ennek az azonosítónak a törlése
+           maradt félbe (az elem már nincs, a sírköve még nem volt), most már van sírköve. */
+        if (await isTombstoned(section, userId, document._id)) return false;
         const order = await orderForSlot(Model, userId, slot, null, reserve);
         try {
             /* A `seq` a változás-jel (changes.js): a létrehozás is egy írás, amit a szinkronnak

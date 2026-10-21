@@ -18,7 +18,7 @@ const assert = require("node:assert");
 const express = require("express");
 const request = require("supertest");
 const {userStub, sessionCookieFor} = require("../test/authStub");
-const {memoryModel, listOf} = require("../test/memoryModel");
+const {memoryModel, listOf, stubTombstones} = require("../test/memoryModel");
 const {userCounterStub} = require("../test/userCounterStub");
 const {GAP} = require("../ordering");
 
@@ -41,6 +41,8 @@ for (const [file, exports] of [["../models/todos", Todos], ["../models/quotes", 
     const resolved = require.resolve(file);
     require.cache[resolved] = {id: resolved, filename: resolved, loaded: true, exports};
 }
+// A létrehozás a sírköveket is kérdezi, a törlés írja (src/deletions.js) — memóriában.
+stubTombstones();
 const routes = require("../routes");
 const GOLDEN = require("../test/goldenVector.fixture");
 const app = express();
