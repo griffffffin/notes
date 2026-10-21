@@ -166,18 +166,16 @@ test("a piszkozat-kulcs hossza egyezik a két oldalon", () => {
 
    Ha a két oldal elcsúszik, az NEM néma — MINDEN létrehozás 400-at kapna —, de
    csak élesben derülne ki, és a felhasználó egy megmagyarázhatatlan hibát látna.
-   Ezért itt, a határon kérjük számon: a kliens bájt-számai (időbélyeg + véletlen)
-   pontosan annyi hexa karaktert adnak, amennyit a szerver mintája megkövetel. */
+   Ezért itt, a határon kérjük számon: a kliens bájt-száma (csupa véletlen, időbélyeg
+   nélkül — E2EE.md 6.3/D6, l. objectId.ts) pontosan annyi hexa karaktert ad, amennyit a
+   szerver mintája megkövetel. */
 test("a kliens által gyártott azonosító hossza egyezik a szerver ellenőrzésével", () => {
-    const timestampBytes = declared("frontend/src/objectId",
-        /TIMESTAMP_BYTES\s*=\s*(\d+)/, "az időbélyeg bájtjai");
-    const randomBytes = declared("frontend/src/objectId",
-        /RANDOM_BYTES\s*=\s*(\d+)/, "a véletlen bájtok");
+    const idBytes = declared("frontend/src/objectId", /\bID_BYTES\s*=\s*(\d+)/, "az azonosító bájtjai");
     // backend/src/middleware/validators.js: /^[0-9a-f]{24}$/i
     const required = declared("backend/src/middleware/validators",
         /\[0-9a-f\]\{(\d+)\}/, "az azonosító megkövetelt hossza");
 
-    const produced = (Number(timestampBytes) + Number(randomBytes)) * 2;
+    const produced = Number(idBytes) * 2;
     assert.strictEqual(produced, Number(required),
         `A kliens ${produced} hexa karaktert gyárt, a szerver ${required}-et vár. ` +
         "Így minden létrehozás 400-zal bukna el.");
