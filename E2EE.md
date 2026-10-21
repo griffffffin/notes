@@ -10,6 +10,8 @@ megvalósítás terve; a fázisok külön menetekben, teszttel és mutáció-pr�
 > szakasz): az F3-0 KÉSZ; a többi terv mérésekkel, MINDEN döntés meghozva (6.3 — a D5
 > újranézve a hálózati mérés után, 2026-10-05); a következő az F3a. Az **élesítés a
 > HTTPS-en múlik** (l. lent), de a HTTPS ingyenes, nem a fizetős domainen.
+> **Frissítve 2026-10-21:** az **F3a (backend-szinkron) kódja KÉSZ**, NEM commitolva/élesítve
+> (6.6); a következő az F3b (kliens-szinkron + helyi tár).
 
 ## 1. Fenyegetésmodell — mit ad hozzá, mit NEM
 
@@ -22,10 +24,11 @@ VPS-szolgáltató memória-hozzáférése) ellen véd. Ezután a szerver csak **
 + nyílt metaadatot** lát.
 
 **Amit az E2EE NEM fed, és ki kell mondani:**
-- **Metaadat-szivárgás** — a szerver látja a szekciónkénti elemszámot, az
-  `updatedAt`-időbélyegeket, a sorrend-pozíciókat és (F3-tól) a `seq`-et, vagyis az írások
-  sorrendjét (l. 4. szakasz). ⚠ Ma az `_id` is hordozza a létrehozás idejét — javítás: 6.3/D6;
-  az `updatedAt` kivezetése: 6.3/D7. Ez durva mintázat, soha nem tartalom, de mintázat.
+- **Metaadat-szivárgás** — a szerver látja a szekciónkénti elemszámot, a sorrend-pozíciókat,
+  a borítékok méretét, a `seq`-et (az írások SORRENDJÉT és SZÁMÁT), és a sírkövekből a
+  legutóbbi legfeljebb 1000 törlés tényét (l. 4. szakasz). Az elemenkénti IDŐ az F3a óta nincs
+  az adatbázisban: az `_id` véletlen (6.3/D6), az `updatedAt` kivezetve (6.3/D7) — a futó
+  szerver az írások idejét persze látja. Ez durva mintázat, soha nem tartalom, de mintázat.
 - **Jelszóvesztés = TELJES adatvesztés.** Nincs helyreállító kulcs (a user döntése,
   2026-09-18). A jelszó az egyetlen út a mesterkulcshoz — ha elveszik, a tartalom
   visszafejthetetlen. ⚠ A **termék indulása előtt újra kell nézni** (fizető ügyfélnél ez
@@ -89,19 +92,25 @@ Ezt az éles, már titkosított adaton migrálni drága → most kell eldönteni
 Elv: **a lehető legkevesebb maradjon nyílt, de ne törjön funkció, és ne csináljunk
 fölösleges bonyolítást.**
 
-**Séma (idézet-példa; a többi szekció analóg):**
+**Séma (idézet-példa; a többi szekció analóg) — a megvalósult alak (F3a, 2026-10-20):**
 
 ```
 {
-  _id,          // NYÍLT — kulcs; a kliens adja (createOnce már így megy); tartalmat nem árul
+  _id,          // NYÍLT — 12 véletlen bájt, a kliens adja (D6); sem időt, sem tartalmat nem árul
   user,         // NYÍLT — tulajdon (a többbérlős szűrők ezen mennek)
-  section,      // NYÍLT — melyik collection (a szekció-per-collection architektúra kell)
-  order,        // NYÍLT — sorrend/lapozás-horgony
-  updatedAt,    // NYÍLT — a delta-szinkron ezen múlik
-  nonce,        // NYÍLT — a GCM IV-je (nem titok, de egyedi KELL)
-  ciphertext,   // TITKOS — { quote, author, fontSize, createdAt, category/genre, taskOrder… }
+  order,        // NYÍLT — ritka sorszám (D1), a sorrend
+  seq,          // NYÍLT — a szekció változás-számlálója az elem utolsó írásakor (D7, 6.4)
+  ciphertext,   // "e2ee1.<IV, 12 B>.<titkos rész + 16 B GCM-címke>" (base64) — TITKOS:
+                //   { quote, author, fontSize, createdAt, category/genre, taskOrder… }
 }
 ```
+
+A szekció NEM mező, hanem a gyűjtemény (szekciónként külön tábla); a GCM IV-je a boríték
+része, nem külön oszlop; az `updatedAt` kivezetve (D7). A szerver a borítékot íráskor SZIGORÚAN
+ellenőrzi (formátum, kanonikus base64, pontos IV-hossz, legalább egy címkényi titkos rész —
+`backend/src/e2ee/envelope.js`), de nem értelmezi. **Mellette:** a sírkő-gyűjtemény (`{user,
+section, itemId, seq}`, tartalom nélkül, szekciónként legfeljebb 1000), és a felhasználón a
+szinkron állapota (számláló, sírkő-padló, generáció, a félbemaradt törlések naplója) — 6.4.
 
 **Miért pont ez a nyílt halmaz — build-drága vs. működés-drága szűrővel** (a user elve,
 2026-09-18: ha csak elkészítésben drága elrejteni, de működésben nem, akkor rejtsük el):
@@ -124,8 +133,9 @@ fölösleges bonyolítást.**
   lapozás-horgony → fölösleges bonyolítás. Marad nyílt.
 
 **Elfogadott, a fenyegetésmodellben PUBLIKÁLANDÓ szivárgás:** szekciónkénti elemszám +
-`updatedAt`-időbélyegek + `order`-pozíciók. Durva mintázat (mennyit, mikor), **soha nem
-tartalom**.
+`order`-pozíciók + a `seq` (az írások sorrendje és száma) + a boríték mérete + a legutóbbi
+legfeljebb 1000 törlés ténye (sírkő). Durva mintázat (mennyit, milyen sorrendben), **soha nem
+tartalom**. (Az eredeti terv az `updatedAt`-et is ide sorolta — a `seq` után nem kellett, D7.)
 
 **Két kriptó-részlet, teszttel őrizve:**
 - **Egyedi nonce** minden titkosításnál (`crypto.getRandomValues`, 96 bit). GCM-nél az IV
@@ -164,8 +174,9 @@ Az E2EE megöli a szerveroldali keresést és szűrést (`readSearch`, `readSear
 költöznek. **Az élesítés előfeltétele** — a user kérte, hogy „a többi funkció is
 működjön": az E2EE-t nem kapcsoljuk be, amíg ez nincs kész.
 
-> **Állapot (2026-10-05):** az **F3-0 KÉSZ** (ritka sorszám + szekciónkénti változás-számláló,
-> 6.6); a többi TERV három mérési körrel (M0a, M0b, M0c — 6.2). **Eldöntve (✅):**
+> **Állapot (2026-10-21):** az **F3-0 KÉSZ** (ritka sorszám + szekciónkénti változás-számláló,
+> 6.6); az **F3a kódja KÉSZ** (`seq` minden íráson, sírkő, generáció, `/quotes/sync` — 6.4, 6.6;
+> nem commitolva); a többi TERV három mérési körrel (M0a, M0b, M0c — 6.2). **Eldöntve (✅):**
 > ékezet-érzékeny részszöveg-keresés, mint eddig; delta = felhasználónkénti `seq` + sírkő
 > + zár alatti szinkron-olvasás + elemszám-riasztó + lap-átfedés (részletek: 6.4); **D1**
 > ritka sorszám; **D2** szókincs-index (Web Workerben építve); **D3** O3 + O6, a helyi tár
@@ -601,21 +612,70 @@ marad kulcs (a 6.5 fenyegetésmodelljének egyetlen nyitott rése a helyi tárn�
   Többdokumentumos írásnál (D1 újraosztás) minden dokumentum SAJÁT értéket kap (`$inc: K`) —
   így a kurzor egyetlen szám, és a lapozás egyszerű marad. (Ez a D1 ritka sorszámozásával
   olcsó; sűrű sorszámmal egy eltolás N dokumentumot írna, egyenként.)
-- **Sírkő:** törléskor `{user, section, itemId, seq}`, tartalom nélkül (`exportName = null`,
-  indokkal). A kliens a sírkövet csak akkor alkalmazza, ha újabb, mint a nála lévő elem
-  `seq`-je; a késve érkező, már törölt azonosítójú create-ismétlést a szerver a sírkőből
-  ismeri fel, és nem hozza létre újra (a létrehozás megtörtént, a törlés is — különben a
-  törölt elem „feltámadna").
+- **Sírkő:** törléskor `{user, section, itemId, seq}`, tartalom nélkül, KÜLÖN gyűjteményben
+  (`exportName = null`, indokkal; véletlen `_id`). A kliens a sírkövet csak akkor alkalmazza,
+  ha újabb, mint a nála lévő elem `seq`-je; a késve érkező, már törölt azonosítójú create-
+  ismétlést a szerver a sírkőből ismeri fel, és nem hozza létre újra (a létrehozás megtörtént,
+  a törlés is — különben a törölt elem „feltámadna").
+  - **✅ Korlát (a user döntése, 2026-10-05: „elég max 1000”):** fiókonként és szekciónként
+    legfeljebb 1000 sírkő; fölötte a legrégebbiek törlődnek 900-ig, és a legnagyobb törölt
+    `seq` a **padló** (`users.syncFloors.<szekció>`, `$max`-szal, a vágás ELŐTT írva). A padló
+    alatti kurzor teljes újraszinkront kap — egy eszköz, ami 1000 törlésnél régebben járt
+    utoljára, nem tudhatja, mi tűnt el. MÉRVE (FerretDB, 1000 sírkőnél): a törlés medián 41 ms
+    (sírkő nélkül 37), a vágás csúcsa 147 ms.
+  - **✅ Két írás → szándék-napló:** a törlés két írás (elem el, sírkő be), a FerretDB v2.7
+    pedig NEM ad tranzakciót (MÉRVE: a `commitTransaction` ismeretlen parancs, az írások
+    azonnal beíródnak, az abort semmit nem vesz vissza). Ezért a törlés előbb a
+    felhasználóra írja a szándékot (`pendingDeletes`, a számláló léptetésével EGY írásban),
+    és egy félbemaradt törlést a következő írás — vagy a szinkron, a lap építése ELŐTT —
+    friss `seq`-kel befejez. Nélküle egy összeomlás után az elem eltűnne, sírkő nélkül: a
+    többi eszköz örökre megtartaná.
 - **Olvasás a zár alatt**, KORLÁTOS `seq`-ablakokban (a mérés szerint a FerretDB a rendezett
   `seq >` alakot négyzetesen szolgálja ki); a szerver az ablakokat addig lapozza, amíg ~1000
-  elem vagy ~1 MB össze nem jön, és memóriában rendez. Az ablak mérete alkalmazkodik (üres
-  ablaknál nő, túl telinél felez), mert a számláló az évek alatt jóval túlnő az elemszámon.
-  Válasz: `{items, deleted, next, cursor, count}`; a záró lap hozza a sírköveket, a végső
-  kurzort és az elemszámot.
+  rekord vagy ~1 MB össze nem jön (de legalább egy rekord), és memóriában rendez. Az ablak
+  alkalmazkodik (a talált sűrűséghez: üres ablaknál legfeljebb nyolcszorosára nő, sűrűben
+  szűkül), mert a számláló az évek alatt jóval túlnő az elemszámon. **A memória korlátos:**
+  előbb csak a „fejek” jönnek (`seq` + a dokumentum mérete, `$bsonSize` — a FerretDB v2.7
+  támogatja, MÉRVE), ebből készül a lap terve, és csak a kiválasztott tartomány borítékai
+  töltődnek be — enélkül 1000 db 1 MB-os boríték egy gigabájtot húzna a memóriába.
+  **A zár csak a lap ÉPÍTÉSÉIG tart**, a küldésig nem (különben a lap-átfedés elveszne); a
+  záron belül a szerveren egyszerre legfeljebb 2 szinkron-olvasás fut (lent, e).
+  **Válasz (megvalósítva, `controllers/sync.js`):** `{cursor, reset, items: [{_id, ciphertext,
+  order, seq}], deleted: [{_id, seq}], done, count?}` — a mezők KÉZZEL felsorolva, a tulajdonos
+  soha nem megy ki. ⚠ **JAVÍTVA (2026-10-05): a sírkövek LAPONKÉNT jönnek, ugyanabban a
+  `seq`-ablakban, mint az elemek** — az eredeti „a záró lap hozza a sírköveket” szabály egy
+  folytatott szinkronnál sírköveket veszített volna (a félbeszakadás előtti lapok tartományának
+  törlései soha nem érkeztek volna meg). Minden lap a `(kurzor, új kurzor]` tartományt teljesen
+  lefedi; a záró lap (`done`) hozza az elemszámot. A `reset` OKA nem megy ki (least
+  disclosure), a naplóba igen.
+- **✅ Kurzor és generáció (a user döntése, 2026-10-05: „A”):** a kurzor átlátszatlan szöveg,
+  `<generáció>.<seq>` — a generáció felhasználónként ÉS szekciónként 16 véletlen bájt
+  (`users.syncGenerations`). Teljes újraszinkront (`reset`) kap a kurzor, ha (1) `null` (új
+  eszköz), (2) más generációjú, (3) a számláló FÖLÖTT áll — ez visszaesett adatbázis: a
+  generáció forog, a napló kap egy bejegyzést —, vagy (4) a sírkő-padló alatt áll. A
+  visszaesést a **számláló-vízjel** is észleli (`counterWatermark.js`: a legnagyobb látott
+  érték szekciónként, a `STATE_DIR` alatti, az adatbázistól FÜGGETLEN fájlban): ha egy írás
+  vagy egy szinkron a vízjel alatti számlálót lát, a generáció forog — akkor is, ha épp senki
+  nem küld túl nagy kurzort. A hiányzó vagy sérült vízjel-fájl minden szekciót egyszer
+  forgat. A kézi út egy visszaállítás után: `scripts/rotate-sync-generations.js` (→ a
+  visszaállítási runbookba, F4). A kurzort a `validateSync` csak PONTOS alakban engedi át,
+  a hiányzó kulcs 400 (a `null`-t ki kell mondani).
+- **✅ Korlátok (a user döntése, 2026-10-05; mind tesztelve, mutáció-próbázva):**
+  a) fiókonként legfeljebb **4 úton lévő** szinkron-kérés, fölötte azonnal 429 (`Retry-After`)
+  — a zár előtti sort és vele a memóriát fogja; elöl áll, a túlcsorduló kérés a b) keretből
+  sem fogy (teszt bizonyítja); b) a lap ≤ 1000 rekord / ~1 MB; c) **600 kérés / 10 perc /
+  fiók** (egy lap medián 217–225 ms szerveridő — MÉRVE a kész végponton, 6.6 —, tehát tartósan
+  legfeljebb egy olvasási sáv ~22%-a; a legnagyobb kvóta teljes szinkronja is belefér); e) a szerveren egyszerre legfeljebb **2**
+  szinkron-olvasás, az összes fiókot együtt számolva, a fiók-záron BELÜL kérve (egy fiók
+  legfeljebb egy helyet foglal), FIFO-sorban, a hely ÁTADÁSÁVAL (egy közben érkező kérés nem
+  előzheti meg a várakozót). A d) (válasz-bájtkeret) az f) része: **kimenő bájt-keret minden
+  végponton / WireGuard-társonkénti sávkorlát + fiókonkénti bájt-kvóta** — ez nem egy
+  végpont dolga, hanem külön, átfogó kör.
 - **Folytatható első szinkron:** a kliens minden átvett lap után a titkosított manifestbe írja
   a kurzort — egy félbeszakadt szinkron onnan folytatódik.
-- **✅ Lap-átfedés (eldöntve 2026-10-05, a 6.2 G mérés után):** a szerver a következő lap
-  kurzorát a válasz egy fejlécében küldi; a `fetch` már a fejléceknél visszatér, így a kliens
+- **✅ Lap-átfedés (eldöntve 2026-10-05, a 6.2 G mérés után; a szerver-oldal KÉSZ, F3a):** a
+  szerver a következő lap kurzorát a válasz `Sync-Next` fejlécében küldi (a záró lapon nincs;
+  a fejlesztői CORS kiteszi: `exposedHeaders`, `corsOptions.js`); a `fetch` már a fejléceknél visszatér, így a kliens
   a következő lapot azonnal kéri, és annak adatbázis-olvasása az előző lap letöltése alatt
   fut. Egyszerre legfeljebb **2** kérés van úton — mélyebb átfedés nem hozna többet, mert a
   szerver egy felhasználó olvasásait úgyis a zár alatt sorosítja. A kliens a lapokat
@@ -734,16 +794,46 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
   számláló-alapú döntés mellett a régi app írásairól nem tud, tehát a napi mentés F4-ig
   gyakorlatilag szünetel (a heti `pg_dump` megy; a user döntése 2026-10-02: „élesítéstől
   működik”).
-- **F3a — backend-szinkron:** dokumentumonkénti `seq` + sírkő + `/quotes/sync` (ablakos
-  olvasás, JSON — D5) + index, véletlen `_id` (D6), az `updatedAt` kivezetése (D7 második
-  fele), a régi lista-végpont törlése; a következő lap kurzora válasz-fejlécben is (lap-
-  átfedés, 6.4), a kérés-korlát 2 egyidejű szinkron-kérést enged; szigorú boríték-ellenőrzés
-  íráskor (D5).
+- **🔶 F3a — backend-szinkron — A KÓD KÉSZ (2026-10-20), NEM commitolva, NEM élesítve.** Hat
+  lépés, mindegyik külön commitra szánva, a teljes kapusorral és mutáció-próbával:
+  (1) szigorú boríték íráskor, EGY értelmezővel (D5; `e2ee/envelope.js`); (2) véletlen `_id`
+  (D6); (3) `seq` minden íráson + `{user, seq}` index, az `updatedAt` ki (D7 második fele —
+  ELTÉRÉS: a to-dóból is, mert ott sincs olvasója); (4) sírkő + szándék-napló + feltámadás-őr
+  (6.4); (5) generáció + számláló-vízjel (6.4); (6) `POST /quotes/sync` a korlátokkal (6.4).
+  A régi `POST /quotes` lista törlése átkerült az F3b-be, az átállás commitjába (a user
+  döntése). **Mérve valódi FerretDB-n** (2026-10-21; Pi 4B, FerretDB v2.7, a VALÓDI handler
+  helyi HTTP-n át, hálózat nélkül; eldobható adatbázisban; két futás;
+  az eredmény és a mérőszkript a repón
+  kívül): 50 000 idézet teljes szinkronja **50 lap, 12,1–12,4 s, laponként medián 217–225 ms
+  szerveridő** (az első, hideg lap 550–605 ms; a lap ~445 kB, a rekord-korlát köt); ritkás
+  `seq`-térrel (számláló 500 000) 12,9–13,2 s — az ablak alkalmazkodik; 20 000 elem + 1000
+  sírkő 3,8–4,0 s; a napi delta (100 módosítás + 20 törlés) egy lap, 141–143 ms; a naprakész
+  kurzor 76–107 ms; 300 db ~200 kB-os boríték 75 lapon, a lap legfeljebb
+  800 kB (a bájt-keret köt). A fej-, a boríték- és a sírkő-lekérdezés is indexet használ
+  (`{user, seq}`, ill. `{user, section, seq}`; explain). Mind SZERVER-oldali szám: a kliens
+  (dekódolás, helyi tár) az F3b-ben mérendő, telefonon és 4×-es fojtással; hálózaton a lap-
+  átfedés a szerveridőt a letöltés mögé rejti, ott a bájt dönt (D5).
+  **F4-teendők, amiket az F3a hozott:** a `spread-ordering` után `check-ordering --migrated`
+  (a `seq` megléte és az `updatedAt` hiánya is ellenőrizve); a `notes.service` unitba
+  `StateDirectory=` + `STATE_DIR` — a vízjel nélküle CSENDBEN kimarad (extra réteg, l.
+  `watermark.js`), tehát az élesítés ellenőrzőlistáján kell szerepelnie; a
+  `rotate-sync-generations.js` a visszaállítási runbookba (egy mentésből visszaállított
+  adatbázis után).
 - **F3b — kliens-szinkron + helyi tár:** szekció-független motor (Web Locks, folytatható,
   elemszám-riasztó, lap-átfedés legfeljebb 2 úton lévő kéréssel — 6.4), O3 + O6 (6.5) az
   életciklussal (tétlenség: a tár marad; kézi kijelentkezés: mindenhonnan, minden eszköz-titok
   törlődik; 7 nap belépés nélkül: lejár), a tétlenségi ág leválasztása a globális
-  `/logout`-ról, kiürítés-út, eszköz-titok végpont.
+  `/logout`-ról, kiürítés-út, eszköz-titok végpont. **Az F3a-ból adódó kliens-teendők:**
+  - a `/quotes/sync` a frontend végpont-listájába (`endpoints.ts`), a válasz valibot-sémával
+    (a `Sync-Next` fejléc is séma alatt, és EGYEZZEN a törzs `cursor`-ával — kétoldali kötés);
+  - **vészfék:** legfeljebb egy teljes újraszinkron egy időszakon belül (a user döntése,
+    2026-10-05) — egy hibás szerver vagy kliens ne tudja végtelen `reset`-ciklusba hajtani a
+    teljes letöltést;
+  - **a törlés újrapróbájára kapott 403 = „már törölve”:** a törölt elemre a szerver a
+    tulajdon-ellenőrzés miatt 403-at ad (a „nincs ilyen” és a „nem a tiéd” szándékosan
+    ugyanaz, least disclosure) — a kliens egy SAJÁT, újrapróbált törlésnél ezt sikernek vegye,
+    ne hibának;
+  - a régi `POST /quotes` lista-végpont törlése az átállás commitjában (a user döntése).
 - **F3c — keresés:** szókincs-index Web Workerben (építés, delta-réteg, tömörítés), a mód-döntés
   (`A ∧ ¬S`), szerző-szűrés és -javaslat — a törölt backend-tesztek eseteivel.
 - **F3d — felület:** ablakozott rács + húzás (D4), a 6.1 listája visszahozva; a betöltő
@@ -831,7 +921,14 @@ változik.
   F4 előtt, az Android háttér-viselkedésének mérése után (6.3).
 - ⏳ F3: a maradék telefonos mérés (50 000 idézet + 10 000 jegyzet, 6.7). A D5 újranézve
   (2026-10-05); a mobilnetes hálózati mérés opcionális (6.7).
-- ⬜ F3a: egy adatbázis-visszaállítás után a szekció-számláló VISSZAESHET a kliens szinkron-
-  kurzora alá — a kliens ekkor „nincs új” választ kapna, és a visszaállított állapotot nem
-  látná. A szinkronnak generáció-azonosító kell (eltérésnél teljes újraszinkron). A napi
-  mentést ez nem érinti: az a különbséget nézi, nem a növekedést.
+- ⬜ **Aláírt, verziózott szinkron-manifest** (a szinkron frissességének és teljességének
+  ellenőrzése): a GCM az egyes elemeket hitelesíti (a borítékot a helyéhez köti: AAD =
+  `section|_id`), a kliens kulcsával aláírt, verziózott manifest (hash-lánccal) az elemek halmazát
+  és frissességét is. Így a kliens ellenőrizni tudja, hogy a szerver MINDEN elemet és a
+  LEGFRISSEBB változatot adja-e: egy elhallgatott változás, egy régebbi boríték visszaadása vagy
+  egy törölt elem visszatérése felismerhető. A szinkron-generáció és a számláló-vízjel (6.4) a
+  véletlen visszaesésre való, a manifest a szándékosra is.
+- ✅ F3a (MEGOLDVA 2026-10-20): egy adatbázis-visszaállítás után a szekció-számláló
+  visszaeshet a kliens szinkron-kurzora alá. A kurzor generációt hordoz; a visszaesést a
+  kurzor (a számláló fölött áll) és a számláló-vízjel (íráskor és olvasáskor) észleli, és a
+  generáció forog → teljes újraszinkron; kézi út: `rotate-sync-generations.js` (6.4).
