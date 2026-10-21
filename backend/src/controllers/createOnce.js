@@ -59,10 +59,12 @@ async function createOnce({Model, userId, document, placement}) {
        a sajátunkra az elemet adja, idegenre és nem létezőre null. */
     if (await findOwned(Model, document._id, userId)) return false;
     const slot = await resolveSlot(Model, userId, placement);
-    return countChanges(Model, userId, async () => {
-        const order = await orderForSlot(Model, userId, slot);
+    return countChanges(Model, userId, async ({seq, reserve}) => {
+        const order = await orderForSlot(Model, userId, slot, null, reserve);
         try {
-            await new Model({...document, order}).save();
+            /* A `seq` a változás-jel (changes.js): a létrehozás is egy írás, amit a szinkronnak
+               ki kell adnia. */
+            await new Model({...document, order, seq}).save();
         } catch (error) {
             if (error?.code !== DUPLICATE_KEY) throw error;
             /* Az ütközés lehet a MIÉNK is (az előzetes kérdés óta jött létre) — akkor

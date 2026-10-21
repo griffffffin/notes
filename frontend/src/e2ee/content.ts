@@ -2,7 +2,7 @@
 
    Egy szekció-elem tartalmi mezői (idézetnél: quote, author, fontSize, createdAt) EGY
    JSON-szövegbe sorosodnak, azt titkosítjuk egyetlen borítékba, és az a `ciphertext`
-   mező megy a szerverre. A szerkezeti mezők (_id, order, updatedAt) NYÍLTAN maradnak — a
+   mező megy a szerverre. A szerkezeti mezők (_id, order, seq) NYÍLTAN maradnak — a
    szervernek kellenek (kulcs, sorrend, delta-szinkron). A séma és a build-vs-működés
    indoklás: E2EE.md 4. szakasz.
 

@@ -28,6 +28,20 @@ const id = (number) => number.toString(16).padStart(24, "0");
 const items = (orders, user = USER, base = 0) => orders.map((order, index) => ({_id: id(base + index + 1), user, order}));
 const orderOf = (Model, itemId) => Model.state.find((item) => String(item._id) === itemId).order;
 
+/* A seq-FOGLALÁS pótléka (a valódi a changes.js countChanges-é): egy számláló, ami a foglalt
+   blokk ELSŐ értékét adja, és megjegyzi a kért darabszámokat. */
+function seqReserve(start = 1) {
+    let next = start;
+    const reserve = async (count) => {
+        reserve.calls.push(count);
+        const first = next;
+        next += count;
+        return first;
+    };
+    reserve.calls = [];
+    return reserve;
+}
+
 /* Determinisztikus álvéletlen (mulberry32): egy bukás ugyanazzal a maggal megismételhető. */
 function seeded(seed) {
     let state = seed >>> 0;
@@ -152,7 +166,7 @@ test("a változatlan értékű elem nem kerül az írások közé", () => {
 
 const placeNew = async (Model, placement) => {
     const slot = await resolveSlot(Model, USER, placement);
-    return orderForSlot(Model, USER, slot);
+    return orderForSlot(Model, USER, slot, null, seqReserve());
 };
 
 test("„X után”: közvetlenül X mögé — a jobb szomszédot a szerver keresi meg", async () => {
@@ -161,7 +175,7 @@ test("„X után”: közvetlenül X mögé — a jobb szomszédot a szerver ker
     const slot = await resolveSlot(Model, USER, {after: id(1), before: null});
 
     assert.deepStrictEqual([String(slot.left._id), String(slot.right._id)], [id(1), id(2)]);
-    assert.strictEqual(await orderForSlot(Model, USER, slot), GAP + GAP / 2);
+    assert.strictEqual(await orderForSlot(Model, USER, slot, null, seqReserve()), GAP + GAP / 2);
 });
 
 test("„Y előtt”: közvetlenül Y elé — a bal szomszédot a szerver keresi meg", async () => {
@@ -309,17 +323,41 @@ test("ha elfogy a hely, egy ablakot újraoszt: a hely a két szomszéd közé es
     const before = listOf(Model);
 
     const slot = await resolveSlot(Model, USER, {after: id(2), before: null});
-    const order = await orderForSlot(Model, USER, slot);
+    const order = await orderForSlot(Model, USER, slot, null, seqReserve());
 
     assert.deepStrictEqual(listOf(Model), before, "az újraosztás a sorrendet nem változtatja");
     assert.ok(orderOf(Model, id(2)) < order && order < orderOf(Model, id(3)), "a hely a két szomszéd közé esik");
+});
+
+test("az újraosztás minden átírt elemnek SAJÁT seq-et ad, egyetlen blokkból", async () => {
+    /* A szinkron kurzora egyetlen szám (E2EE.md 6.4): két dokumentum seq-je sosem egyezhet. A
+       blokk pontosan annyi értéket foglal, ahány elemet átír, és mindegyik pontosan egyet kap. */
+    const Model = memoryModel(items([GAP, GAP + 1, GAP + 2, GAP + 3, 5 * GAP]));
+    const reserve = seqReserve(100);
+
+    await orderForSlot(Model, USER, await resolveSlot(Model, USER, {after: id(2), before: null}), null, reserve);
+
+    const rewritten = Model.state.filter((item) => item.seq !== undefined);
+    assert.strictEqual(reserve.calls.length, 1, "egyetlen foglalás");
+    assert.strictEqual(rewritten.length, reserve.calls[0], "annyi seq, ahány átírt elem");
+    assert.deepStrictEqual(rewritten.map((item) => item.seq).sort((a, b) => a - b),
+        Array.from({length: rewritten.length}, (unused, index) => 100 + index));
+});
+
+test("újraosztás nélkül (van hely) nincs seq-foglalás", async () => {
+    const Model = memoryModel(items([GAP, 2 * GAP]));
+    const reserve = seqReserve();
+
+    await orderForSlot(Model, USER, await resolveSlot(Model, USER, {after: id(1), before: null}), null, reserve);
+
+    assert.deepStrictEqual(reserve.calls, []);
 });
 
 test("az újraosztás az ablakon kívüli elemekhez nem nyúl", async () => {
     const far = 1000 * GAP;
     const Model = memoryModel(items([GAP, GAP + 1, far]));
 
-    await orderForSlot(Model, USER, await resolveSlot(Model, USER, {after: id(1), before: null}));
+    await orderForSlot(Model, USER, await resolveSlot(Model, USER, {after: id(1), before: null}), null, seqReserve());
 
     assert.strictEqual(orderOf(Model, id(3)), far);
 });
@@ -333,7 +371,7 @@ test("FÉLBESZAKADT újraosztás után is rendezett a lista (minden lehetséges 
         const expected = listOf(Model);
         Model.failAfter = failAfter;
 
-        await orderForSlot(Model, USER, await resolveSlot(Model, USER, {after: id(3), before: null}))
+        await orderForSlot(Model, USER, await resolveSlot(Model, USER, {after: id(3), before: null}), null, seqReserve())
             .catch(() => undefined);
 
         assert.deepStrictEqual(listOf(Model), expected, `${failAfter} írás után megszakítva`);
@@ -421,9 +459,9 @@ test("hosszú véletlen műveletsor: a lista MINDEN lépés után a szándék sz
 
 /* Egy elem áthelyezése úgy, ahogy az írás-segéd teszi (itemWrite.js writeItem): a hely,
    és ha nem változatlan, az új érték — a mozgatott elemet a saját ablakából kihagyva. */
-async function move(Model, itemId, placement) {
+async function move(Model, itemId, placement, reserve = seqReserve()) {
     const moving = Model.state.find((item) => item._id === itemId);
     const slot = await resolveSlot(Model, USER, placement, moving);
     if (slot.unchanged) return;
-    moving.order = await orderForSlot(Model, USER, slot, moving._id);
+    moving.order = await orderForSlot(Model, USER, slot, moving._id, reserve);
 }

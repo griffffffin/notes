@@ -10,16 +10,18 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const {memoryModel, listOf} = require("../test/memoryModel");
+const {userCounterStub} = require("../test/userCounterStub");
 const {GAP} = require("../ordering");
 
 /* A változás-számláló (changes.js) a felhasználó dokumentumán él: a Users modellt egy
    pótlékra cseréljük, ami a léptetést ugyanabba a lépés-listába jegyzi, mint a modell
    az írásait — így a léptetések helye is a vizsgált sorrend része. */
 const steps = [];
+const counter = userCounterStub({onBump: () => steps.push("léptetés")});
 const userModelPath = require.resolve("../models/users");
 require.cache[userModelPath] = {
     id: userModelPath, filename: userModelPath, loaded: true,
-    exports: {updateOne: () => { steps.push("léptetés"); return Promise.resolve({matchedCount: 1}); }},
+    exports: counter,
 };
 const {createOnce} = require("./createOnce");
 
@@ -57,13 +59,26 @@ test("új elem: a kért helyre kerül, a beszúrás a számláló két lépteté
     assert.deepStrictEqual(steps, ["léptetés", "beszúrás", "léptetés"]);
 });
 
+test("az új elem a számláló ELSŐ léptetésének értékét kapja változás-jelként (seq)", async () => {
+    /* A létrehozás is írás, amit a szinkronnak ki kell adnia (E2EE.md 6.4): seq nélkül az elem
+       a szinkron számára láthatatlan volna. */
+    const Model = trackedModel([]);
+    const before = counter.counters.get(USER)?.["to-dos"] ?? 0;
+
+    await create(Model);
+
+    assert.strictEqual(Model.state.find((item) => item._id === NEW_ID).seq, before + 1);
+});
+
 test("ha nincs hely, az ÚJRAOSZTÁS is a számláló zárójelén BELÜL fut", async () => {
-    /* Az újraosztás más elemeket ír — az is változás, amiről a mentésnek tudnia kell. */
+    /* Az újraosztás más elemeket ír — az is változás, amiről a mentésnek tudnia kell —, és
+       előtte a saját seq-blokkját is lefoglalja (a második léptetés): minden átírt elemnek
+       saját változás-jel jár. */
     const Model = trackedModel([{_id: id(1), user: USER, order: GAP}, {_id: id(2), user: USER, order: GAP + 1}]);
 
     await create(Model, {after: id(1), before: id(2)});
 
-    assert.deepStrictEqual(steps, ["léptetés", "újraosztás", "beszúrás", "léptetés"]);
+    assert.deepStrictEqual(steps, ["léptetés", "léptetés", "újraosztás", "beszúrás", "léptetés"]);
     assert.deepStrictEqual(listOf(Model, USER), [id(1), NEW_ID, id(2)]);
 });
 

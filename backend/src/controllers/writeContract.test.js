@@ -26,6 +26,7 @@ const {userStub, sessionCookieFor} = require("../test/authStub");
 const mongoose = require("mongoose");
 const request = require("supertest");
 const {memoryModel} = require("../test/memoryModel");
+const {userCounterStub} = require("../test/userCounterStub");
 const {GAP} = require("../ordering");
 
 process.env.JWT_SECRET = "teszt-titok-csak-a-teszthez";
@@ -86,10 +87,7 @@ require.cache[userModelPath] = {
     id: userModelPath, filename: userModelPath, loaded: true,
     exports: {
         findById: async (id) => String(id) === OWNER ? userStub(id) : null,
-        updateOne: (filter, update) => {
-            bumps.push({user: String(filter._id), key: Object.keys(update.$inc)[0]});
-            return Promise.resolve({matchedCount: 1});
-        },
+        ...userCounterStub({onBump: ({user, key}) => bumps.push({user, key})}),
     },
 };
 

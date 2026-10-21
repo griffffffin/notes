@@ -224,8 +224,14 @@ async function resolveSlot(Model, userId, {after, before}, moving = null) {
    Az írás egyetlen RENDEZETT bulkWrite (mérve: 20 elem ~30 ms, egyenként ~155 ms), a
    sorrend-megtartó írási sorrendben: ha félbeszakad, a lista akkor is rendezett.
 
+   MINDEN ÁTÍRT ELEM SAJÁT SEQ-ET KAP (`reserve`, l. changes.js countChanges): a sorszámuk
+   változott, tehát a szinkronnak ki kell adnia őket, és a kurzor csak akkor maradhat egyetlen
+   szám, ha két dokumentum seq-je sosem egyezik (E2EE.md 6.4). A foglalás az írás ELŐTT jön —
+   egy félbeszakadás után legfeljebb fel nem használt értékek maradnak, ütköző nem.
+
+   @param reserve  (count) => az első a `count` darab frissen foglalt seq közül
    @returns a hely értéke az újraosztott ablakban */
-async function rebalance(Model, userId, {left, right}, excludeId) {
+async function rebalance(Model, userId, {left, right}, excludeId, reserve) {
     const exclude = excludeId ? {_id: {$ne: excludeId}} : {};
     for (let width = GAP; ; width *= 2) {
         const lo = Math.max(-ORDER_LIMIT, (left ?? right).order - width);
@@ -242,13 +248,12 @@ async function rebalance(Model, userId, {left, right}, excludeId) {
             const changes = window.map((item, index) =>
                 ({_id: item._id, from: item.order, to: targets[index < slotIndex ? index : index + 1]}));
             const sequence = orderPreservingSequence(changes);
-            /* A `user` a szűrőben is: egy elrontott ablak se nyúlhasson más adatához. Az
-               updatedAt-et az eltolt sorszámú elemeken is frissítjük, amíg a mező él (az
-               F3a vezeti ki, E2EE.md 6.3/D7). */
+            // A `user` a szűrőben is: egy elrontott ablak se nyúlhasson más adatához.
             if (sequence.length > 0) {
-                await Model.bulkWrite(sequence.map((change) => ({updateOne: {
+                const first = await reserve(sequence.length);
+                await Model.bulkWrite(sequence.map((change, index) => ({updateOne: {
                     filter: {_id: change._id, user: userId},
-                    update: {$set: {order: change.to, updatedAt: new Date()}},
+                    update: {$set: {order: change.to, seq: first + index}},
                 }})), {ordered: true});
             }
             return targets[slotIndex];
@@ -261,10 +266,10 @@ async function rebalance(Model, userId, {left, right}, excludeId) {
 
 /* A hely ÉRTÉKE: a felezőpont (vagy a szélső ± GAP), és ha nincs hely, újraosztás után a
    hely értéke. Ír (újraosztáskor), tehát a változás-számláló zárójelén BELÜL hívandó
-   (itemWrite.js, createOnce.js). */
-async function orderForSlot(Model, userId, slot, excludeId = null) {
+   (itemWrite.js, createOnce.js), és a zárójel `reserve`-jét kapja (l. rebalance). */
+async function orderForSlot(Model, userId, slot, excludeId, reserve) {
     return orderBetween(slot.left?.order ?? null, slot.right?.order ?? null)
-        ?? rebalance(Model, userId, slot, excludeId);
+        ?? rebalance(Model, userId, slot, excludeId, reserve);
 }
 
 module.exports = {

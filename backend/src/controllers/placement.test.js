@@ -19,6 +19,7 @@ const express = require("express");
 const request = require("supertest");
 const {userStub, sessionCookieFor} = require("../test/authStub");
 const {memoryModel, listOf} = require("../test/memoryModel");
+const {userCounterStub} = require("../test/userCounterStub");
 const {GAP} = require("../ordering");
 
 process.env.JWT_SECRET = "teszt-titok-csak-a-teszthez";
@@ -34,10 +35,7 @@ const Quotes = memoryModel([], {exportName: "quotes", modelName: "Quotes"});
 const bumps = [];
 const Users = {
     findById: async (userId) => userStub(userId),
-    updateOne: async (filter, update) => {
-        bumps.push({user: String(filter._id), key: Object.keys(update.$inc)[0]});
-        return {matchedCount: 1};
-    },
+    ...userCounterStub({onBump: ({user, key}) => bumps.push({user, key})}),
 };
 for (const [file, exports] of [["../models/todos", Todos], ["../models/quotes", Quotes], ["../models/users", Users]]) {
     const resolved = require.resolve(file);

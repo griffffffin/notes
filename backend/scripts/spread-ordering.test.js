@@ -12,10 +12,11 @@ const assert = require("node:assert");
 /* A változás-számláló (src/changes.js) a felhasználón él: a Users-pótlék a léptetéseket
    jegyzi, MIELŐTT a szkript (és vele a changes.js) betöltődne. */
 const bumps = [];
+const {userCounterStub} = require("../src/test/userCounterStub");
 const userModelPath = require.resolve("../src/models/users");
 require.cache[userModelPath] = {
     id: userModelPath, filename: userModelPath, loaded: true,
-    exports: {updateOne: async (filter) => { bumps.push(String(filter._id)); return {matchedCount: 1}; }},
+    exports: userCounterStub({onBump: ({user}) => bumps.push(user)}),
 };
 const {spreadPlan, runSpread} = require("./spread-ordering");
 const {GAP} = require("../src/ordering");
@@ -107,10 +108,53 @@ test("sorszám NÉLKÜLI elem: azt a listát kihagyja és megnevezi — a többi
     assert.deepStrictEqual(ordersOf(Model, "jó"), [GAP, 2 * GAP]);
 });
 
-test("a változás-számláló ott lép, ahol a szkript írt — előtte és utána", async () => {
-    const Model = memoryModel([...items([1, 2], "régi", 0), ...items([GAP, 2 * GAP], "kész", 20)]);
+test("a változás-számláló ott lép, ahol a szkript írt — előtte, a seq-blokk foglalásakor és utána", async () => {
+    // A „kész" lista: a sorszám a rang szerinti, és van változás-jel — nincs mit írni.
+    const done = items([GAP, 2 * GAP], "kész", 20).map((item, index) => ({...item, seq: index + 1}));
+    const Model = memoryModel([...items([1, 2], "régi", 0), ...done]);
 
     await runSpread({sections: [{name: "quotes", model: Model}], write: true, ...quiet});
 
-    assert.deepStrictEqual(bumps, ["régi", "régi"], "a már átállított lista felhasználója nem lép");
+    assert.deepStrictEqual(bumps, ["régi", "régi", "régi"], "a már átállított lista felhasználója nem lép");
+});
+
+/* A valódi séma mezői (az updatedAt már nincs köztük): így a pótlék a Mongoose strict-szűrését
+   is utánozza — a sémán kívüli mező $unset-jét csak `strict: false` mellett hajtja végre. */
+const SCHEMA_PATHS = ["_id", "user", "order", "seq"];
+
+test("minden átírt elem SAJÁT seq-et kap, és a régi updatedAt TÖRLŐDIK (D7)", async () => {
+    const Model = memoryModel(items([1, 2, 3]).map((item) => ({...item, updatedAt: new Date(2026, 0, 1)})),
+        {schemaPaths: SCHEMA_PATHS});
+
+    await runSpread({sections: [{name: "quotes", model: Model}], write: true, ...quiet});
+
+    const seqs = Model.state.map((item) => item.seq);
+    assert.strictEqual(new Set(seqs).size, 3, `különböző seq-ek: ${seqs}`);
+    assert.ok(seqs.every((seq) => Number.isSafeInteger(seq) && seq >= 1));
+    assert.ok(Model.state.every((item) => !Object.hasOwn(item, "updatedAt")), "az updatedAt kikerült");
+});
+
+test("a jó sorszámú, de seq nélküli (vagy updatedAt-es) elem is megkapja a változás-jelet", async () => {
+    const Model = memoryModel([
+        {_id: id(1), user: "u1", order: GAP, seq: 5},                                 // kész
+        {_id: id(2), user: "u1", order: 2 * GAP},                                     // seq nélkül
+        {_id: id(3), user: "u1", order: 3 * GAP, seq: 6, updatedAt: new Date()},     // updatedAt-tel
+    ], {schemaPaths: SCHEMA_PATHS});
+
+    const {writes} = await runSpread({sections: [{name: "quotes", model: Model}], write: true, ...quiet});
+
+    assert.strictEqual(writes, 2);
+    assert.deepStrictEqual(ordersOf(Model), [GAP, 2 * GAP, 3 * GAP], "a sorszám nem változik");
+    assert.strictEqual(Model.state.find((item) => item._id === id(1)).seq, 5, "a kész elemhez nem nyúl");
+    assert.ok(Model.state.every((item) => Number.isSafeInteger(item.seq) && !Object.hasOwn(item, "updatedAt")));
+});
+
+test("több kötegben is (a köteg-méret fölött) minden elem EGYEDI seq-et kap", async () => {
+    // 1200 elem: legalább három köteg — a seq a kötegeken át is folytatólagos.
+    const Model = memoryModel(items(Array.from({length: 1200}, (unused, index) => index + 1)));
+
+    await runSpread({sections: [{name: "quotes", model: Model}], write: true, ...quiet});
+
+    const seqs = Model.state.map((item) => item.seq);
+    assert.strictEqual(new Set(seqs).size, 1200);
 });

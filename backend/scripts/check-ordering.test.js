@@ -7,7 +7,7 @@
    ritka sorszámozás óta a HÉZAG nem lelet. */
 const test = require("node:test");
 const assert = require("node:assert");
-const {problemsFor} = require("./check-ordering");
+const {problemsFor, seqProblemsFor} = require("./check-ordering");
 const {GAP, ORDER_LIMIT} = require("../src/ordering");
 
 const items = (...orders) => orders.map((order, index) => ({_id: "id" + index, order}));
@@ -47,4 +47,34 @@ test("a HOLTVERSENY nem hiba, csak tájékoztatás — sorszámonként egyszer",
 
     assert.deepStrictEqual(invalid, []);
     assert.deepStrictEqual(ties, [GAP, 5 * GAP]);
+});
+
+/* A VÁLTOZÁS-JEL (seq) leletei. Az ismétlődés és a számláló fölötti érték mindig hiba (a
+   szinkron kurzora miatt); a hiányzó seq és a régi updatedAt az átállás előtt várható — a
+   súlyozást a szkript dönti el (--migrated), ez a függvény csak megnevezi őket. */
+const withSeq = (...seqs) => seqs.map((seq, index) => ({_id: "id" + index, seq}));
+const NO_SEQ_PROBLEMS = {missing: [], duplicates: [], beyondCounter: [], legacyUpdatedAt: []};
+
+test("seq: egyedi, a számlálón belüli értékek — nincs lelet", () => {
+    assert.deepStrictEqual(seqProblemsFor(withSeq(1, 5, 9), 9), NO_SEQ_PROBLEMS);
+    assert.deepStrictEqual(seqProblemsFor([], 0), NO_SEQ_PROBLEMS);
+});
+
+test("seq: a hiányzó vagy érvénytelen értéket azonosítóval megnevezi", () => {
+    const found = seqProblemsFor([...withSeq(1), {_id: "x"}, {_id: "y", seq: 0}, {_id: "z", seq: 2.5}], 5);
+    assert.deepStrictEqual(found.missing, ["x", "y", "z"]);
+});
+
+test("seq: az ISMÉTLŐDŐ értéket egyszer nevezi meg — a párt és a hármast is", () => {
+    assert.deepStrictEqual(seqProblemsFor(withSeq(3, 3, 4), 9).duplicates, [3]);
+    assert.deepStrictEqual(seqProblemsFor(withSeq(3, 3, 3, 4, 7, 7), 9).duplicates, [3, 7]);
+});
+
+test("seq: a számlálónál NAGYOBB értéket megnevezi, a vele egyenlőt nem", () => {
+    assert.deepStrictEqual(seqProblemsFor(withSeq(4, 5, 6), 5).beyondCounter, ["id2"]);
+});
+
+test("seq: a régi updatedAt-et megnevezi", () => {
+    const found = seqProblemsFor([{_id: "a", seq: 1, updatedAt: new Date()}, {_id: "b", seq: 2}], 2);
+    assert.deepStrictEqual(found.legacyUpdatedAt, ["a"]);
 });

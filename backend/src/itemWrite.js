@@ -3,9 +3,10 @@
    Két NÉMA követelményt kell minden elem-írásnak teljesítenie, és egyik megszegése
    sem okoz hibát, csak rossz eredményt:
 
-     1) a VÁLTOZÁS-SZÁMLÁLÓ léptetése (changes.js) — enélkül a napi mentés nem tudna
-        az írásról, és kimaradna, némán (egy TÖRLÉS után például a törölt elemet
-        őrizné a következő mentésig);
+     1) a VÁLTOZÁS-SZÁMLÁLÓ léptetése (changes.js), és az értékének a dokumentumra írása
+        (`seq`) — enélkül a napi mentés nem tudna az írásról, és kimaradna, némán (egy
+        TÖRLÉS után például a törölt elemet őrizné a következő mentésig), a szinkron pedig
+        sosem adná ki a változást (a kliens kurzora a seq-en áll, E2EE.md 6.4);
      2) a módosításnál a séma-validátorok futtatása: a findByIdAndUpdate alapból NEM
         futtatja őket (nem tölti be a dokumentumot, csak parancsot küld), így a
         required-eket egy módosítás megkerülné.
@@ -24,15 +25,14 @@ const {orderForSlot} = require("./ordering");
 
    A `slot` az új hely (ordering.js resolveSlot) — vagy null, ha az elem a helyén marad.
    A hely ÉRTÉKE a számláló zárójelén BELÜL születik: ha nincs hely a két szomszéd közt,
-   az újraosztás más elemeket is ír, és az is változás, amiről a mentésnek tudnia kell.
+   az újraosztás más elemeket is ír (mindegyiket saját seq-kel), és az is változás, amiről a
+   mentésnek és a szinkronnak tudnia kell.
 
-   Az updatedAt-et továbbra is bumpolja. A napi mentés MÁR NEM ebből dönt (hanem a
-   számlálóból), a mezőt pedig az E2EE-menet F3a fázisa vezeti ki (E2EE.md 6.3/D7) —
-   addig viszont ne hazudjon: aki a dokumentumot nézi, annak az utolsó módosítás
-   idejét mutassa. */
-const writeItem = (Model, userId, id, fields, slot = null) => countChanges(Model, userId, async () => {
-    const placed = slot ? {order: await orderForSlot(Model, userId, slot, id)} : {};
-    return Model.findByIdAndUpdate(id, {...fields, ...placed, updatedAt: new Date()}, {runValidators: true});
+   Időbélyeget NEM ír: az elemenkénti `updatedAt` kikerült (E2EE.md 6.3/D7) — a változás-jel
+   a `seq`, ami óra nélkül, és a szerkesztés idejének elárulása nélkül mondja meg, mi újabb. */
+const writeItem = (Model, userId, id, fields, slot = null) => countChanges(Model, userId, async ({seq, reserve}) => {
+    const placed = slot ? {order: await orderForSlot(Model, userId, slot, id, reserve)} : {};
+    return Model.findByIdAndUpdate(id, {...fields, ...placed, seq}, {runValidators: true});
 });
 
 /* EGY ELEM TÖRLÉSE. Önálló függvény, nem egy sor a controllerben: a törlés az az

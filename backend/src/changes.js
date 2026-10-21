@@ -31,9 +31,19 @@
    ÉS a második léptetés elbukik) — tranzakció nélkül ennél szűkebbre nem zárható.
 
    A ZÁR ALATT fut: a sorszámot érintő írások a serializePerUser mögött állnak (l.
-   routes.js), tehát egy felhasználó két írásának léptetései nem keverednek. */
+   routes.js), tehát egy felhasználó két írásának léptetései nem keverednek.
+
+   A SZÁMLÁLÓ ÉRTÉKE A DOKUMENTUM VÁLTOZÁS-JELE IS (`seq`, E2EE.md 6.4). Az ELSŐ léptetés
+   után kapott érték kerül az írt dokumentumra: így minden írás egy, a felhasználó
+   szekciójában EGYEDI és NÖVEKVŐ számot hagy maga után, és a szinkron („mi változott X óta?")
+   pontosan erre kérdez. Ez váltja le az elemenkénti `updatedAt`-et (D7): óra nem kell hozzá
+   (a Pi-nek nincs akkumulátoros órája), és az adatbázis-dumpból nem olvasható ki, MIKOR
+   szerkesztettek egy elemet — csak az írások egymáshoz képesti sorrendje. A második léptetés
+   értéke nem kerül sehova: az csak a mentés-protokollé (l. fent). */
 const Users = require("./models/users");
 const {logError} = require("./log");
+// A seq érvényes értéke — a modellek validátora is ugyanezt kérdezi (seq.js).
+const {isValidSeq} = require("./seq");
 
 /* A számláló KULCSA a szekció neve — az, amit a modell a napi mentésnek nyilatkozik
    magáról (Model.exportName, l. scripts/exportSections.js). Ugyanaz a név, amivel a
@@ -52,32 +62,56 @@ function sectionKey(Model) {
     return name;
 }
 
-/* Egy léptetés. A `matchedCount` vizsgálata nem díszítés: ha a felhasználót nem
-   találja (törölt fiók), az `updateOne` hiba nélkül, SEMMIT nem csinál — a számláló
-   nem mozdul, és a mentés nem tud az írásról. A néma kimaradás helyett hiba. */
-async function bump(Model, userId) {
-    const result = await Users.updateOne({_id: userId}, {$inc: {["changes." + sectionKey(Model)]: 1}});
-    if (result?.matchedCount !== 1) {
-        throw new Error(`A változás-számláló léptetése nem talált felhasználót (${result?.matchedCount ?? "?"} egyezés).`);
+/* Egy léptetés `amount`-tal — és a számláló ÚJ értéke. A növelés és a kiolvasás EGY parancs
+   (findOneAndUpdate), nem egy olvasás és egy külön írás, amik közé egy másik léptetés
+   beékelődhetne; egy felhasználó léptetései ráadásul a zár alatt amúgy is egymás után futnak
+   (l. fent).
+
+   A null eredmény vizsgálata nem díszítés: ha a felhasználót nem találja (törölt fiók), a
+   parancs hiba nélkül, SEMMIT nem csinál — a számláló nem mozdul, a mentés nem tud az írásról,
+   és seq sincs. A néma kimaradás helyett hiba. A visszakapott érték is ellenőrzött: egy sérült
+   (nem szám) számláló ne kerülhessen seq-ként egy dokumentumra. */
+async function bump(Model, userId, amount = 1) {
+    const key = sectionKey(Model);
+    const user = await Users.findOneAndUpdate({_id: userId}, {$inc: {["changes." + key]: amount}},
+        {new: true, projection: {changes: 1}, lean: true});
+    if (user === null || user === undefined) {
+        throw new Error("A változás-számláló léptetése nem talált felhasználót.");
     }
+    const value = user.changes?.[key];
+    if (!isValidSeq(value)) throw new Error(`A változás-számláló értéke érvénytelen (${typeof value}).`);
+    return value;
 }
 
 /**
  * Lefuttat egy írást a változás-számláló két léptetése közé (l. a fájl elején, miért
- * kettő).
+ * kettő), és átadja neki a változás-jelét.
+ *
+ * Az írás egy objektumot kap: `seq` az első léptetés értéke — ezt írja a dokumentumra —,
+ * `reserve(count)` pedig további `count` darab SAJÁT seq-et foglal egyetlen léptetéssel, és
+ * az elsőt adja vissza (a többi utána sorban). Ez a több dokumentumot érintő írásé (az
+ * újraosztás, ordering.js): ott minden dokumentum saját értéket kap, hogy a szinkron kurzora
+ * egyetlen szám maradhasson (E2EE.md 6.4). A foglalás a hívótól jön, nem importból: így az
+ * ordering.js nem függ a felhasználó-modelltől, és adatbázis nélkül tesztelhető.
  *
  * @param Model   a szekció modellje — a számláló kulcsa a nyilatkozatából jön
  * @param userId  a tulajdonos (a tokenből, nem a kérés törzséből)
- * @param work    az írás; a visszatérési értéke a hívóé
+ * @param work    az írás: ({seq, reserve}) => ígéret; a visszatérési értéke a hívóé
  * @returns az írás eredménye; bukásnál az EREDETI hibával utasítódik el
  */
 async function countChanges(Model, userId, work) {
     /* Ha ez bukik el, az írás el sem indul: inkább maradjon el a mentés, mint hogy
        egy változás nyom nélkül történjen meg. */
-    await bump(Model, userId);
+    const seq = await bump(Model, userId);
+    const reserve = async (count) => {
+        /* Csak pozitív egész darab: a 0 vagy a tört semmit nem foglalna, mégis „első" értéket
+           adna vissza — egy hívói hiba így hangos, nem egy fel nem foglalt seq. */
+        if (!Number.isSafeInteger(count) || count < 1) throw new Error(`Érvénytelen seq-foglalás: ${count}.`);
+        return (await bump(Model, userId, count)) - count + 1;
+    };
     let result;
     try {
-        result = await work();
+        result = await work({seq, reserve});
     } catch (error) {
         /* Az írás FÉLÚTON is elbukhatott (egy többlépéses írásnál az első lépés
            megtörténhetett), tehát a második léptetés itt is jár. A hibája viszont nem

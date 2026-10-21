@@ -20,9 +20,14 @@
    félbemaradt állapotban is ugyanaz a sorrend látszik —, és egy újabb futtatás a
    rangból folytatja: befejezi, amit az előző elkezdett.
 
-   A VÁLTOZÁS-SZÁMLÁLÓ. Ahol a szkript ír, ott lépteti a felhasználó szekció-számlálóját
-   (src/changes.js), előtte és utána — a következő napi mentés így az új sorszámokat
-   viszi.
+   A VÁLTOZÁS-SZÁMLÁLÓ ÉS A VÁLTOZÁS-JEL. Ahol a szkript ír, ott lépteti a felhasználó szekció-
+   számlálóját (src/changes.js), előtte és utána — a következő napi mentés így az új
+   sorszámokat viszi —, és minden átírt dokumentum SAJÁT `seq`-et kap egy lefoglalt blokkból
+   (a szinkron kurzora ezen áll, E2EE.md 6.4). Közben a régi `updatedAt`-et TÖRLI (E2EE.md
+   6.3/D7): a mező a sémából kikerült, a régi dokumentumokon viszont ott maradna, és a dump a
+   szerkesztés idejét továbbra is kiadná. Az a dokumentum is erre a sorsra jut, amelynek a
+   sorszáma már a rang szerinti értéken áll, de még nincs érvényes `seq`-je, vagy van
+   `updatedAt`-je — így az átállás után minden elem a szinkron számára látható.
 
    AMIHEZ NEM NYÚL: az a lista, amelyben sorszám NÉLKÜLI (vagy nem szám sorszámú) elem
    van. Annak a helye nem kiszámítható, és egy néma találgatás pont az a beavatkozás
@@ -39,6 +44,7 @@ const mongoose = require("mongoose");
 const {discoverSections} = require("./exportSections");
 const {GAP, compareItems, orderPreservingSequence} = require("../src/ordering");
 const {countChanges} = require("../src/changes");
+const {isValidSeq} = require("../src/seq");
 
 /* Egy rendezett bulkWrite ennyi írást visz. MÉRVE (FerretDB a Pi-n, idézet-alakú
    elemekkel, ezzel a szkripttel): az átállítás 10 000 elemen 10 s, 50 000-en 53 s —
@@ -65,17 +71,33 @@ function spreadPlan(items) {
         ({_id: item._id, from: item.order, to: (index + 1) * GAP})));
 }
 
+/* A terv kiegészítése: azok az elemek, amelyek sorszáma már jó (a spreadPlan nem írná őket),
+   de nincs érvényes változás-jelük, vagy még ott a régi `updatedAt`-jük. A sorszámuk nem
+   változik, tehát a sorrend-megtartó sorrendre nincs gondjuk — a terv VÉGÉRE kerülnek. */
+function restampPlan(items, plan) {
+    const planned = new Set(plan.map((change) => String(change._id)));
+    return items
+        .filter((item) => !planned.has(String(item._id)) && (!isValidSeq(item.seq) || item.updatedAt !== undefined))
+        .map((item) => ({_id: item._id, from: item.order, to: item.order}));
+}
+
 /* A terv végrehajtása: rendezett kötegekben, a sorrendet megtartva — a kötegek
    egymás után futnak, tehát az írási sorrend a kötegeken át is érvényes. A `user` a
    szűrőben is: egy elrontott terv se nyúlhasson más adatához. Ez MÁSODIK védvonal, és
    a tesztek nem őrzik: a terv azonosítói a felhasználó saját elemeiből jönnek, tehát a
    kivétele ma semmit nem változtat (mutáció-próbával mérve: ekvivalens mutáns). */
-async function applyPlan(Model, user, plan) {
+async function applyPlan(Model, user, plan, reserve) {
+    const first = await reserve(plan.length);
     for (let start = 0; start < plan.length; start += BATCH) {
-        await Model.bulkWrite(plan.slice(start, start + BATCH).map((change) => ({updateOne: {
+        /* `strict: false` SZÁNDÉKOS, és csak itt: a sémából kikerült `updatedAt` `$unset`-jét a
+           Mongoose alapból CSENDBEN eldobja — MÉRVE (2026-10-05, mongoose 8.24, valódi
+           FerretDB-n): a bulkWrite után a mező a dokumentumban maradt, `strict: false`-szal
+           eltűnt. A frissítés mezői ettől még kézzel felsoroltak (order, seq, updatedAt) —
+           ismeretlen mező nem juthat be. */
+        await Model.bulkWrite(plan.slice(start, start + BATCH).map((change, index) => ({updateOne: {
             filter: {_id: change._id, user},
-            update: {$set: {order: change.to, updatedAt: new Date()}},
-        }})), {ordered: true});
+            update: {$set: {order: change.to, seq: first + start + index}, $unset: {updatedAt: ""}},
+        }})), {ordered: true, strict: false});
     }
 }
 
@@ -90,7 +112,7 @@ async function applyPlan(Model, user, plan) {
 async function runSpread({sections, write, log = console.log, warn = console.error}) {
     let writes = 0, skipped = 0;
     for (const section of sections) {
-        const items = await section.model.find({}, {user: 1, order: 1}).lean();
+        const items = await section.model.find({}, {user: 1, order: 1, seq: 1, updatedAt: 1}).lean();
         const byUser = new Map();
         for (const item of items) {
             const user = String(item.user);
@@ -105,11 +127,12 @@ async function runSpread({sections, write, log = console.log, warn = console.err
                     `rangsorolható sorszáma (${bad.slice(0, 10).join(", ")}${bad.length > 10 ? ", …" : ""}).`);
                 continue;
             }
-            const plan = spreadPlan(userItems);
+            const spread = spreadPlan(userItems);
+            const plan = [...spread, ...restampPlan(userItems, spread)];
             log(`${section.name}: a(z) ${user} — ${userItems.length} elem, ${plan.length} írás` +
                 (write ? "" : " (száraz futás, nem írt)"));
             if (write && plan.length > 0) {
-                await countChanges(section.model, user, () => applyPlan(section.model, user, plan));
+                await countChanges(section.model, user, ({reserve}) => applyPlan(section.model, user, plan, reserve));
                 writes += plan.length;
             }
         }

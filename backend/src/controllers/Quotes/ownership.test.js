@@ -20,6 +20,7 @@ const modelPath = require.resolve("../../models/quotes");
 const userModelPath = require.resolve("../../models/users");
 const newId = () => new mongoose.Types.ObjectId().toString();
 const {memoryModel} = require("../../test/memoryModel");
+const {userCounterStub} = require("../../test/userCounterStub");
 const {GAP} = require("../../ordering");
 const OWNER = newId();
 const STRANGER = newId();
@@ -39,7 +40,7 @@ require.cache[userModelPath] = {
     exports: {
         findById: async (id) => [OWNER, STRANGER].includes(String(id)) ? userStub(id) : null,
         /* A változás-számláló (changes.js) a felhasználón él: minden írás lépteti. */
-        updateOne: async () => ({matchedCount: 1}),
+        ...userCounterStub(),
     },
 };
 

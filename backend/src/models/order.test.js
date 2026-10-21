@@ -11,9 +11,10 @@ const Todos = require("./todos");
 const Quotes = require("./quotes");
 const {GAP, ORDER_LIMIT} = require("../ordering");
 
+// A törzsek a séma minden kötelező mezőjét kielégítik — a változás-jelet (seq) is.
 const MODELS = [
-    ["Todos", Todos, {user: "u1", title: "Cím", category: "otthon", color: "warning", percentage: 0}],
-    ["Quotes", Quotes, {user: "u1", ciphertext: "e2ee1.iv.ct"}],
+    ["Todos", Todos, {user: "u1", title: "Cím", category: "otthon", color: "warning", percentage: 0, seq: 1}],
+    ["Quotes", Quotes, {user: "u1", ciphertext: "e2ee1.iv.ct", seq: 1}],
 ];
 
 for (const [name, Model, body] of MODELS) {

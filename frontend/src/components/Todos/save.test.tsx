@@ -253,8 +253,8 @@ describe("Változatlan mentés", () => {
         handleAxios.mockClear();
         await userEvent.click(screen.getByRole("button", {name: "Mentés"}));
 
-        /* Egyetlen /to-dos/update kérés sem mehet ki: a mentés updatedAt-et is
-           írna, tehát egy üres "Mentés" hazudná, hogy hozzányúltunk. */
+        /* Egyetlen /to-dos/update kérés sem mehet ki: a mentés új változás-jelet is
+           kapna, tehát egy üres "Mentés" hazudná, hogy hozzányúltunk. */
         const calls = handleAxios.mock.calls.map((call) => call[0]);
         expect(calls).not.toContain("/to-dos/update");
         // ...de a főoldalra azért visszavisz.

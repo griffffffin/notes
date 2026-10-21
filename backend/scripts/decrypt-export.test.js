@@ -35,7 +35,7 @@ const GOLDEN = require("../src/test/goldenVector.fixture");
 const goldenEnrollment = () => ({wrappedMk: GOLDEN.wrappedMk, kdfSalt: GOLDEN.kdfSalt, kdf: {...GOLDEN.kdf}});
 const goldenDoc = (overrides = {}) => ({
     _id: GOLDEN.id, user: "u1", ciphertext: GOLDEN.ciphertext,
-    order: 1, updatedAt: "2026-09-22T10:00:00.000Z", __v: 0, ...overrides,
+    order: 1, seq: 7, __v: 0, ...overrides,
 });
 
 // Két KÜLÖNBÖZŐ bors-titok a borsozott úthoz (32 bájt base64).
@@ -68,7 +68,7 @@ test("KÖR: valódi frontend-boríték → szkript → ugyanaz a tartalom", asyn
     assert.strictEqual(doc._id, GOLDEN.id);
     assert.strictEqual(doc.user, "u1");
     assert.strictEqual(doc.order, 1);
-    assert.strictEqual(doc.updatedAt, "2026-09-22T10:00:00.000Z");
+    assert.strictEqual(doc.seq, 7);
     assert.ok(!("ciphertext" in doc), "a ciphertext mező nem maradhat a kimenetben");
 });
 
@@ -139,7 +139,7 @@ test("TÖBB dokumentum: mind visszafejtődik, a névtelen idézet is", async () 
     const doc2 = {
         _id: id2, user: "u1",
         ciphertext: sealWithNodeCrypto(masterKey, JSON.stringify(content2), aadFor("quotes", id2)),
-        order: 2, updatedAt: "2026-01-01T00:00:00.000Z", __v: 0,
+        order: 2, seq: 8, __v: 0,
     };
     const output = await decryptExport({
         documents: [goldenDoc(), doc2], enrollment: goldenEnrollment(),

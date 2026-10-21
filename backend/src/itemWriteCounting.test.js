@@ -31,16 +31,10 @@ const path = require("node:path");
    pótlékra cseréljük, MIELŐTT az itemWrite (és vele a changes.js) betöltődne — így
    a léptetések és az írás egymáshoz képesti SORRENDJE is látszik. */
 const steps = [];
+const {userCounterStub} = require("./test/userCounterStub");
 const userModelPath = require.resolve("./models/users");
-require.cache[userModelPath] = {
-    id: userModelPath, filename: userModelPath, loaded: true,
-    exports: {
-        updateOne: (filter, update) => {
-            steps.push({bump: Object.keys(update.$inc)[0], user: filter._id});
-            return Promise.resolve({matchedCount: 1});
-        },
-    },
-};
+const counter = userCounterStub({onBump: ({user, key}) => steps.push({bump: key, user})});
+require.cache[userModelPath] = {id: userModelPath, filename: userModelPath, loaded: true, exports: counter};
 const {writeItem, deleteItem} = require("./itemWrite");
 
 const CONTROLLERS_DIR = path.join(__dirname, "controllers");
@@ -133,8 +127,11 @@ describe("elem-írás: a writeItem és a deleteItem mindig számlál (unit)", ()
             for (const {updateOne} of operations) respread.set(updateOne.filter._id, updateOne.update.$set.order);
         };
         await writeItem(model, USER, "id1", {}, {left: {_id: "bal", order: 10}, right: {_id: "jobb", order: 11}});
+        /* Az újraosztás a két léptetés KÖZÉ esik, és előtte a saját seq-blokkját is lefoglalja
+           (a harmadik léptetés): minden átírt elemnek saját változás-jel jár. */
         assert.deepStrictEqual(steps, [
-            {bump: "changes.quotes", user: USER}, "újraosztás", "write", {bump: "changes.quotes", user: USER},
+            {bump: "changes.quotes", user: USER}, {bump: "changes.quotes", user: USER}, "újraosztás", "write",
+            {bump: "changes.quotes", user: USER},
         ]);
         const {order} = model.calls[0].payload;
         assert.ok(respread.get("bal") < order && order < respread.get("jobb"),
@@ -153,15 +150,25 @@ describe("elem-írás: a writeItem és a deleteItem mindig számlál (unit)", ()
         assert.strictEqual(model.calls[0].options?.runValidators, true);
     });
 
-    it("az átadott mezőket a megadott id-ra írja, friss updatedAt-tel (amíg a mező él)", async () => {
-        const model = capturingModel();
-        const before = Date.now();
+    it("az átadott mezőket a megadott id-ra írja, a változás-jellel: az ELSŐ léptetés értékével (seq)", async () => {
+        const model = capturingModel("to-dos");
+        const before = counter.counters.get(USER)?.["to-dos"] ?? 0;
         await writeItem(model, USER, "abc", {title: "x", order: 3});
         const {id, payload} = model.calls[0];
         assert.strictEqual(id, "abc");
         assert.strictEqual(payload.title, "x");
         assert.strictEqual(payload.order, 3);
-        assert.ok(payload.updatedAt instanceof Date && payload.updatedAt.getTime() >= before);
+        assert.strictEqual(payload.seq, before + 1, "a seq az írás előtti léptetés értéke");
+        /* Időbélyeget NEM ír (E2EE.md 6.3/D7): az elemenkénti szerkesztési idő kikerült. */
+        assert.strictEqual(Object.hasOwn(payload, "updatedAt"), false);
+    });
+
+    it("két egymás utáni írás két KÜLÖNBÖZŐ, növekvő seq-et kap", async () => {
+        const model = capturingModel("to-dos");
+        await writeItem(model, USER, "a", {title: "x"});
+        await writeItem(model, USER, "b", {title: "y"});
+        const [first, second] = model.calls.map((call) => call.payload.seq);
+        assert.ok(first < second, `${first} < ${second}`);
     });
 });
 

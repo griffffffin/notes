@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Schema = mongoose.Schema;
 const {publicJsonTransform} = require("../publicJson");
 const {isValidOrder} = require("../ordering");
+const {isValidSeq} = require("../seq");
 
 /* Az idézetek külön collectionben élnek, nem a to-dók közé keverve (a projekt
    adatmodell-elve: szekciónként külön tábla).
@@ -11,8 +12,9 @@ const {isValidOrder} = require("../ordering");
    AES-256-GCM borítékba (frontend/src/e2ee/content.ts) sorosítja őket, és az a
    `ciphertext` mező érkezik. A szerver a nyílt szöveget SOHA nem látja (E2EE.md 3–4.
    szakasz). Nyílt marad, ami a szervernek funkcionálisan kell: a tulajdonos (`user`),
-   a sorrend (`order`), és az updatedAt (az F3a vezeti ki, E2EE.md 6.3/D7). A `createdAt`
-   a BLOBBA költözött (a kliens állítja), tehát itt nincs többé oszlopa. */
+   a sorrend (`order`) és a változás-jel (`seq`). A `createdAt` a BLOBBA költözött (a kliens
+   állítja), az `updatedAt` pedig megszűnt (E2EE.md 6.3/D7) — időbélyege tehát az idézetnek
+   nincs a szerveren. */
 const quoteSchema = new Schema({
     /* A tulajdonos azonosítója SZÖVEGKÉNT, nem ObjectId-ref-ként — ugyanabból az
        okból, mint a to-dónál: a tulajdonos-ellenőrzés a tokenből jövő szöveggel
@@ -39,15 +41,11 @@ const quoteSchema = new Schema({
         required: true,
         validate: {validator: isValidOrder, message: "Érvénytelen sorszám."}
     },
-    /* Az utolsó módosítás ideje, mint a to-dónál (models/todos.js). A napi mentés MÁR
-       NEM ebből dönt, hanem a változás-számlálóból (changes.js); a mezőt az F3a
-       vezeti ki (E2EE.md 6.3/D7) — addig nyílt és kötelező. A `createdAt` ezzel
-       szemben a titkosított blobba került (csak megjelenítés kell hozzá, elrejtése
-       ingyen). */
-    updatedAt: {
-        type: Date,
-        default: Date.now,
-        required: true
+    // A VÁLTOZÁS-JEL — a jelentése és az indoklása a todos.js-ben (ugyanaz a mező, ugyanaz a szabály).
+    seq: {
+        type: Number,
+        required: true,
+        validate: {validator: isValidSeq, message: "Érvénytelen változás-jel."}
     }
 });
 
@@ -57,14 +55,15 @@ const quoteSchema = new Schema({
    szerző a titkosított blobba került, szerver-oldali szerző-szűrés/-autocomplete
    nincs többé (F3 hozza vissza kliens-oldalon). A tervezett elemszámnál (akár
    ~10 000) az order-index nélkül minden oldalbetöltés a teljes collection
-   átfésülése lenne. */
+   átfésülése lenne. A {user, seq} a szinkron seq-ablakait szolgálja ki (l. todos.js). */
 quoteSchema.index({user: 1, order: 1});
+quoteSchema.index({user: 1, seq: 1});
 
-/* A HÁLÓZATRA SZÁNT MEZŐK whitelistje (l. publicJson.js). A `user`, a `__v` és az
-   `updatedAt` SZÁNDÉKOSAN kimaradnak: a frontend nem használja őket, és nem is
-   tartoznak a kliensre. A lista- és a szerkesztő-végpont innen kapja a szűkítést; a
-   párja a frontend quoteSchema-ja (types/api.ts). A titkosított `ciphertext` viszont
-   KIMEGY — azt fejti vissza a kliens a mesterkulccsal. */
+/* A HÁLÓZATRA SZÁNT MEZŐK whitelistje (l. publicJson.js). A `user`, a `__v` és a `seq`
+   SZÁNDÉKOSAN kimaradnak: a frontend (a mai lista-nézet) nem használja őket, és nem is
+   tartoznak a kliensre. A lista- és a szerkesztő-végpont innen kapja a szűkítést; a párja
+   a frontend quoteSchema-ja (types/api.ts). A titkosított `ciphertext` viszont KIMEGY —
+   azt fejti vissza a kliens a mesterkulccsal. */
 quoteSchema.set("toJSON", publicJsonTransform(["_id", "ciphertext", "order"]));
 
 const Quotes = mongoose.model("Quotes", quoteSchema);

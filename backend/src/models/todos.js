@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Schema = mongoose.Schema;
 const {publicJsonTransform} = require("../publicJson");
 const {isValidOrder} = require("../ordering");
+const {isValidSeq} = require("../seq");
 
 const todoSchema = new Schema({
     /* A tulajdonos azonosítója SZÖVEGKÉNT, nem ObjectId-ref-ként. Ez tudatos:
@@ -61,15 +62,20 @@ const todoSchema = new Schema({
         default: Date.now,
         required: true
     },
-    /* Az utolsó módosítás ideje — a writeItem (itemWrite.js) minden módosításnál
-       bumpolja. A napi mentés MÁR NEM ebből dönti el, volt-e változás (a törlést nem
-       látta), hanem a felhasználó szekciónkénti változás-számlálójából (changes.js).
-       A mezőt az E2EE-menet F3a fázisa vezeti ki (E2EE.md 6.3/D7); addig kötelező
-       marad, hogy egyetlen dokumentumon se hazudhasson üresen. */
-    updatedAt: {
-        type: Date,
-        default: Date.now,
-        required: true
+    /* A VÁLTOZÁS-JEL (`seq`): a felhasználó szekciónkénti változás-számlálójának értéke az
+       elem LEGUTÓBBI írásakor (changes.js) — létrehozáskor, módosításkor, átsoroláskor és
+       újraosztáskor is új. A felhasználó szekciójában egyedi és növekvő, tehát a szinkron
+       („mi változott X óta?", E2EE.md 6.4) pontosan erre kérdez. Kötelező: a seq nélküli elemet
+       a szinkron ablak-lekérdezése SOHA nem adná ki — és a Mongoose a sémában nem szereplő
+       mezőt íráskor csendben eldobná (MÉRVE, mongoose 8.24), ezért kell itt állnia. Az őr, hogy
+       egy új szekció modelljéből se maradhasson ki: models/seq.test.js.
+
+       Ez váltotta le az elemenkénti `updatedAt`-et (E2EE.md 6.3/D7): a szerkesztés IDEJÉT a
+       dokumentum nem árulja el, csak az írások egymáshoz képesti sorrendjét. */
+    seq: {
+        type: Number,
+        required: true,
+        validate: {validator: isValidSeq, message: "Érvénytelen változás-jel."}
     }
 });
 
@@ -85,10 +91,15 @@ const todoSchema = new Schema({
    az újraosztás, l. ordering.js) és a lista szűrése. (A RENDEZÉST a FerretDB nem az
    index sorrendjéből adja, hanem külön lépésben — mérve, l. ordering.js.)
 
+   A {user, seq} a szinkron korlátos seq-ablakait szolgálja ki (E2EE.md 6.4): „a felhasználó
+   elemei, amelyek seq-je (a, b] közé esik" — index nélkül minden szinkron-lap a teljes
+   collection átfésülése volna.
+
    Ára: minden íráskor az indexeket is karban kell tartani, és helyet
    foglalnak. Ezen a méreten ez elhanyagolható a nyereséghez képest. */
 todoSchema.index({user: 1, order: 1});
 todoSchema.index({user: 1, category: 1, order: 1});
+todoSchema.index({user: 1, seq: 1});
 
 /* A HÁLÓZATRA SZÁNT MEZŐK whitelistje (l. publicJson.js). A `user`, a `__v` és az
    időbélyegek SZÁNDÉKOSAN kimaradnak: a frontend nem használja őket, és nem is

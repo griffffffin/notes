@@ -63,7 +63,12 @@ const compareBy = (spec) => (first, second) => {
  * @param documents  kezdő dokumentumok ({_id, user, order, …})
  * @returns a modell — `documents` a ÉLŐ állapot, `queries` a lekérdezések naplója
  */
-function memoryModel(documents = [], {exportName = "quotes", modelName = "Memory", itemQuota = 500000} = {}) {
+/* `schemaPaths` (opcionális): a séma mezői. Ha megadjuk, a bulkWrite a Mongoose `strict`
+   viselkedését utánozza — a sémán kívüli mező `$set`-jét és `$unset`-jét CSENDBEN eldobja,
+   hacsak a hívó `{strict: false}`-t nem ad (MÉRVE 2026-10-05, mongoose 8.24, valódi FerretDB-n:
+   a sémából kikerült `updatedAt` `$unset`-je alapból hatástalan volt). Megadás nélkül a pótlék
+   mindent végrehajt, mint eddig. */
+function memoryModel(documents = [], {exportName = "quotes", modelName = "Memory", itemQuota = 500000, schemaPaths = null} = {}) {
     const state = documents.map((document) => ({...document}));
     const queries = [];
 
@@ -111,13 +116,20 @@ function memoryModel(documents = [], {exportName = "quotes", modelName = "Memory
             return index === -1 ? null : state.splice(index, 1)[0];
         },
         /* Rendezett bulkWrite: a műveletek SORBAN futnak. A `failAfter` horoggal egy
-           félbeszakadás utánozható: ennyi művelet után a többit eldobja és hibát dob. */
+           félbeszakadás utánozható: ennyi művelet után a többit eldobja és hibát dob. A `$set`
+           és az `$unset` fut le; más operátor HIBA, nem csendes kihagyás (l. matches). */
         failAfter: null,
-        bulkWrite: async (operations) => {
+        bulkWrite: async (operations, options) => {
+            const strict = schemaPaths !== null && options?.strict !== false;
+            const allowed = (field) => !strict || schemaPaths.includes(field);
             for (const [index, {updateOne}] of operations.entries()) {
                 if (Model.failAfter !== null && index >= Model.failAfter) throw new Error("félbeszakadt");
+                const unknown = Object.keys(updateOne.update).filter((operator) => !["$set", "$unset"].includes(operator));
+                if (unknown.length > 0) throw new Error(`A memóriamodell nem ismeri: ${unknown.join(", ")}`);
                 const document = state.find((item) => matches(item, updateOne.filter));
-                if (document) Object.assign(document, updateOne.update.$set);
+                if (!document) continue;
+                for (const [field, value] of Object.entries(updateOne.update.$set ?? {})) if (allowed(field)) document[field] = value;
+                for (const field of Object.keys(updateOne.update.$unset ?? {})) if (allowed(field)) delete document[field];
             }
         },
     });

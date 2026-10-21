@@ -24,8 +24,9 @@ const B = "507f1f77bcf86cd799439012";
 const LABEL = new Date(2026, 9, 1);   // 2026-10-01, helyi idő
 const fileFor = (section) => `${section}-2026-10-01.json`;
 
-/* A felhasználók memóriában: a számlálójukat az updateOne lépteti (ahogy a
-   changes.js teszi), a mentés a find-dal olvassa, az auth a findById-dal. */
+/* A felhasználók memóriában: a számlálójukat a findOneAndUpdate lépteti (ahogy a
+   changes.js teszi — {new: true}-val, az új állapotot visszaadva), a mentés a find-dal
+   olvassa, az auth a findById-dal. A teszt saját léptetése (bumpOf) ugyanezt hívja. */
 const people = new Map();
 const Users = {
     find: (filter) => ({
@@ -39,17 +40,17 @@ const Users = {
         result.lean = () => Promise.resolve(user && structuredClone(user));
         return result;
     },
-    updateOne: async (filter, update) => {
+    findOneAndUpdate: async (filter, update) => {
         const user = people.get(String(filter._id));
-        if (!user) return {matchedCount: 0};
+        if (!user) return null;
         for (const [field, amount] of Object.entries(update.$inc)) {
             const key = field.replace(/^changes\./, "");
             user.changes = {...user.changes, [key]: (user.changes?.[key] ?? 0) + amount};
         }
-        return {matchedCount: 1};
+        return {_id: user._id, changes: {...user.changes}};
     },
 };
-const bumpOf = (user, section) => Users.updateOne({_id: user}, {$inc: {["changes." + section]: 1}});
+const bumpOf = (user, section) => Users.findOneAndUpdate({_id: user}, {$inc: {["changes." + section]: 1}});
 
 const userModelPath = require.resolve("../src/models/users");
 require.cache[userModelPath] = {id: userModelPath, filename: userModelPath, loaded: true, exports: Users};

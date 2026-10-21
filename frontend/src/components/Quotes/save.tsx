@@ -319,8 +319,9 @@ function QuoteEditor(props: SaveProps) {
 
     /* Változatlan-e a szerkesztő ahhoz képest, amit menteni érdemes? Create-nél:
        üres (se idézet, se szerző) — ilyenkor nincs mentenivaló. Update-nél: a
-       betöltöttel egyező tartalom (a mentés updatedAt-et is írna, tehát egy üres
-       "Mentés" hazudná, hogy hozzányúltunk). Ha még nincs betöltve (loaded null:
+       betöltöttel egyező tartalom (a mentés új változás-jelet is kapna — a szerver
+       minden írásra lépteti —, tehát egy üres "Mentés" hazudná, hogy hozzányúltunk, és
+       minden eszközt fölösleges letöltésre bírna). Ha még nincs betöltve (loaded null:
        betöltés alatt vagy hiba után), szintén pristine — nincs mit menteni, és a
        betöltés-hiba leaveEditor()-ja se akadjon a blockerbe. */
     const isPristine = (cleanedQuote: string) => {

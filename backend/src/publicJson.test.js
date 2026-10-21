@@ -30,9 +30,10 @@ const USER = "507f1f77bcf86cd799439011";
 
 test("a Quotes toJSON KIZÁRÓLAG a hálózatra szánt mezőket adja", () => {
     /* E2EE UTÁN a tartalom egyetlen titkosított boríték (`ciphertext`); a nyílt
-       mezők a szerkezetiek (_id, order). A user, a __v és az időbélyegek nem mehetnek ki. */
+       mezők a szerkezetiek (_id, order). A user, a __v, a változás-jel (seq) és — egy régi,
+       még át nem állított dokumentumon — az updatedAt nem mehet ki. */
     const json = Quotes.hydrate({
-        _id: ID, user: USER, ciphertext: "e2ee1.iv.ct", order: 3,
+        _id: ID, user: USER, ciphertext: "e2ee1.iv.ct", order: 3, seq: 12,
         __v: 7, updatedAt: new Date(),
     }).toJSON();
 
@@ -42,6 +43,7 @@ test("a Quotes toJSON KIZÁRÓLAG a hálózatra szánt mezőket adja", () => {
     assert.strictEqual(json.user, undefined, "a tulajdonos azonosítója nem mehet ki");
     assert.strictEqual(json.__v, undefined, "a séma-verzió nem mehet ki");
     assert.strictEqual(json.updatedAt, undefined, "az időbélyeg nem mehet ki");
+    assert.strictEqual(json.seq, undefined, "a változás-jel a lista-válaszban nem mehet ki");
 });
 
 test("a Todos toJSON KIZÁRÓLAG a hálózatra szánt mezőket adja", () => {
@@ -51,7 +53,7 @@ test("a Todos toJSON KIZÁRÓLAG a hálózatra szánt mezőket adja", () => {
     const json = Todos.hydrate({
         _id: ID, user: USER, title: "Cím", category: "otthon", color: "danger",
         percentage: 0, order: 2, tasks: {"0": {id: "0", content: "Tej", done: false}}, taskOrder: [0],
-        __v: 4, createdAt: new Date(), updatedAt: new Date(),
+        seq: 3, __v: 4, createdAt: new Date(), updatedAt: new Date(),
     }).toJSON();
 
     assert.deepStrictEqual(Object.keys(json).sort(),
@@ -61,6 +63,7 @@ test("a Todos toJSON KIZÁRÓLAG a hálózatra szánt mezőket adja", () => {
     assert.strictEqual(json.__v, undefined, "a séma-verzió nem mehet ki");
     assert.strictEqual(json.createdAt, undefined, "az időbélyeg nem mehet ki");
     assert.strictEqual(json.updatedAt, undefined);
+    assert.strictEqual(json.seq, undefined, "a változás-jel a lista-válaszban nem mehet ki");
 });
 
 /* A whitelist a MEGLÉVŐ mezőket viszont KIADJA: a fenti tesztek "kizárólag"

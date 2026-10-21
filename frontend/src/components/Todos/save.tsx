@@ -529,8 +529,9 @@ function TodoEditor(props: SaveProps) {
 
     /* Van-e mentenivaló? ÉRINTETLEN űrlapot nem mentünk. Create-nél ez az üres
        űrlap (se cím, se kategória, se listaelem); update-nél a betöltöttel egyező
-       tartalom (a mentés updatedAt-et is írna, tehát egy üres "Mentés" hazudná, hogy
-       hozzányúltunk). Ha még nincs betöltve (loadedTodo null), szintén pristine —
+       tartalom (a mentés új változás-jelet is kapna — a szerver minden írásra lépteti —,
+       tehát egy üres "Mentés" hazudná, hogy hozzányúltunk). Ha még nincs betöltve
+       (loadedTodo null), szintén pristine —
        nincs mit menteni, és a betöltés-hiba leaveEditor()-ja se akadjon a blockerbe. */
     const isPristine = () => isUpdate
         ? (loadedTodo.current == null || isUnchanged(currentData(), loadedTodo.current))

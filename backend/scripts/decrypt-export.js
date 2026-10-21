@@ -124,7 +124,7 @@ async function recoverMasterKey(enrollment, password) {
 }
 
 /* EGY DOKUMENTUM VISSZAFEJTÉSE. A `ciphertext` mezőt leváltjuk a visszafejtett tartalmi
-   mezőkkel; a SZERKEZETI mezők (_id, user, order, updatedAt, __v) VÁLTOZATLANUL maradnak — a
+   mezőkkel; a SZERKEZETI mezők (_id, user, order, seq, __v) VÁLTOZATLANUL maradnak — a
    kimenet így a régi, nyílt export alakját reprodukálja. Szekció-agnosztikus: nem tudja
    előre, mely tartalmi mezők vannak (idézetnél quote/author/…, később filmnél más), csak
    a borítékból kibontott JSON-t olvassa be. */
