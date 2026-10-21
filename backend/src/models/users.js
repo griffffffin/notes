@@ -69,6 +69,13 @@ const Users = mongoose.model("Users", new Schema({
         type: Map,
         of: Number
     },
+    /* A SZINKRON GENERÁCIÓJA szekciónként (l. src/syncGeneration.js): 16 véletlen bájt
+       base64url-ben, ami egy adatbázis-visszaállítás után forog — az eltérő generációjú kliens-
+       kurzor teljes újraszinkront kap. Lustán születik, az első szinkronnál. */
+    syncGenerations: {
+        type: Map,
+        of: String
+    },
     /* A PISZKOZAT-TITKOSÍTÁS KULCSA — 32 véletlen bájt base64-ben. A miértje (mit
        véd, mit nem, és miért lustán születik) a draftKey.js élén.
 

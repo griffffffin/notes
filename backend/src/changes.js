@@ -46,6 +46,8 @@ const {logError} = require("./log");
 const {isValidSeq} = require("./seq");
 // A törlés könyvelése (sírkő, korlát) — a félbemaradt törlések befejezéséhez (l. lent).
 const {completeDeletion, pendingKey} = require("./deletions");
+// A számlálók vízjele a DB-n kívül — a visszaállítás felismerése (counterWatermark.js).
+const watermark = require("./watermark");
 
 /* A számláló KULCSA a szekció neve — az, amit a modell a napi mentésnek nyilatkozik
    magáról (Model.exportName, l. scripts/exportSections.js). Ugyanaz a név, amivel a
@@ -86,6 +88,9 @@ async function bump(Model, userId, amount = 1, extra = {}) {
     }
     const value = user.changes?.[key];
     if (!isValidSeq(value)) throw new Error(`A változás-számláló értéke érvénytelen (${typeof value}).`);
+    /* A vízjel MINDEN léptetést lát: ha az új érték nem nagyobb a valaha látottnál, az adatbázis
+       visszaesett (visszaállítás), és a szekció szinkron-generációja forog (counterWatermark.js). */
+    await watermark.observe(userId, key, value, {written: true});
     return {value, pending: Object.keys(user.pendingDeletes ?? {})};
 }
 

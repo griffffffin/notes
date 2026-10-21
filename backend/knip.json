@@ -4,7 +4,8 @@
     "src/**/*.test.js",
     "scripts/daily-export.js",
     "scripts/check-ordering.js",
-    "scripts/spread-ordering.js"
+    "scripts/spread-ordering.js",
+    "scripts/rotate-sync-generations.js"
   ],
   "project": [
     "src/**/*.js",

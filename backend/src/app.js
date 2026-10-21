@@ -23,6 +23,7 @@ const noStore = require("./middleware/noStore");
 const notFound = require("./middleware/notFound");
 const sameOrigin = require("./middleware/sameOrigin");
 const {permissionsPolicy} = require("./middleware/permissionsPolicy");
+const {flushOnShutdown} = require("./counterWatermark");
 
 /* Élesben a backend szolgálja ki a frontend buildjét is (dist) — fejlesztésnél
    a dist hiányozhat (akkor a Vite dev szerver a frontend), ezért feltételes. */
@@ -179,3 +180,6 @@ app.use((error, request, response, next) =>
     serverError(response, error, `${request.method} ${request.path}`));
 
 app.listen(env.PORT, env.HOST, () => logInfo("A szerver fut."));
+
+// LEÁLLÁSKOR a vízjel a lemezre (az indoklás: counterWatermark.js flushOnShutdown).
+flushOnShutdown(require("./watermark"), {onError: (error) => logError("A vízjel mentése leálláskor", error)});

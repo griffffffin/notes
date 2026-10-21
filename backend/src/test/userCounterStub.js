@@ -28,6 +28,7 @@ function userCounterStub({knownUsers = null, onBump = () => undefined} = {}) {
     const counters = new Map();   // felhasználó → {szekció: érték}
     const pending = new Map();    // felhasználó → {"<szekció>:<azonosító>": true} (szándék-napló)
     const floors = new Map();     // felhasználó → {szekció: padló}
+    const generations = new Map(); // felhasználó → {szekció: generáció}
     const known = (user) => knownUsers === null || knownUsers.includes(user);
 
     // Egy `<előtag>.<kulcs>` útvonal kulcsa — más előtagú útvonal HIBA (a valóság tükre).
@@ -63,22 +64,23 @@ function userCounterStub({knownUsers = null, onBump = () => undefined} = {}) {
         return {_id: user, changes: {...counters.get(user)}, pendingDeletes: {...marks}};
     }
 
-    /* A sírkő-padló emelése (deletions.js): csak `$max` a `syncFloors.<szekció>` útvonalon. */
+    /* A sírkő-padló emelése (deletions.js): `$max` a `syncFloors.<szekció>` útvonalon; és a
+       szinkron-generáció forgatása (syncGeneration.js): `$set` a `syncGenerations.<szekció>`-n. */
     async function updateOne(filter, update) {
         const user = String(filter?._id);
-        const unknownOperators = Object.keys(update ?? {}).filter((operator) => operator !== "$max");
+        const unknownOperators = Object.keys(update ?? {}).filter((operator) => !["$max", "$set"].includes(operator));
         if (unknownOperators.length > 0) throw new Error(`userCounterStub: váratlan hívás-alak: ${JSON.stringify(update)}`);
+        const raises = Object.entries(update.$max ?? {}).map(([path, value]) => [keyOf(path, "syncFloors"), value]);
+        const sets = Object.entries(update.$set ?? {}).map(([path, value]) => [keyOf(path, "syncGenerations"), value]);
         if (!known(user)) return {matchedCount: 0};
-        const current = {...floors.get(user)};
-        for (const [path, value] of Object.entries(update.$max)) {
-            const section = keyOf(path, "syncFloors");
-            current[section] = Math.max(current[section] ?? 0, value);
-        }
-        floors.set(user, current);
+        const currentFloors = {...floors.get(user)};
+        for (const [section, value] of raises) currentFloors[section] = Math.max(currentFloors[section] ?? 0, value);
+        floors.set(user, currentFloors);
+        generations.set(user, {...generations.get(user), ...Object.fromEntries(sets)});
         return {matchedCount: 1};
     }
 
-    return {counters, pending, floors, findOneAndUpdate, updateOne};
+    return {counters, pending, floors, generations, findOneAndUpdate, updateOne};
 }
 
 module.exports = {userCounterStub};
