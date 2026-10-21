@@ -24,6 +24,8 @@ const notFound = require("./middleware/notFound");
 const sameOrigin = require("./middleware/sameOrigin");
 const {permissionsPolicy} = require("./middleware/permissionsPolicy");
 const {flushOnShutdown} = require("./counterWatermark");
+// A CORS beállítása — a szinkron fejlécével együtt (corsOptions.js).
+const {corsOptions} = require("./corsOptions");
 
 /* Élesben a backend szolgálja ki a frontend buildjét is (dist) — fejlesztésnél
    a dist hiányozhat (akkor a Vite dev szerver a frontend), ezért feltételes. */
@@ -74,7 +76,7 @@ const corsOrigins = (env.CORS_ORIGINS ?? "").split(",").map((origin) => origin.t
 
    A SÜTI HATÓKÖRE ETTŐL FÜGGETLENÜL RENDBEN VAN: a sütiknél a PORT nem számít,
    tehát az 5173 és a 3001 ugyanaz a "site", és a SameSite=Strict sem akadály. */
-if (corsOrigins.length) app.use(cors({origin: corsOrigins, credentials: true}));
+if (corsOrigins.length) app.use(cors(corsOptions(corsOrigins)));
 
 /* CSRF: A KÉRÉS A MI OLDALUNKRÓL INDULT-E. A süti-alapú hitelesítés óta a
    böngésző magától küldi a munkamenetet, tehát egy idegen oldalról indított kérés

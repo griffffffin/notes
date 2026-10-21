@@ -7,6 +7,8 @@ const {validateObjectId, validatePlacement} = require("./middleware/validators")
 const {serializePerUser} = require("./userLock");
 const {validateTodoBody, validateCategoryFilter, validateColorFilter} = require("./middleware/validateTodo");
 const {validateQuoteBody} = require("./middleware/validateQuote");
+const {validateSyncBody} = require("./middleware/validateSync");
+const concurrencyLimit = require("./middleware/concurrencyLimit");
 const validateCredentials = require("./middleware/validateCredentials");
 const validateClientError = require("./middleware/validateClientError");
 const rateLimit = require("./middleware/rateLimit");
@@ -48,6 +50,7 @@ const quotesReadForEdit = require("./controllers/Quotes/readForEdit");
 const quotesUpdate = require("./controllers/Quotes/update");
 const quotesDelete = require("./controllers/Quotes/delete");
 const quotesReorder = require("./controllers/Quotes/reorder");
+const {syncRouter} = require("./controllers/sync");
 
 
 /* A HITELESÍTÉSI VÉGPONTOK KORLÁTOZÁSA. Mindkettő publikus ÉS drága: egy bcrypt
@@ -287,6 +290,31 @@ quotesRouter.use("/delete", writeRateLimit, validateObjectId, serializePerUser, 
 // Külön, lazább vödör, mint a to-do reorderé — ugyanaz a példány, egy fiók-vödör.
 quotesRouter.use("/reorder", reorderRateLimit, validateObjectId, serializePerUser, requireOwnership(Quotes),
     validatePlacement({required: true}), quotesReorder);
+
+/* A SZINKRON (E2EE.md 6.4, controllers/sync.js) — a felhasználó idézeteinek változásai a kliens
+   kurzorától, lapokban. Három korlát, a user döntése szerint (2026-10-05), mindegyik mást véd:
+
+     - EGYIDEJŰSÉG fiókonként (≤ 4 úton lévő kérés, a többi 429): a zár előtti sort — és vele a
+       memóriát — korlátozza. Négy: két eszköz szinkronizálhat egyszerre, egyenként a lap-átfedés
+       két úton lévő kérésével. Ez áll ELÖL: a túlcsorduló kérés a kérés-keretből sem fogy.
+     - KÉRÉS-KERET fiókonként (600 / 10 perc): a fiók adatbázis-idejét fogja — egy 1000 elemes lap
+       medián 217–225 ms szerveridő (MÉRVE a kész végponton, 50 000 idézeten, E2EE.md 6.6), tehát
+       tartósan legfeljebb egy olvasási sáv ~22%-a —, de egy ablakba a legnagyobb kvóta (500 000
+       elem = 500 lap) teljes szinkronja is belefér.
+     - a közös olvasási HELYEK (readSlots.js, a controllerben): a szerveren egyszerre legfeljebb
+       kettő, az összes fiókot együtt számolva. */
+const syncConcurrencyLimit = concurrencyLimit({
+    max: 4,
+    message: "Túl sok egyidejű szinkron-kérés. Próbáld újra kicsit később.",
+    keyOf: (request) => request.userId,
+});
+const syncRateLimit = rateLimit({
+    windowMs: 10 * 60 * 1000,
+    max: 600,
+    message: "Túl sok szinkron-kérés rövid idő alatt. Próbáld újra kicsit később.",
+    keyOf: (request) => request.userId,
+});
+quotesRouter.use("/sync", syncConcurrencyLimit, syncRateLimit, validateSyncBody, syncRouter(Quotes));
 
 // Az idézet-lista: POST /quotes
 quotesRouter.use(quotesRead);

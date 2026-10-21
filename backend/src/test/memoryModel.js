@@ -103,6 +103,25 @@ function memoryModel(documents = [], {exportName = "quotes", modelName = "Memory
         find,
         findById: async (id) => state.find((document) => String(document._id) === String(id)) ?? null,
         countDocuments: async (filter) => state.filter((document) => matches(document, filter)).length,
+        /* Az aggregáció AZON részhalmaza, amit a szinkron használ (controllers/sync.js): `$match`, majd
+           `$project` mezőkkel és a dokumentum méretével (`$bsonSize: "$$ROOT"` — itt a JSON-alak
+           hossza, a valódi BSON-méret jó közelítése). Más szakasz vagy kifejezés HIBA. */
+        aggregate: async (pipeline) => {
+            let rows = state.map((document) => ({...document}));
+            for (const stage of pipeline) {
+                const [name, spec] = Object.entries(stage)[0];
+                if (name === "$match") rows = rows.filter((document) => matches(document, spec));
+                else if (name === "$project") {
+                    rows = rows.map((document) => Object.fromEntries(Object.entries(spec).filter(([, value]) => value !== 0)
+                        .map(([field, value]) => {
+                            if (value === 1) return [field, document[field]];
+                            if (JSON.stringify(value) === JSON.stringify({$bsonSize: "$$ROOT"})) return [field, Buffer.byteLength(JSON.stringify(document))];
+                            throw new Error(`A memóriamodell nem ismeri: ${JSON.stringify(value)}`);
+                        })));
+                } else throw new Error(`A memóriamodell nem ismeri: ${name}`);
+            }
+            return rows;
+        },
         exists: async (filter) => {
             queries.push({filter, exists: true});
             const hit = state.find((document) => matches(document, filter));

@@ -58,4 +58,11 @@ function resolveCursor(cursor, {generation, counter, floor}) {
     return {from: cursor.seq, reset: false, regressed: false};
 }
 
-module.exports = {parseCursor, formatCursor, resolveCursor, GENERATION_PATTERN};
+/* A KÖVETKEZŐ LAP KURZORA A VÁLASZ FEJLÉCÉBEN is (E2EE.md 6.4, lap-átfedés): a `fetch` már a
+   fejléceknél visszatér, így a kliens a következő lapot azonnal kérheti, és annak adatbázis-
+   olvasása az előző lap letöltése alatt fut. A törzs `cursor`-a ugyanezt hordozza — a kliens
+   összeveti a kettőt (kétoldali kötés). „X-" előtag nélkül (az RFC 6648 óta elavult). A
+   fejlesztői CORS-nak ki kell tennie (corsOptions.js), különben a böngésző JS-e nem látná. */
+const SYNC_NEXT_HEADER = "Sync-Next";
+
+module.exports = {parseCursor, formatCursor, resolveCursor, GENERATION_PATTERN, SYNC_NEXT_HEADER};

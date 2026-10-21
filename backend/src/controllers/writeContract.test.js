@@ -88,8 +88,9 @@ stubTombstones();
 require.cache[userModelPath] = {
     id: userModelPath, filename: userModelPath, loaded: true,
     exports: {
-        findById: async (id) => String(id) === OWNER ? userStub(id) : null,
+        // A pótlék ELŐBB, a saját findById UTÁNA: az auth ennek a tesztnek a felhasználóit lássa.
         ...userCounterStub({onBump: ({user, key}) => bumps.push({user, key})}),
+        findById: async (id) => String(id) === OWNER ? userStub(id) : null,
     },
 };
 

@@ -12,14 +12,21 @@ const path = require("node:path");
 
 const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "watermark-int-"));
 const USER = "507f1f77bcf86cd799439011";
-fs.writeFileSync(path.join(stateDir, "counter-watermarks.json"), JSON.stringify({version: 1, users: {[USER]: {quotes: 100}}}));
+const SYNC_USER = "507f1f77bcf86cd799439033";
+fs.writeFileSync(path.join(stateDir, "counter-watermarks.json"),
+    JSON.stringify({version: 1, users: {[USER]: {quotes: 100}, [SYNC_USER]: {quotes: 50}}}));
 process.env.STATE_DIR = stateDir;
 
 const {userCounterStub} = require("./test/userCounterStub");
 const counter = userCounterStub();
 const userModelPath = require.resolve("./models/users");
 require.cache[userModelPath] = {id: userModelPath, filename: userModelPath, loaded: true, exports: counter};
-require("./test/memoryModel").stubTombstones();
+const {memoryModel, stubTombstones} = require("./test/memoryModel");
+stubTombstones();
+for (const [file, exportName] of [["./models/quotes", "quotes"], ["./models/todos", "to-dos"]]) {
+    const resolved = require.resolve(file);
+    require.cache[resolved] = {id: resolved, filename: resolved, loaded: true, exports: memoryModel([], {exportName})};
+}
 const {countChanges} = require("./changes");
 
 const Quotes = {exportName: "quotes", modelName: "Quotes"};
@@ -51,4 +58,27 @@ test("a léptetés ÍRÁSKÉNT figyelt: a vízjellel EGYENLŐ új érték is vis
     await countChanges(Notes, user, async () => undefined);
 
     assert.match(counter.generations.get(user)?.notes ?? "", /^[A-Za-z0-9_-]{22}$/);
+});
+
+test("a SZINKRON olvasása is figyeli a vízjelet: a vízjel alatti számláló láttán a generáció forog", async () => {
+    process.env.JWT_SECRET = process.env.JWT_SECRET || "teszt-titok";
+    const express = require("express");
+    const request = require("supertest");
+    const {sessionCookieFor} = require("./test/authStub");
+    const app = express();
+    app.use(express.json());
+    app.use(require("./routes"));
+
+    /* A vízjel 50, a számláló 0 (az adatbázis „visszaesett") — írás nélkül, csak egy szinkron. A
+       generáció ELŐRE ismert: a generationOf hiányzó generációt magától LÉTREHOZ, tehát a puszta
+       „van generáció" a forgatás nélkül is igaz volna (a mutáció-próba így találta meg). */
+    const before = "B".repeat(22);
+    counter.generations.set(SYNC_USER, {quotes: before});
+    const response = await request(app).post("/quotes/sync").set("Cookie", sessionCookieFor(SYNC_USER)).send({cursor: null});
+
+    assert.strictEqual(response.status, 200);
+    const after = counter.generations.get(SYNC_USER)?.quotes ?? "";
+    assert.match(after, /^[A-Za-z0-9_-]{22}$/);
+    assert.notStrictEqual(after, before, "a generáció forgott");
+    assert.strictEqual(response.body.reset, true);
 });

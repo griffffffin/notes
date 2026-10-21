@@ -80,7 +80,23 @@ function userCounterStub({knownUsers = null, onBump = () => undefined} = {}) {
         return {matchedCount: 1};
     }
 
-    return {counters, pending, floors, generations, findOneAndUpdate, updateOne};
+    /* A felhasználó olvasása — ahogy az auth (`await Users.findById(id)`) és a szinkron
+       (`Users.findById(id, projection).lean()`) kéri: egy ígéret, aminek `lean()`-je is van. Az
+       auth a `tokenVersion`-t nézi (0, mint a mező nélkül született fiókon), a szinkron a
+       számlálót, a padlót, a szándék-naplót és a generációt. */
+    function findById(id) {
+        const user = String(id);
+        const document = known(user) ? {
+            _id: user, name: "teszt", tokenVersion: 0,
+            changes: {...counters.get(user)}, pendingDeletes: {...pending.get(user)},
+            syncFloors: {...floors.get(user)}, syncGenerations: {...generations.get(user)},
+        } : null;
+        const result = Promise.resolve(document);
+        result.lean = () => Promise.resolve(document);
+        return result;
+    }
+
+    return {counters, pending, floors, generations, findOneAndUpdate, updateOne, findById};
 }
 
 module.exports = {userCounterStub};

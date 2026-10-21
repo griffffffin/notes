@@ -34,8 +34,9 @@ const Todos = memoryModel([], {exportName: "to-dos", modelName: "Todos"});
 const Quotes = memoryModel([], {exportName: "quotes", modelName: "Quotes"});
 const bumps = [];
 const Users = {
-    findById: async (userId) => userStub(userId),
+    // A pótlék ELŐBB, a saját findById UTÁNA: az auth ennek a tesztnek a felhasználóit lássa.
     ...userCounterStub({onBump: ({user, key}) => bumps.push({user, key})}),
+    findById: async (userId) => userStub(userId),
 };
 for (const [file, exports] of [["../models/todos", Todos], ["../models/quotes", Quotes], ["../models/users", Users]]) {
     const resolved = require.resolve(file);

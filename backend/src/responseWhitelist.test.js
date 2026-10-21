@@ -54,6 +54,8 @@ const ALLOWED_LEAN = {
     "Quotes/readOrder.js": "csak az `_id`-ket képezi le szöveggé (kézi whitelist) — a lean itt a sebességért " +
         "kell: 10 000 elemnél sem hidratál dokumentumot, és a válaszban más mező nem is lehet.",
     "Todos/readOrder.js": "ugyanaz, mint a Quotes/readOrder.js: csak az `_id`-k mennek ki.",
+    "sync.js": "a szinkron-lap mezőit KÉZZEL sorolja fel (elem: _id, ciphertext, order, seq; sírkő: _id, seq) — a " +
+        "lean itt a lapméretért kell (ezres lapok hidratálás nélkül); a sync.test.js a mezőkre pontosan állít.",
 };
 
 /* Egy fájl megítélése — TISZTA függvény (se fs, se hálózat), hogy kitalált

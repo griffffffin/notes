@@ -48,9 +48,10 @@ stubTombstones();
 require.cache[userModelPath] = {
     id: userModelPath, filename: userModelPath, loaded: true,
     exports: {
-        findById: async (id) => [OWNER, STRANGER].includes(String(id)) ? userStub(id) : null,
+        // A pótlék ELŐBB, a saját findById UTÁNA: az auth ennek a tesztnek a felhasználóit lássa.
         /* A változás-számláló (changes.js) a felhasználón él: minden írás lépteti. */
         ...userCounterStub(),
+        findById: async (id) => [OWNER, STRANGER].includes(String(id)) ? userStub(id) : null,
     },
 };
 
