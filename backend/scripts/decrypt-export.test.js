@@ -29,7 +29,7 @@ const {sealWithPepper} = require("../src/e2ee/pepper");
    fixtúra-modulban, hogy a beiratkozás-export kör-tesztje is UGYANEZT a mintát használhassa
    (egy forrás). A `wrappedMk`/`ciphertext` a kliens BORSTALANÍTOTT "e2ee1…" alakja; a borsozott
    utat a tesztek sealWithPepper-rel maguk állítják elő. */
-const GOLDEN = require("./goldenVector.fixture");
+const GOLDEN = require("../src/test/goldenVector.fixture");
 
 // A beiratkozás (borstalanított) és egy mentés-dokumentum a golden-vektorból.
 const goldenEnrollment = () => ({wrappedMk: GOLDEN.wrappedMk, kdfSalt: GOLDEN.kdfSalt, kdf: {...GOLDEN.kdf}});
@@ -157,6 +157,30 @@ test("openEnvelope: hibás formátum/alak DOB (formátum- és hossz-őr)", () =>
     assert.throws(() => openEnvelope(masterKey, "nemazenyem.AAAA.BBBB"));   // rossz formátum-jelölő
     assert.throws(() => openEnvelope(masterKey, "e2ee1.csak-két-rész"));    // nem 3 rész
     assert.throws(() => openEnvelope(masterKey, "e2ee1.AA.BB"));            // túl rövid IV/blob
+});
+
+test("a laza base64-ű KDF-sót érthető hibával utasítja el (nem „rossz jelszó”-ként)", async () => {
+    /* A laza dekódoló a szeméttel kevert sót vagy CSENDBEN ugyanarra a 16 bájtra fejtené (mint
+       itt: a „!"-t átugorja — a régi kóddal ez a visszafejtés SIKERÜLNE, a sérülés észrevétlen
+       maradna), vagy más bájtokra — akkor a KEK rossz, és a hiba a félrevezető „rossz jelszó"
+       alakjában jönne elő. Mindkettő helyett: érthető, a sóra mutató hiba. */
+    await assert.rejects(decryptExport({
+        documents: [goldenDoc()], enrollment: {...goldenEnrollment(), kdfSalt: GOLDEN.kdfSalt + "!"},
+        password: GOLDEN.password, section: "quotes",
+    }), /kdfSalt/);
+});
+
+test("openEnvelope: a laza base64-et is elutasítja — ugyanaz a szabály, mint íráskor (közös értelmező)", () => {
+    /* A szkript a szerver írás-validátorával AZONOS értelmezőt használ (src/e2ee/envelope.js),
+       tehát pontosan azt fogadja el, amit a szerver eltárolhatott. A szóközzel tűzdelt borítékot
+       a laza Node-dekódoló ugyanazokra a bájtokra fejtené, és a GCM is átengedné — ezért bizonyít
+       ez a próba: egy saját, laza értelmezőre visszaírt szkriptnél ez a teszt bukna. */
+    const masterKey = Buffer.from(GOLDEN.mkBase64, "base64");
+    const aad = aadFor("quotes", GOLDEN.id);
+    const [format, iv, blob] = GOLDEN.ciphertext.split(".");
+    assert.doesNotThrow(() => openEnvelope(masterKey, GOLDEN.ciphertext, aad), "KONTROLL: a pontos alak visszafejthető");
+    const lax = [format, iv, blob.slice(0, 10) + " " + blob.slice(10)].join(".");
+    assert.throws(() => openEnvelope(masterKey, lax, aad), /e2ee1-alakú/);
 });
 
 test("decryptDocument: hiányzó ciphertext mező DOB", () => {

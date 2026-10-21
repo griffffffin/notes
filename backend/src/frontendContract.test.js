@@ -182,3 +182,42 @@ test("a kliens által gyártott azonosító hossza egyezik a szerver ellenőrzé
         `A kliens ${produced} hexa karaktert gyárt, a szerver ${required}-et vár. ` +
         "Így minden létrehozás 400-zal bukna el.");
 });
+
+/* AZ E2EE-BORÍTÉK FORMÁTUMA. A kliens gyártja (frontend/src/e2ee/aead.ts `seal`), a szerver
+   íráskor SZIGORÚAN ellenőrzi (backend/src/e2ee/envelope.js — ugyanez az értelmező fut a
+   mentés-visszafejtőben is). Ha a jelölő vagy az IV-hossz elcsúszik, az NEM néma — minden
+   mentés 400-at kapna —, de csak élesben derülne ki. A valódi kimenet elfogadását az
+   arany-vektor is bizonyítja (envelope.test.js); ez a teszt a FORRÁS konstansait köti össze,
+   hogy az elcsúszás már a commitnál bukjon, ne egy újragyártott vektornál. */
+test("a boríték formátum-jelölője egyezik a két oldalon", () => {
+    const frontend = declared("frontend/src/e2ee/aead", /\bFORMAT\s*=\s*"([^"]+)"/, "a kliens formátum-jelölője");
+    const backend = declared("backend/src/e2ee/envelope", /\bCONTENT_FORMAT\s*=\s*"([^"]+)"/,
+        "a szerver által elfogadott jelölő");
+
+    assert.strictEqual(backend, frontend,
+        `A kliens "${frontend}" borítékot gyárt, a szerver "${backend}"-et fogad el — minden mentés 400-zal bukna.`);
+});
+
+test("a boríték IV-hossza egyezik a két oldalon", () => {
+    const frontend = declared("frontend/src/e2ee/aead", /\bIV_BYTES\s*=\s*(\d+)/, "a kliens IV-hossza");
+    const backend = declared("backend/src/e2ee/envelope", /\bIV_BYTES\s*=\s*(\d+)/, "a szerver által elfogadott IV-hossz");
+
+    assert.strictEqual(Number(backend), Number(frontend),
+        `A kliens ${frontend} bájtos IV-t ír, a szerver ${backend} bájtosat fogad el — minden mentés 400-zal bukna.`);
+});
+
+/* A BEIRATKOZÁS MÉRETEI. A szerver a becsomagolt mesterkulcsot PONTOSAN kulcs + címke
+   hosszúnak, a sót pontosan a kliens só-hosszának várja (backend/src/e2ee/enrollment.js).
+   Elcsúszva MINDEN regisztráció elbukna — és a mentés-visszafejtő (scripts/decrypt-export.js)
+   is rossz hosszú kulcsot várna. */
+test("a mesterkulcs és a KDF-só hossza egyezik a két oldalon", () => {
+    const frontendKey = declared("frontend/src/e2ee/masterKey", /\bKEY_BYTES\s*=\s*(\d+)/, "a kliens mesterkulcs-hossza");
+    const backendKey = declared("backend/src/e2ee/enrollment", /\bMK_BYTES\s*=\s*(\d+)/, "a szerver által várt kulcshossz");
+    const frontendSalt = declared("frontend/src/e2ee/masterKey", /\bSALT_BYTES\s*=\s*(\d+)/, "a kliens só-hossza");
+    const backendSalt = declared("backend/src/e2ee/enrollment", /\bSALT_BYTES\s*=\s*(\d+)/, "a szerver által várt só-hossz");
+
+    assert.strictEqual(Number(backendKey), Number(frontendKey),
+        `A kliens ${frontendKey} bájtos mesterkulcsot csomagol, a szerver ${backendKey} bájtosat vár — minden regisztráció elbukna.`);
+    assert.strictEqual(Number(backendSalt), Number(frontendSalt),
+        `A kliens ${frontendSalt} bájtos sót küld, a szerver ${backendSalt} bájtosat vár — minden regisztráció elbukna.`);
+});

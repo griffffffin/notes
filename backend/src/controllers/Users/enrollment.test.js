@@ -22,9 +22,12 @@ const USER_ID = "507f1f77bcf86cd799439011";
 const NAME = "e2eeuser";
 // Formailag jó, nincs a gyakori-listán, nem egyezik a névvel — átjut a regisztráción.
 const PASSWORD = "Str0ngUnique9";
+// A VALÓDI frontend-kóddal gyártott beiratkozás (arany-vektor) — a szigorú validátor
+// csak valódi alakú becsomagolt kulcsot és 16 bájtos sót enged át.
+const GOLDEN = require("../../test/goldenVector.fixture");
 const ENROLLMENT = {
-    wrappedMk: "e2ee1.YWJjZGVmZ2hpamts.bm9wcXJzdHV2d3h5ekFCQ0RFRkdISUpLTA==",
-    kdfSalt: "c2FsdHNhbHRzYWx0c2E=", // 16 bájt base64
+    wrappedMk: GOLDEN.wrappedMk,
+    kdfSalt: GOLDEN.kdfSalt,
     kdf: {algorithm: "argon2id", memorySize: 65536, iterations: 3, parallelism: 1},
 };
 
@@ -86,6 +89,12 @@ test("a belépés visszaadja a beiratkozást, a wrappedMk-t BORSTALANÍTVA", asy
 
 test("a /me újratöltéskor visszaadja a beiratkozást", async () => {
     const cookie = tokenCookie(await register());
+    /* Süti nélkül a kérés el se induljon: a `set("Cookie", undefined)` hibát dob, de a supertest
+       ideiglenes szervere addigra már nyitva van, és nyitva is marad — a tesztfájl sosem lépne
+       ki. MÉRVE (2026-10-05, egy mutáció-próbán, ahol a regisztráció elbukott): a három teszt
+       hibát jelzett, utána a fájl végtelenségig állt. Így egy elbukott regisztráció érthető
+       bukás, nem lefagyás. */
+    assert.ok(cookie, "a regisztráció nem adott munkamenet-sütit");
 
     const response = await request(app).post("/me").set("Cookie", cookie).send({});
 

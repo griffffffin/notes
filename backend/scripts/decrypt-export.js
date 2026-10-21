@@ -19,11 +19,13 @@
    különbsége a node:crypto-hoz képest: a @noble a 16 bájtos hitelesítő címkét a ciphertext
    VÉGÉRE fűzi, ezt itt le kell választani (mint a pepper.js-ben).
 
-   ⚠ A FORMÁTUM-KONSTANSOK a frontend/src/e2ee/aead.ts-ével KÉTOLDALI KÖTÉSBEN állnak (a
-   kommentre bízott kötés némán elcsúszik, CLAUDE.md 1. pont) — ezért őrzi őket a
-   golden-vektor teszt: egy VALÓDI frontend-kóddal gyártott, befagyasztott minta, amit ennek
-   a szkriptnek ismert nyílt szövegre kell fejtenie. Ha bármelyik oldal formátuma elcsúszik,
-   az a teszt pirosra vált.
+   ⚠ A BORÍTÉK-FORMÁTUM a frontend/src/e2ee/aead.ts-ével KÉTOLDALI KÖTÉSBEN áll (a kommentre
+   bízott kötés némán elcsúszik, CLAUDE.md 1. pont). A backend oldala EGY helyen él, a közös
+   src/e2ee/envelope.js-ben — ugyanaz az értelmező, ami íráskor a beküldött borítékot is
+   ellenőrzi, tehát a szkript pontosan azt fogadja el, amit a szerver eltárolhatott. A kötést
+   a szerződés-teszt (frontendContract.test.js) és a golden-vektor teszt őrzi: egy VALÓDI
+   frontend-kóddal gyártott, befagyasztott minta, amit ennek a szkriptnek ismert nyílt
+   szövegre kell fejtenie. Ha bármelyik oldal formátuma elcsúszik, az pirosra vált.
 
    ⚠ A JELSZÓ SOHA nem parancssori argumentumból jön (a `ps` kilistázná — least-disclosure,
    CLAUDE.md): interaktívan, elrejtett bevitellel, vagy csővezetéken a stdin-ről. */
@@ -32,31 +34,21 @@ const fs = require("fs");
 const path = require("path");
 const readline = require("node:readline");
 const {argon2id} = require("hash-wasm");
-const {openWithPepper} = require("../src/e2ee/pepper");
-
-/* FORMÁTUM — a frontend aead.ts-ével egyezik (l. a fenti figyelmeztetés). A GCM IV-je 12
-   bájt, a hitelesítő címke 16 bájt, a kulcs (KEK és MK is) 32 bájt. */
-const CONTENT_FORMAT = "e2ee1";     // a kliens tartalom-/wrap-borítékának jelölője
-const PEPPER_FORMAT = "pepper1";    // a szerver bors-borítékának jelölője (pepper.js)
-const SEPARATOR = ".";
-const IV_BYTES = 12;
-const TAG_BYTES = 16;
-const KEY_BYTES = 32;
+const {openWithPepper, isPeppered} = require("../src/e2ee/pepper");
+const {parseEnvelope, canonicalBase64, CONTENT_FORMAT, TAG_BYTES} = require("../src/e2ee/envelope");
+/* A kulcs (KEK és MK is) 32 bájt — a frontend masterKey.ts KEY_BYTES-a, amit a beiratkozás
+   validátora is ugyanígy köt meg (frontendContract.test.js). */
+const {MK_BYTES} = require("../src/e2ee/enrollment");
 
 /* AES-256-GCM VISSZAFEJTÉS, a frontend aead.ts `open`-jének megfelelője, de node:crypto-val.
    DOB, ha a formátum nem a miénk, ha az alak hibás, vagy ha a hitelesítő címke nem stimmel
    (rossz kulcs, megbuherált tárolt érték, rossz AAD). A hibát SOHA nem nyeljük el: a
    fél-eredmény (rossz kulcsú „nyers" bájtok) pont azt a garanciát törölné, amiért a GCM van. */
 function openEnvelope(key, envelope, aad) {
-    const parts = envelope.split(SEPARATOR);
-    const [format, ivBase64, blobBase64] = parts;
-    if (parts.length !== 3 || format !== CONTENT_FORMAT
-        || ivBase64 === undefined || blobBase64 === undefined)
-        throw new Error("A boríték nem a mi formátumunk (e2ee1).");
-    const iv = Buffer.from(ivBase64, "base64");
-    const blob = Buffer.from(blobBase64, "base64");
-    if (iv.length !== IV_BYTES || blob.length < TAG_BYTES)
-        throw new Error("A boríték hibás alakú (IV- vagy címke-hossz).");
+    const parsed = parseEnvelope(envelope, CONTENT_FORMAT);
+    if (parsed === null)
+        throw new Error("A boríték nem e2ee1-alakú (formátum, base64, IV- vagy címke-hossz).");
+    const {iv, blob} = parsed;
     const ciphertext = blob.subarray(0, blob.length - TAG_BYTES);
     const tag = blob.subarray(blob.length - TAG_BYTES);
     const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
@@ -85,7 +77,7 @@ async function deriveKek(password, saltBytes, kdf) {
         memorySize: kdf.memorySize,
         iterations: kdf.iterations,
         parallelism: kdf.parallelism,
-        hashLength: KEY_BYTES,
+        hashLength: MK_BYTES,
         outputType: "binary",
     });
 }
@@ -106,14 +98,19 @@ async function recoverMasterKey(enrollment, password) {
        nyers node:crypto-üzenetet adná — ez helyi visszaállító eszköz, ahol a felhasználó az
        operátor, ezért érthető okot mondunk (a hibát nem nyeljük el, azonnal továbbdobjuk). */
     let wrapped;
-    if (enrollment.wrappedMk.startsWith(PEPPER_FORMAT + SEPARATOR)) {
+    if (isPeppered(enrollment.wrappedMk)) {
         try { wrapped = openWithPepper(enrollment.wrappedMk); }
         catch { throw new Error("A bors (E2EE_PEPPER) nem oldja fel a tárolt wrappedMk-t — hiányzó vagy rossz bors-titok?"); }
     } else {
         wrapped = enrollment.wrappedMk;
     }
 
-    const salt = Buffer.from(enrollment.kdfSalt, "base64");
+    /* A só is szigorúan (l. envelope.js canonicalBase64): a laza dekódolás egy sérült sót vagy
+       csendben ugyanarra a bájtsorra fejtene (a sérülés észrevétlen maradna), vagy másikra —
+       akkor a KEK rossz, és a hiba a félrevezető „rossz jelszó" alakjában jönne elő. */
+    const salt = canonicalBase64(enrollment.kdfSalt);
+    if (salt === null || salt.length === 0)
+        throw new Error("A beiratkozás kdfSalt-ja nem kanonikus base64.");
     const kek = await deriveKek(password, salt, enrollment.kdf);
     /* Rossz jelszó → a KEK rossz → a GCM-címke bukik. Érthető okot adunk (l. fent). */
     let masterKey;
@@ -121,7 +118,7 @@ async function recoverMasterKey(enrollment, password) {
     catch { throw new Error("A mesterkulcs kicsomagolása nem sikerült — rossz jelszó, vagy sérült/rossz borsú beiratkozás?"); }
     /* Másodlagos védvonal: egy elrontott, de véletlenül átmenő boríték se adjon rossz
        hosszú kulcsot a tartalom-visszafejtésnek (mint a frontend unwrapMasterKey). */
-    if (masterKey.length !== KEY_BYTES)
+    if (masterKey.length !== MK_BYTES)
         throw new Error("A kicsomagolt mesterkulcs hossza hibás — rossz jelszó vagy bors?");
     return masterKey;
 }

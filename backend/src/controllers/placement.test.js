@@ -44,6 +44,7 @@ for (const [file, exports] of [["../models/todos", Todos], ["../models/quotes", 
     require.cache[resolved] = {id: resolved, filename: resolved, loaded: true, exports};
 }
 const routes = require("../routes");
+const GOLDEN = require("../test/goldenVector.fixture");
 const app = express();
 app.use(express.json());
 app.use(routes);
@@ -51,7 +52,9 @@ app.use(routes);
 const SECTIONS = [
     {name: "to-dos", Model: Todos,
         content: () => ({title: "Lista", category: "otthon", color: "warning", tasks: {}, taskOrder: []})},
-    {name: "quotes", Model: Quotes, content: () => ({ciphertext: "e2ee1.iv.ct"})},
+    /* A borítéknak valódi alakúnak kell lennie: a szigorú validátor (validateQuote.js) a
+       kitalált "e2ee1.iv.ct"-t már elutasítaná — a valódi frontend-kimenet (arany-vektor) megy. */
+    {name: "quotes", Model: Quotes, content: () => ({ciphertext: GOLDEN.ciphertext})},
 ];
 
 /* Minden teszt SAJÁT felhasználóval: így a kérés-korlát vödrei és a listák sem

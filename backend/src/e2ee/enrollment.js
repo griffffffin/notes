@@ -12,17 +12,26 @@
 
    A szerver EZEKKEL SEMMIT NEM SZÁMOL: nem futtat Argon2-t (azt a kliens teszi), csak
    eltárolja és a tulajdonosnak visszaadja. Ezért az itteni validáció nem kriptográfiai
-   ellenőrzés — a boríték épségét a kliens AEAD-je dönti el visszafejtéskor —, hanem
-   HIGIÉNIA: típus, ésszerű méret- és tartomány-korlát, hogy szemét vagy DoS-méretű adat
-   ne kerüljön a tárba. */
+   ellenőrzés — a boríték épségét a kliens AEAD-je dönti el visszafejtéskor —, hanem az
+   ALAK pontos megkötése: típus, formátum, hossz és tartomány, hogy szemét vagy DoS-méretű
+   adat ne kerüljön a tárba (CLAUDE.md 9.: az engedélyezett mezőnév nem ellenőrzött érték). */
 
-// A becsomagolt mesterkulcs egy "e2ee1.<iv-b64>.<ct-b64>" boríték — iv 16 + ct(48 bájt) 64
-// base64-karakter körül van; bőséges felső korlát a szemét/DoS ellen. A szerver a belsejét
-// NEM parse-olja (opaque ciphertext), csak a méretét korlátozza.
 const {sealWithPepper, openWithPepper} = require("./pepper");
+const {parseEnvelope, canonicalBase64, CONTENT_FORMAT, TAG_BYTES} = require("./envelope");
 
-const WRAPPED_MK_MAX = 256;
-const KDF_SALT_MAX = 64;
+/* A mesterkulcs és a KDF-só hossza bájtban — a frontend masterKey.ts KEY_BYTES-a és
+   SALT_BYTES-a (az egyezést a frontendContract.test.js őrzi). */
+const MK_BYTES = 32;
+const SALT_BYTES = 16;
+
+/* A BECSOMAGOLT MESTERKULCS PONTOS ALAKJA: a kliens `e2ee1` borítéka (a közös értelmezővel,
+   l. envelope.js), amelynek titkos része PONTOSAN a kulcs + a GCM-címke, 32 + 16 = 48 bájt.
+   A szerver a belsejét nem nyitja ki (nincs hozzá kulcsa), de a hossza a kulcséból
+   következik — más hosszú boríték nem lehet becsomagolt mesterkulcs, legfeljebb szemét. */
+const isWrappedMasterKey = (value) => parseEnvelope(value, CONTENT_FORMAT)?.blob.length === MK_BYTES + TAG_BYTES;
+
+// A só: kanonikus base64, pontosan SALT_BYTES bájt.
+const isKdfSalt = (value) => canonicalBase64(value)?.length === SALT_BYTES;
 
 // A KDF-paraméterek ésszerű tartománya. A szerver ezeket nem futtatja, de egy abszurd
 // érték a KLIENST akasztaná meg a következő feloldáskor — a korlát ez ellen véd.
@@ -32,9 +41,6 @@ const KDF = {
     ITERATIONS_MIN: 1, ITERATIONS_MAX: 20,
     PARALLELISM_MIN: 1, PARALLELISM_MAX: 16,
 };
-
-const isBoundedString = (value, max) =>
-    typeof value === "string" && value.length > 0 && value.length <= max;
 
 // Kanonikus egész az adott zárt tartományban — a törtek és a NaN/Infinity is kiesnek.
 const isIntInRange = (value, min, max) =>
@@ -57,9 +63,9 @@ const pickKdf = (kdf) => ({
    státuszról. A `kdf` egy beágyazott objektum; a mezőit egyenként kötjük meg (az
    engedélyezett mezőnév nem ellenőrzött érték, l. CLAUDE.md). */
 function validateEnrollment(body) {
-    if (!isBoundedString(body?.wrappedMk, WRAPPED_MK_MAX))
+    if (!isWrappedMasterKey(body?.wrappedMk))
         return "Hiányzó vagy hibás becsomagolt mesterkulcs.";
-    if (!isBoundedString(body?.kdfSalt, KDF_SALT_MAX))
+    if (!isKdfSalt(body?.kdfSalt))
         return "Hiányzó vagy hibás KDF-só.";
 
     const kdf = body?.kdf;
@@ -105,4 +111,4 @@ function projectEnrollment(user) {
     };
 }
 
-module.exports = {validateEnrollment, enrollmentToStore, projectEnrollment, pickKdf};
+module.exports = {validateEnrollment, enrollmentToStore, projectEnrollment, pickKdf, MK_BYTES};

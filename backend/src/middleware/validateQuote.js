@@ -1,4 +1,5 @@
 const {isText} = require("./validators");
+const {parseEnvelope, CONTENT_FORMAT} = require("../e2ee/envelope");
 
 /* Az idézet-kérések törzsének ellenőrzése, MIELŐTT bármi az adatbázisig jutna —
    ugyanazokból az okokból, mint a to-dónál (validateTodo.js): a findByIdAndUpdate
@@ -11,8 +12,8 @@ const {isText} = require("./validators");
    borítékba (`ciphertext`) kerültek, amit a szerver SOHA nem lát nyíltan (E2EE.md
    3–4.). Így a tartalom SZABÁLYAIT (kötelező-e a szöveg, milyen hosszú lehet a
    szerző, mekkora a betűméret) a szerver nem is TUDJA már ellenőrizni — azok a
-   kliens dolgai, a titkosítás ELŐTT. Ami marad: a boríték ALAKJA (nem-üres szöveg,
-   józan felső korláttal). A sorszámot a kliens már nem küldi: a helyet szomszédokkal
+   kliens dolgai, a titkosítás ELŐTT. Ami marad: a boríték ALAKJA — pontosan a kliens
+   formátuma, józan felső korláttal (l. lent). A sorszámot a kliens már nem küldi: a helyet szomszédokkal
    kéri (validators.js validatePlacement). A korábbi szerző-szűrő, keresés- és
    szerző-előtag-validátorok ELTŰNTEK a szerver-oldali kereséssel/szűréssel együtt
    (F3 hozza vissza kliens-oldalon).
@@ -43,6 +44,19 @@ function quoteErrors(body) {
         errors.push("A titkosított tartalom megadása kötelező.");
     else if (body.ciphertext.length > MAX_CIPHERTEXT)
         errors.push(`A titkosított tartalom legfeljebb ${MAX_CIPHERTEXT} karakter lehet.`);
+    /* A boríték PONTOS ALAKJA (E2EE.md 6.3/D5): a kliens `e2ee1` formátuma, kanonikus
+       base64-gyel, 12 bájtos IV-vel és legalább a 16 bájtos GCM-címkényi titkos résszel (a
+       közös értelmező, l. e2ee/envelope.js — a mentés-visszafejtő is ezt használja, tehát
+       amit itt átengedünk, az visszaállításkor is értelmezhető). A CLAUDE.md 9. szabálya:
+       az engedélyezett mezőnév még nem ellenőrzött érték — enélkül bármilyen nem üres szöveg
+       „titkosított tartalomként" kerülne a tárba, onnan a mentésbe és a szinkronba.
+
+       A hibaüzenet SZÁNDÉKOSAN általános: a jóhiszemű kliens ide sosem fut (a borítékot a
+       saját kódja gyártja), aki pedig próbálgat, annak nem mondjuk meg, melyik része nem
+       stimmelt (least disclosure). A hossz-korlát ELŐTTE áll: túl hosszú szöveget nem is
+       dekódolunk. */
+    else if (parseEnvelope(body.ciphertext, CONTENT_FORMAT) === null)
+        errors.push("Érvénytelen titkosított tartalom.");
 
     return errors;
 }

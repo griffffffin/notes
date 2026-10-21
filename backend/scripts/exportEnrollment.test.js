@@ -11,7 +11,7 @@ const assert = require("node:assert");
 const {enrollmentRecord} = require("./exportEnrollment");
 const {recoverMasterKey} = require("./decrypt-export");
 const {sealWithPepper} = require("../src/e2ee/pepper");
-const GOLDEN = require("./goldenVector.fixture");
+const GOLDEN = require("../src/test/goldenVector.fixture");
 
 // 32 bájt base64 bors-titok a borsozott rekordhoz.
 const TEST_PEPPER = Buffer.alloc(32, 7).toString("base64");
