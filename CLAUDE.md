@@ -256,6 +256,12 @@ elmaradt átvezetés.
     rate-limit válasza sem árulja el, létezik-e a fiók (`routes.js`).
   - **A kimenő csatornák konkrét szabályai a 7–9. pontban** (válasz-whitelist,
     napló-injekció, a napló-tartalom redakciója) — azok ENNEK az elvnek a példái.
+  - **A repó is kimenő csatorna — a dokumentum is.** A repó publikus lesz, tehát egy
+    commitolt doksi ugyanúgy kifelé megy, mint egy válasz. A határ: ami azt írja le,
+    *hogyan működik* a védelem, mehet (`E2EE.md` — a jó védelemnek akkor is meg kell
+    állnia, ha a leírása publikus); ami azt, *hol van egy titok*, vagy egy konkrét gép
+    üzemeltetését, az NEM. Új doksi első commitja előtt ezt a kérdést fel kell tenni — a
+    titok-keresés (IP, jelszó) nem elég.
   - **A hallgatás is felület.** Egy verbózus keretrendszer-alapértelmezés (pl. a
     beépített 404 „Cannot POST …", ami ujjlenyomatot ad és visszatükrözi az utat),
     egy fejléc, egy időzítés-különbség — mind felfed valamit anélkül, hogy szántuk
