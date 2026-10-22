@@ -5,11 +5,12 @@ A tartalom (jegyzet, idézet, film, to-do…) úgy tárolódjon a szerveren, hog
 pozicionálásának belépője (l. a `product-positioning` memória). Ez a dokumentum a
 megvalósítás terve; a fázisok külön menetekben, teszttel és mutáció-próbával mennek.
 
-> **Állapot (2026-10-21):** F1 (kriptó-mag, beiratkozás/feloldás, quotes-boríték), F2 (offline
+> **Állapot (2026-10-22):** F1 (kriptó-mag, beiratkozás/feloldás, quotes-boríték), F2 (offline
 > mentés-visszafejtő + beiratkozás-mentés), F3-0 (ritka sorszám) és F3a (backend-szinkron) KÉSZ
-> és commitolva, NEM élesítve. A következő az **F3b** (kliens-szinkron + helyi tár) — a terve
-> egyeztetve (6.6). Az F4 előtt a to-do is E2EE-t kap (9.). Az **élesítés a HTTPS-en múlik**
-> (l. lent), de a HTTPS ingyenes, nem a fizetős domainen.
+> és commitolva, NEM élesítve. Folyamatban az **F3b** (kliens-szinkron + helyi tár) — a terve
+> egyeztetve, az első lépése (F3b-0: böngésző-szintű, csak helyben záró tétlenség) kész (6.6).
+> Az F4 előtt a to-do is E2EE-t kap (9.). Az **élesítés a HTTPS-en múlik** (l. lent), de a
+> HTTPS ingyenes, nem a fizetős domainen.
 
 ## 1. Fenyegetésmodell — mit ad hozzá, mit NEM
 
@@ -179,10 +180,10 @@ Az E2EE megöli a szerveroldali keresést és szűrést (`readSearch`, `readSear
 költöznek. **Az élesítés előfeltétele** — a user kérte, hogy „a többi funkció is
 működjön": az E2EE-t nem kapcsoljuk be, amíg ez nincs kész.
 
-> **Állapot (2026-10-21):** az **F3-0 KÉSZ** (ritka sorszám + szekciónkénti változás-számláló,
+> **Állapot (2026-10-22):** az **F3-0 KÉSZ** (ritka sorszám + szekciónkénti változás-számláló,
 > 6.6); az **F3a kódja KÉSZ** (`seq` minden íráson, sírkő, generáció, `/quotes/sync` — 6.4, 6.6;
-> commitolva); az **F3b terve egyeztetve** (6.6); a többi TERV három mérési körrel (M0a, M0b,
-> M0c — 6.2). **Eldöntve (✅):**
+> commitolva); az **F3b terve egyeztetve**, az első lépése (F3b-0) kész (6.6); a többi TERV
+> három mérési körrel (M0a, M0b, M0c — 6.2). **Eldöntve (✅):**
 > ékezet-érzékeny részszöveg-keresés, mint eddig; delta = felhasználónkénti `seq` + sírkő
 > + zár alatti szinkron-olvasás + elemszám-riasztó + lap-átfedés (részletek: 6.4); **D1**
 > ritka sorszám; **D2** szókincs-index (Web Workerben építve); **D3** O3 + O6, a helyi tár
@@ -598,8 +599,8 @@ mérhető (partícionált tár) — hogy a Chrome megadja-e, az élő HTTPS-orig
 **✅ Kapcsolódó, F3-on KÍVÜL — az F4 (élesítés) ELŐFELTÉTELE (eldöntve 2026-10-01):
 automatikus zárolás, a KIJELENTKEZÉSI IDŐHÖZ kötve** (a user javaslata): nincs külön szám,
 EGY óra marad — a 15 perces tétlenségi kijelentkezés (`IDLE_LOGOUT_MS`, ami a token
-élettartamával egyezik). A tétlenségi ág ma is eldobja az MK-t (a kijelentkezés a függő
-mentések lefutása után `clearMasterKey`-t hív); a helyi tár és az eszköz-titok ilyenkor
+élettartamával egyezik). A tétlenségi ág — az F3b-0 óta böngésző-szintű, és csak helyben zár
+(6.6) — a függő mentések lefutása után eldobja az MK-t; a helyi tár és az eszköz-titok ilyenkor
 MARAD (életciklus: 6.5, O6). A rés a REJTETT lap: a háttérbe tett lapon a
 böngésző az időzítőket ritkítja, telefonon a lapot le is fagyaszthatja (dokumentált
 viselkedés) — a 15 perces ellenőrzés így nem fut le időben, az MK addig a memóriában ül.
@@ -769,13 +770,13 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
   ellopják, a tolvaj a 7 nap letelte előtt a jelszót is megszerzi, és közben senki nem
   jelentkezik ki, a régi másolat — a törölt elemek maradványaival — olvasható (a jelenlegi
   adatot a jelszóval a szerverről amúgy is megkapná).
-  ⚠ **A tétlenségi ágat le kell választani a globális kijelentkezésről (F3b).** Ma a
-  tétlenség ugyanazt a `logout()`-ot hívja, mint a gomb (`contexts/auth.tsx`), az pedig a
+  ✅ **A tétlenségi ág le van választva a globális kijelentkezésről (F3b-0, 6.6).** Korábban a
+  tétlenség ugyanazt a `logout()`-ot hívta, mint a gomb (`contexts/auth.tsx`), az pedig a
   GLOBÁLIS `/logout`-ot (`tokenVersion`-növelés, `backend/src/controllers/Users/logout.js`).
-  Hogy ez nem léptet ki mindenhonnan, csak azon múlik, hogy addigra a token is lejár (15 perc
-  = a token élettartama), és a szerver 401-et ad — rejtett egybeesés. Ha az eszköz-titkok
-  törlése a `/logout`-ra kerül, a tétlenségi ág csak helyben zároljon, és ne hívja. Több nyitott
-  lapnál az egybeesés már ma sem áll (egy másik lap frissen tartja a tokent) — l. 6.6 F3b-0.
+  Hogy ez nem léptetett ki mindenhonnan, egy rejtett egybeesésen múlt (a token addigra
+  lejárt, és a szerver 401-et adott) — több nyitott lapnál pedig az sem állt (mérve, 6.6
+  F3b-0). Azóta a tétlenség csak helyben zár, így az eszköz-titkok törlése a `/logout`-ra
+  kerülhet (F3b-1).
 - ⚠ **A piszkozat NEM kapja meg az eszköz-titkot** (ELTÉRÉS-jelölt döntés lesz): a
   gyorsítótár a szerverről bármikor újraépül, a piszkozat viszont mentetlen munka, ami a
   kijelentkezést is túl kell élje (l. `draft-encryption-design`, 8. szakasz).
@@ -827,21 +828,35 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
   `watermark.js`), tehát az élesítés ellenőrzőlistáján kell szerepelnie; a
   `rotate-sync-generations.js` a visszaállítási runbookba (egy mentésből visszaállított
   adatbázis után).
-- **🔶 F3b — kliens-szinkron + helyi tár — TERV EGYEZTETVE (2026-10-21), a kód még nincs.**
+- **🔶 F3b — kliens-szinkron + helyi tár — TERV EGYEZTETVE (2026-10-21); az F3b-0 kész.**
   Hat lépés, mindegyik külön commitra szánva, teszttel és mutáció-próbával. A motor és a tár
   SZEKCIÓ-FÜGGETLEN: egy szekció-leíró paraméterezi (végpont, tartalom-séma, AAD-név), és a
   tesztjei két szekcióval futnak, hogy egy rejtett, csak az idézetre szabott feltevés ne
   csúszhasson be. Erre ül rá a to-do E2EE-je (9.), és minden további szekció — a user elve: ami
   szekciótól független, az közös; ahol a jelentés tényleg eltér, ott `ELTÉRÉS`-komment.
-  - **F3b-0 — a tétlenség BÖNGÉSZŐ-szintű, és csak helyben zárol.** Ma a tétlenség-figyelés
-    laponként él (`contexts/auth.tsx`), a token viszont közös süti: ha egy másik lap használat
-    közben frissen tartja, a tétlen lap egy ÉRVÉNYES tokennel hívja a globális `/logout`-ot, és
-    minden eszközt kiléptet — a 6.5 „rejtett egybeesése" több nyitott lapnál már ma sem áll
-    (kódból levezetve; az első lépés az ezt reprodukáló teszt). Javítás: a lapok
-    `BroadcastChannel`-en megosztják az aktivitást (ritkítva), tétlen = MINDEN lap tétlen; a
-    tétlenségi ág a függő mentések után a piszkozat-kulcsot és az MK-t dobja el, `/logout`
-    NÉLKÜL. A token ekkorra lejárt, vagy pillanatokon belül lejár — a folytatáshoz mindkét
-    esetben jelszó kell. A kézi kijelentkezés marad globális.
+  - **✅ F3b-0 — a tétlenség BÖNGÉSZŐ-szintű, és csak helyben zár — KÉSZ (2026-10-22), NEM
+    élesítve.** A hiba MÉRVE: a tétlenség-figyelés laponként élt, a token viszont közös süti —
+    a reprodukáló teszt (`contexts/auth.test.tsx`, „Tétlenség több lappal": állapottartó
+    pótlék-szerver 15 perces tokennel és fiók-verzióval) a régi kódon BUKOTT: a tétlen lap a
+    másik lap által frissen tartott sütivel hívta a globális `/logout`-ot, és a telefon
+    munkamenete elveszett. A kontroll (egy lap) zöld volt — ott a lejárt token 401-je mentett.
+    A javítás két fele: (1) `browserActivity.ts` — a lapok `BroadcastChannel`-en szólnak a
+    valódi bemenetről, legfeljebb 30 s-onként, két éllel (az első azonnal, a sorozat vége
+    legkésőbb 30 s múlva — így a 15 perces döntés pontos). A bejövő időpont `unknown`: véges
+    szám kell, és legfeljebb „most" számít (egy `NaN` különben végleg kikapcsolná a zárolást).
+    A munkamenet indulása csak helyben indítja az órát — egy betöltés nem bizonyít jelenlétet,
+    és a saját, tétlenség utáni újratöltésünk különben a többi lap óráját is visszaállítaná.
+    (2) A `contexts/auth.tsx` tétlenségi ága (`signOutAfterIdle`) a kézi kijelentkezés közös
+    részéből épül: mentések → piszkozat-kulcs + MK → helyi munkamenet-vég → újratöltés,
+    `/logout` és „kiléptem"-jelzés NÉLKÜL (minden lap a közös órából maga dönt, és a saját
+    mentéseit maga várja meg). A felület a BELÉPŐ képernyőre kerül (a user döntése): a token
+    addigra lejárt — megújítás csak bemenetre jön —, a lock-képernyő tehát kétszer kérne
+    jelszót, a be nem iratkozott fióknak pedig nincs is ilyen. A kézi kijelentkezés marad
+    globális. A csatorna-nyitás (feature-detektálás + `unref`) harmadszor másolódott volna →
+    `broadcastChannel.ts`. Mutáció-próba: 20 mutáns, 19 a saját tesztjén bukott, egy ekvivalens
+    (a `typeof` az időponton — futáskor a `Number.isFinite` is kiszűri a nem-számot); a
+    frontend-kapusor zöld (569 teszt). A háttérbe tett / lefagyasztott lap zárolása külön lépés
+    (F4-előfeltétel, 11.).
   - **F3b-1 — eszköz-titok (backend, 6.5 O6).** `POST /devices/secret {deviceId}`: 32 véletlen
     bájt eszközönként, atomi születéssel (a `draftKey`-minta); minden hívás 7 nappal kitolja a
     lejárati NAPOT. A titkok a felhasználó-dokumentumon élnek, mert a `/logout` UGYANABBAN az
@@ -892,7 +907,11 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
     lap-visszatéréskor, másik lap jelzésére, és látható lapon percenként; rejtett lapon soha. A
     háttér-szinkron nem villan: üres deltánál a tár ugyanazt a pillanatképet adja (nincs
     újrarajzolás — teszt render-számlálóval), változáskor csak az érintett kártya frissül; húzás
-    és nyitott szerkesztő alatt a távoli változás vár. Visszafejtés a főszálon, WebCrypto-val
+    és nyitott szerkesztő alatt a távoli változás vár. ⚠ A háttér-szinkron nem keltheti az
+    AKTIVITÁS látszatát: az F3b-0 óta a tétlenség böngésző-szintű, tehát egy hamis
+    bemenet-esemény MINDEN lapot nyitva tartana. A tétlenség órája ezért csak valódi bemenetre
+    lép, a szinkron okozta esemény nem számít - teszt + fej nélküli Chrome. Visszafejtés a
+    főszálon, WebCrypto-val
     (4×-en ~2,4× gyorsabb a @noble-nél, 6.2 C; ugyanaz a formátum két implementációval →
     kereszt-teszt); ha egy lap feldolgozása 4×-en 50 ms fölött tart, az F3c Workerébe költözik.
     `persist()` egyszer, az első teljes szinkron után (D8).
@@ -1004,7 +1023,8 @@ változik.
   állít E2EE-t, amikor minden szekciója titkosítva áll. Ára: az élesítés később jön.
 - **HTTPS** — ingyenes aldomain + Let's Encrypt DNS-01 (eldöntve, 2.; bármikor,
   párhuzamosan).
-- **F4 — élesítés:** F1 + F3 + a to-do E2EE + HTTPS + az **automatikus zárolás** (6.3) megléte után;
+- **F4 — élesítés:** F1 + F3 + a to-do E2EE + HTTPS + az **automatikus zárolás** TELJES alakja
+  (6.3 — a háttérbe tett és a lefagyasztott lapra is, l. 11.) megléte után;
   globális kiléptetés + a saját (kicsi) adat migrációja: tiszta újraregisztráció VAGY egyszeri
   kliens-oldali migráció.
 
@@ -1025,8 +1045,15 @@ változik.
 - ⬜ Bundle-hatás: `hash-wasm` mérete (a valibot/@noble mérés-mintája szerint).
 - ⬜ Migráció F4-nél: újraregisztráció vs. kliens-oldali migráció.
 - ⬜ Termék előtt újranézni: helyreállító kulcs hiánya (jelszóvesztés = teljes adatvesztés).
-- ⬜ Az automatikus zárolás: az MK eldobása a lap lefagyasztásakor (Chrome `freeze`) — az
-  F4 előtt, az Android háttér-viselkedésének mérése után (6.3).
+- ⬜ **F4-ELŐFELTÉTEL — a zárolás a háttérbe tett és a lefagyasztott lapon** (6.3; a
+  user kérése 2026-10-21: „majd megcsináljuk, ha ott tartunk"): (1) a lap visszatérésekor
+  (`visibilitychange`/`resume`) a tartalom ELŐTT fut le a 15 perces szabály; (2) a
+  lefagyasztáskor (Chrome `freeze`) az MK eldobása — az Android háttér-viselkedésének mérése
+  után. Az F3b-0 óta a szabály a lapok KÖZÖS órájával dolgozik: egy lefagyasztott lap a többiek
+  aktivitás-jelzéseit közben nem dolgozta fel, tehát visszatéréskor a nézete elavult lehet — a
+  döntés előtt a többi lap állását meg kell várni vagy kérdezni. Hogy a böngésző a lefagyasztás
+  alatt érkezett csatorna-üzeneteket visszatéréskor kézbesíti-e, és a `resume` előtt vagy után:
+  mérendő.
 - ⏳ F3: a maradék telefonos mérés (50 000 idézet + 10 000 jegyzet, 6.7) — az F3b-5-ben. A D5
   újranézve (2026-10-05); a mobilnetes hálózati mérés opcionális (6.7).
 - ⏭ Később (a user kérése, 2026-10-21): **visszaállítás a helyi ép példányból** — ha egy elem
