@@ -96,6 +96,31 @@ const Users = mongoose.model("Users", new Schema({
     draftKey: {
         type: String
     },
+    /* AZ ESZKÖZ-TITKOK (l. src/deviceSecrets.js): a helyi, titkosított gyorsítótár kulcsának
+       szerver-oldali fele, eszközönként egy (E2EE.md 6.5 O6). A kulcs a kliens eszköz-azonosítója,
+       az érték a titok BORSOZVA (e2ee/pepper.js), a lejárati NAP, és hogy az eszköz VISSZATÉRŐ-e (legalább két
+       nappal az első napja után is hívott — a plafon előbb az egynaposakat szorítja ki).
+
+       A FELHASZNÁLÓ-DOKUMENTUMON él, nem külön gyűjteményben: a kijelentkezés UGYANABBAN az atomi
+       írásban törli mindet, amelyikben a tokenVersion-t növeli (controllers/Users/logout.js).
+       Két gyűjteményhez két írás kellene, tranzakció pedig nincs (MÉRVE) — egy közbeeső összeomlás
+       titkot hagyhatna életben egy „mindenhonnan" kijelentkezett fiókon.
+
+       MAP, mint a `changes`: a kulcs adatból jön. Nem `required`, alapértéke sincs: lustán
+       születik, az első eszköz-titok-kérésnél.
+
+       A belső mezőkön SZÁNDÉKOSAN nincs `required`: a Mongoose az `updateOne`-nál nem futtat
+       validátort, tehát az védelmet csak ígérne. A fél-bejegyzés (titok nélküli lejárat) ellen a
+       deviceSecrets.js feltételes írásai védenek, teszttel. Az `_id: false` azért kell, mert a
+       Mongoose különben minden bejegyzésnek saját azonosítót gyártana. */
+    deviceSecrets: {
+        type: Map,
+        of: new Schema({
+            secret: {type: String},
+            expiresDay: {type: Number},
+            returning: {type: Boolean},
+        }, {_id: false}),
+    },
     /* AZ E2EE-BEIRATKOZÁS mezői — a végpontok közötti titkosítás kulcs-hierarchiája
        (l. frontend e2ee/masterKey.ts, backend e2ee/enrollment.js). A `wrappedMk` a
        jelszóból származtatott kulccsal becsomagolt mesterkulcs, a szerveren még egyszer

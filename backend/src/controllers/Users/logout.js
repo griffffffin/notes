@@ -36,7 +36,14 @@ const {clearTokenCookie} = require("../../tokenCookie");
    használható fegyver lenne bárki kezében, hitelesítés nélkül. */
 module.exports = router.post("/", async (request, response) => {
     try {
-        await Users.updateOne({_id: request.userId}, {$inc: {tokenVersion: 1}});
+        /* AZ ESZKÖZ-TITKOK UGYANEBBEN AZ ÍRÁSBAN törlődnek (l. deviceSecrets.js): a kijelentkezés
+           mindenhonnan szól, tehát minden eszköz helyi gyorsítótárának is kriptográfiailag halottá kell
+           válnia. Egy írás, mert tranzakció nincs: két külön írás között egy összeomlás titkot hagyhatna
+           életben a már visszavont munkamenetek mellett. A fordított versenyt — egy épp futó eszköz-titok-
+           kérés a kijelentkezés UTÁN írna vissza — az ottani írás munkamenet-feltétele zárja
+           (deviceSecrets.js sameSession). A `deviceSecrets` útvonal a sémában van (models/users.js): a
+           sémán kívüli mező `$unset`-jét a Mongoose némán eldobná (MÉRVE). */
+        await Users.updateOne({_id: request.userId}, {$inc: {tokenVersion: 1}, $unset: {deviceSecrets: ""}});
         /* A SÜTIT IS ELDOBJUK. A verzió növelése önmagában elég ahhoz, hogy a token
            HASZNÁLHATATLAN legyen — de ha a süti a böngészőben maradna, minden
            további kérés vinné magával, és 401-et kapna: a felület kijelentkezettnek

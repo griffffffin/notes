@@ -8,6 +8,7 @@ const {serializePerUser} = require("./userLock");
 const {validateTodoBody, validateCategoryFilter, validateColorFilter} = require("./middleware/validateTodo");
 const {validateQuoteBody} = require("./middleware/validateQuote");
 const {validateSyncBody} = require("./middleware/validateSync");
+const {validateDeviceSecretBody} = require("./middleware/validateDevice");
 const concurrencyLimit = require("./middleware/concurrencyLimit");
 const validateCredentials = require("./middleware/validateCredentials");
 const validateClientError = require("./middleware/validateClientError");
@@ -29,6 +30,7 @@ const usersLogout = require("./controllers/Users/logout");
 const usersMe = require("./controllers/Users/me");
 const clientError = require("./controllers/clientError");
 const draftsKey = require("./controllers/Drafts/key");
+const devicesSecret = require("./controllers/Devices/secret");
 
 const todosCreate = require("./controllers/Todos/create");
 
@@ -158,8 +160,8 @@ router.use("/me", usersMe);
    a tokennel érhető el, amit épp meg akarunk szüntetni.
 
    Nincs korlátozva (rateLimit), mert nem publikus és nem drága: egy hitelesített
-   kérés, egyetlen $inc. Aki vissza tud élni vele, az kizárólag saját magát tudja
-   kiléptetni. */
+   kérés, egyetlen írás (a verzió $inc-je és az eszköz-titkok törlése együtt). Aki
+   vissza tud élni vele, az kizárólag saját magát tudja kiléptetni. */
 router.use("/logout", usersLogout);
 
 /* A piszkozat-titkosítás kulcsa. Az auth MÖGÖTT, mert a kulcsot a TOKENBŐL vett
@@ -169,6 +171,25 @@ router.use("/logout", usersLogout);
    Szekciótól független, mint a /refresh: a piszkozat minden szekció szerkesztőjét
    szolgálja, ezért nem kerül a /to-dos vagy a /quotes névtér alá. */
 router.use("/drafts/key", draftsKey);
+
+/* AZ ESZKÖZ-TITOK (l. deviceSecrets.js) — a helyi, titkosított gyorsítótár kulcsának szerver-oldali
+   fele, eszközönként. Az auth MÖGÖTT: a titkot a tokenből vett felhasználónak adjuk, és a munkamenet
+   verziójára (request.tokenVersion) feltételesen írunk. Szekciótól független, mint a /drafts/key.
+
+   SOROSÍTVA (serializePerUser): a fiókonkénti plafon döntése a teljes térképet olvassa, és csak utána
+   ír — két párhuzamos új eszköz különben ugyanazt a térképet látná, és együtt túllépnék a plafont.
+
+   KORLÁTOZVA fiókonként, saját vödörben (a művelet természetéhez szabva, mint az írásoknál). A kliens
+   feloldáskor kéri a titkot (E2EE.md 6.6 F3b-2), tehát a jogos használat ennek töredéke; a keret egy
+   ellopott tokent fog meg, ami születéseket pörgetne (mindegyik egy írás és egy bors-művelet). A 429 a
+   kliensnek nem végzetes: a helyi tár nélkül, memóriában dolgozik tovább (E2EE.md 6.5). */
+const deviceSecretRateLimit = rateLimit({
+    windowMs: 10 * 60 * 1000,
+    max: 60,
+    message: "Túl sok eszköz-kérés rövid idő alatt. Próbáld újra kicsit később.",
+    keyOf: (request) => request.userId,
+});
+router.use("/devices/secret", deviceSecretRateLimit, validateDeviceSecretBody, serializePerUser, devicesSecret);
 
 /* A to-do minden végpontja a /to-dos névtér alatt — így a további szekciók
    (pl. /quotes) ütközés nélkül kapják a saját "create", "id", "update"

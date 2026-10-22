@@ -31,6 +31,11 @@
    megoldás kell (egyedi index a {user, order} páron, vagy sorszám nélküli,
    tört-rangsoros rendezés).
 
+   A ZÁR MÁSIK HASZNÁLÓJA: AZ ESZKÖZ-TITOK (deviceSecrets.js). Ott is olvasás utáni
+   írás áll: a fiókonkénti plafon döntéséhez a teljes térképet kell látni. Ugyanez a
+   lánc sorosítja — a felhasználó-dokumentum más mezőjén dolgozik, mint a sorszám-
+   műveletek, tehát egymást csak várakoztatják, elrontani nem tudják.
+
    MIÉRT NEM SZŰK KERESZTMETSZET. A zár FELHASZNÁLÓNKÉNT külön: két különböző
    felhasználó műveletei továbbra is párhuzamosak. Egy felhasználónak pedig
    nincs is értelme egyszerre két sorrend-változtatást kérnie — a felület egy

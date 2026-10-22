@@ -25,6 +25,8 @@ function fullUserDoc(pepperedWrappedMk) {
         name: "owner",
         password: "$2b$11$THIS_IS_A_BCRYPT_HASH_NEVER_EXPORT",
         draftKey: "DRAFT_SECRET_NEVER_EXPORT",
+        // Az eszköz-titkok (deviceSecrets.js) — borsozva, de a mentésbe akkor sem valók.
+        deviceSecrets: {["A".repeat(21) + "A"]: {secret: "pepper1.DEVICE_SECRET_NEVER_EXPORT", expiresDay: 20000}},
         tokenVersion: 3,
         wrappedMk: pepperedWrappedMk,
         kdfSalt: GOLDEN.kdfSalt,
@@ -50,6 +52,7 @@ test("SZIVÁRGÁS-KAPU: a rekord PONTOSAN a három mező, titok nélkül", () =>
     const serialized = JSON.stringify(record);
     assert.ok(!serialized.includes("BCRYPT_HASH"), "a jelszó-hash nem szivároghat a mentésbe");
     assert.ok(!serialized.includes("DRAFT_SECRET"), "a draftKey nem szivároghat a mentésbe");
+    assert.ok(!serialized.includes("DEVICE_SECRET"), "az eszköz-titkok nem szivároghatnak a mentésbe");
     assert.ok(!serialized.includes("tokenVersion"));
     assert.ok(!serialized.includes("secretExtra"));
 });

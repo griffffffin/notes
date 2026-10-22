@@ -24,6 +24,7 @@ const notFound = require("./middleware/notFound");
 const sameOrigin = require("./middleware/sameOrigin");
 const {permissionsPolicy} = require("./middleware/permissionsPolicy");
 const {flushOnShutdown} = require("./counterWatermark");
+const {scheduleDeviceSecretSweep} = require("./deviceSecrets");
 // A CORS beállítása — a szinkron fejlécével együtt (corsOptions.js).
 const {corsOptions} = require("./corsOptions");
 
@@ -122,7 +123,16 @@ app.use(noStore);
    jelszót parse-hibánál és elérhetetlen hosztnál sem írja ki; a redaktor a nem
    mért utakra és a jövőbeli verziókra szól. */
 mongoose.connect(env.DATABASE)
-    .then(() => logInfo("Az adatbázis-kapcsolat él."))
+    .then(() => {
+        logInfo("Az adatbázis-kapcsolat él.");
+        /* A lejárt eszköz-titkok napi söprése — a kapcsolat UTÁN indul, hogy az első futás ne a
+           Mongoose kapcsolódás előtti pufferében várjon (az indoklás: deviceSecrets.js). Minden
+           futás egy sort ír: ha a sor elmarad, a söprés áll, nem csak „nem volt mit törölni". */
+        scheduleDeviceSecretSweep({
+            onDone: (removed) => logInfo(`Eszköz-titok-söprés: ${removed} lejárt titok törölve.`),
+            onError: (error) => logError("Eszköz-titok-söprés", error),
+        });
+    })
     .catch((error) => logError("Adatbázis-kapcsolat", error));
 
 /* Életjel a monitorozásnak. SZÁNDÉKOSAN hitelesítés nélküli: épp akkor kell

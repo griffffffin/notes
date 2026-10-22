@@ -11,8 +11,8 @@
    E2EE.md 3.)
 
    SEBÉSZI WHITELIST. Pontosan három mező megy ki, explicit felsorolással — a `password`
-   (hash), a `draftKey` (maga a piszkozat-titok!), a `tokenVersion`, a `name` és a `createdAt`
-   SOHA. Nem a nyers user-dokumentumot szűrjük (az tömeges-értékadás volna, CLAUDE.md), hanem
+   (hash), a `draftKey` (maga a piszkozat-titok!), a `deviceSecrets` (az eszköz-titkok), a
+   `tokenVersion`, a `name` és a `createdAt` SOHA. Nem a nyers user-dokumentumot szűrjük (az tömeges-értékadás volna, CLAUDE.md), hanem
    a három mezőt vesszük ki név szerint. A kaput az exportEnrollment.test.js szivárgás-tesztje
    őrzi (alakra illesztve, mint a szerver-vakság session.test.js-e).
 

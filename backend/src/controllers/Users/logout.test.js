@@ -46,7 +46,7 @@ const post = (id, body = {}) =>
 
 test.beforeEach(() => { updates = []; updateFails = false; });
 
-test("a tárolt verziót EGGYEL növeli, atomi $inc-cel", async () => {
+test("a tárolt verziót EGGYEL növeli, atomi $inc-cel — és UGYANEBBEN az írásban törli az eszköz-titkokat", async () => {
     const response = await post(USER);
 
     assert.strictEqual(response.status, 200);
@@ -55,8 +55,15 @@ test("a tárolt verziót EGGYEL növeli, atomi $inc-cel", async () => {
        `$set: {tokenVersion: 1}` ugyanígy zöld volna egy "történt írás" tesztnél,
        közben viszont a MÁSODIK kijelentkezés már nem változtatna semmin — a
        korábbi tokenek feltámadnának. Az "olvasd ki, adj hozzá, írd vissza" alak
-       pedig két párhuzamos kijelentkezésnél veszítene el egy növelést, némán. */
-    assert.deepStrictEqual(updates[0].update, {$inc: {tokenVersion: 1}});
+       pedig két párhuzamos kijelentkezésnél veszítene el egy növelést, némán.
+
+       Az eszköz-titkok törlése (deviceSecrets.js) EBBEN az egy írásban kell legyen:
+       külön írásként egy közbeeső összeomlás titkot hagyna életben a visszavont
+       munkamenetek mellett, és a „mindenhonnan" kijelentkezett eszközök lemezén
+       maradt gyorsítótár nem halna meg. Hogy a `deviceSecrets` útvonal a sémában
+       van (különben a Mongoose a `$unset`-et némán eldobná), azt a
+       models/users.test.js őrzi. */
+    assert.deepStrictEqual(updates[0].update, {$inc: {tokenVersion: 1}, $unset: {deviceSecrets: ""}});
 });
 
 test("a TOKENBŐL veszi a fiókot, nem a kérés törzséből", async () => {
