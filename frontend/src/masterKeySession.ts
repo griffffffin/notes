@@ -22,6 +22,7 @@
    akad meg. */
 
 import {useEffect, useState, useSyncExternalStore} from "react";
+import {openBroadcastChannel} from "./broadcastChannel";
 import {base64ToBytes, bytesToBase64} from "./e2ee/base64";
 import {deriveKek, generateMasterKey, generateSalt, unwrapMasterKey, wrapMasterKey}
     from "./e2ee/masterKey";
@@ -92,18 +93,9 @@ export function clearMasterKey(): void {
 
 type ChannelMessage = {type: "request"} | {type: "provide"; mk: string};
 
-/* Feature-detektálás: ahol a BroadcastChannel nem elérhető (régi böngésző), a megosztás
-   egyszerűen kimarad — a lap a lock-képernyőre esik vissza, nem hibázik. */
-const channel: BroadcastChannel | null =
-    typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("e2ee-master-key");
-/* A Node-beli (teszt) BroadcastChannel életben tartaná az eseményhurkot; ha van `unref`,
-   elengedjük. A böngésző típusa ezt a metódust nem ismeri, ezért `unknown`-on át, VALÓDI
-   futásidejű ellenőrzéssel nyúlunk hozzá (nincs `as`; a létezést a `typeof` dönti el). */
-if (channel) {
-    const candidate: unknown = channel;
-    if (typeof candidate === "object" && candidate !== null && "unref" in candidate
-        && typeof candidate.unref === "function") candidate.unref();
-}
+/* Ahol a BroadcastChannel nem elérhető (régi böngésző), a megosztás egyszerűen kimarad — a
+   lap a lock-képernyőre esik vissza, nem hibázik (l. broadcastChannel.ts). */
+const channel = openBroadcastChannel("e2ee-master-key");
 
 /* AZ ÜZENET KÍVÜLRŐL JÖN (másik lap), ezért `unknown` — még ha a mi kódunk küldi is, egy
    XSS a mi originünkön hamis alakot posztolhatna. Valódi futásidejű ellenőrzés szűkíti,

@@ -21,16 +21,11 @@
    kulcsot osztja meg (request/provide), ez a munkamenet végét jelzi — két külön természetű
    üzenet, két külön néven, hogy ne keveredjenek. */
 
-const channel: BroadcastChannel | null =
-    typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("notes-session");
-/* A Node-beli (teszt) BroadcastChannel életben tartaná az eseményhurkot; ha van `unref`,
-   elengedjük. A böngésző típusa ezt nem ismeri, ezért `unknown`-on át, VALÓDI futásidejű
-   ellenőrzéssel nyúlunk hozzá (nincs `as`; a létezést a `typeof` dönti el — l. CLAUDE.md). */
-if (channel) {
-    const candidate: unknown = channel;
-    if (typeof candidate === "object" && candidate !== null && "unref" in candidate
-        && typeof candidate.unref === "function") candidate.unref();
-}
+import {openBroadcastChannel} from "./broadcastChannel";
+
+/* Ahol a BroadcastChannel nem elérhető (régi böngésző), a jelzés kimarad: a többi lap a
+   következő szerverkérésénél kap 401-et, és akkor lép ki (l. broadcastChannel.ts). */
+const channel = openBroadcastChannel("notes-session");
 
 /* A JELZÉS KÍVÜLRŐL JÖN (másik lap), ezért `unknown` — még ha a mi kódunk küldi is, egy XSS
    a mi originünkön hamis alakot posztolhatna. Valódi futásidejű ellenőrzés, mielőtt hatna. */
