@@ -19,11 +19,17 @@
    és semmi nem jelezné, mert a felület pontosan ugyanúgy viselkedne. A viszonyt
    ezért teszt is őrzi (idle.test.ts).
 
+   A KÉT ÓRA NEM UGYANAZT MÉRI, és ez rendben van: az autosave a SZERKESZTŐ lapjának
+   tétlenségét, a kijelentkezés a BÖNGÉSZŐÉT (egyik lapon sincs bemenet —
+   browserActivity.ts). Egy lap tétlensége viszont mindig legalább akkora, mint a
+   böngészőé, tehát a fenti sorrend ettől nem fordulhat meg.
+
    Az IDLE_LOGOUT_MS ezen felül a token szerveroldali élettartamával is egyezik
    (backend/src/token.js: 15m): így a felület és a token egyszerre jár le, nem
    fordulhat elő, hogy a képernyő kijelentkezettnek látszik, miközben a lemásolt
-   süti a szerveren még működik. Az a kötés két CSOMAG között van, tehát azt csak
-   komment tartja — ha ez az érték változik, a backendét is állítani kell. */
+   süti a szerveren még működik. A két CSOMAG közti kötést a
+   backend/src/frontendContract.test.js őrzi — ha ez az érték változik, a backendét
+   is állítani kell, különben az a teszt bukik. */
 
 /* Az `as const` itt nem formaság: nélküle a lista típusa `string[]` lenne, vele
    a hat KONKRÉT eseménynév. A haszna a felhasználási helyen (contexts/auth.tsx)
@@ -31,7 +37,8 @@
    egy elgépelt "mousemoove" fordításkor bukik, nem csendben soha nem tüzelve. */
 export const ACTIVITY_EVENTS = ["mousemove", "mousedown", "keydown", "scroll", "touchstart", "wheel"] as const;
 
-// Ennyi tétlenség után jelentkeztet ki az auth (contexts/auth.tsx).
+/* Ennyi BÖNGÉSZŐ-szintű tétlenség (egyik lapon sincs bemenet) után jelentkeztet ki az
+   auth — csak HELYBEN, a szerver hívása nélkül (contexts/auth.tsx, signOutAfterIdle). */
 export const IDLE_LOGOUT_MS = 15 * 60 * 1000;
 
 // Ennyi tétlenség után ment magától a szerkesztő — szándékosan hamarabb.

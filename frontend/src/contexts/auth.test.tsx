@@ -1,6 +1,7 @@
 import {act, render, screen, waitFor} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axios from "axios";
+import type {AxiosResponse} from "axios";
 import {useState} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {AuthProvider} from "./auth";
@@ -9,10 +10,12 @@ import {axiosResponse} from "../test/axiosResponse";
 import {ENDPOINTS} from "../endpoints";
 import {sessionSchema, quoteListSchema} from "../types/api";
 import {parseResponse} from "../contractFault";
-import {ACTIVITY_EVENTS} from "../idle";
+import {ACTIVITY_EVENTS, IDLE_LOGOUT_MS} from "../idle";
 import {registerPendingSave} from "../pendingSave";
 import {hasDraftKey} from "../draftCrypto";
 import {reloadToRoot} from "../reload";
+import {lastBrowserActivity, noteActivity, restartActivityClock} from "../browserActivity";
+import {until} from "../test/realTime";
 
 /* Az axios AUTOMOCKOLVA: a modul minden exportja kémmé válik, tehát valódi
    hálózat nincs, de az AuthProvider (és benne a handleAxios) a maga teljes
@@ -65,6 +68,19 @@ vi.mock(import("../masterKeySession"), async (importOriginal) => ({
     clearMasterKey,
 }));
 
+/* A BÖNGÉSZŐ-SZINTŰ AKTIVITÁS valódi marad — a lapok közti csatornája is (a „másik lapot"
+   egy második, azonos nevű csatorna játssza) —, de a két belépési pontja kém, a valódi
+   működéssel: így ellenőrizhető, MELYIKET hívja a munkamenet indulása — a helyi órát
+   indítót, vagy a többi lapnak szólót (l. browserActivity.ts). */
+vi.mock(import("../browserActivity"), async (importOriginal) => {
+    const actual = await importOriginal();
+    return {
+        ...actual,
+        noteActivity: vi.fn(actual.noteActivity),
+        restartActivityClock: vi.fn(actual.restartActivityClock),
+    };
+});
+
 const postSpy = () => vi.mocked(axios.post);
 
 /* A MUNKAMENET, ahogy a szerver leírja. Token SEHOL nem szerepel a tesztekben
@@ -72,6 +88,12 @@ const postSpy = () => vi.mocked(axios.post);
    a backend session.test.js őrzi). A felület számára a munkamenet ennyi: egy név,
    ami megérkezett. */
 const SESSION = {name: "anna"};
+
+/* A PISZKOZAT-KULCS, ahogy a szerver adja (/drafts/key): 32 bájt base64-ben. A próba a
+   SAJÁT ÚTJÁN kapja meg — a bejelentkezés után az AuthProvider lekéri. Kézzel beállítani
+   nem lehetne: az új munkamenet kezdetén a kód SZÁNDÉKOSAN eldobja a memóriában talált
+   (előző fiókhoz tartozó) kulcsot. */
+const DRAFT_KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(5)));
 
 /* A JELENTÉS TÖRZSÉBŐL a végpont — VALÓDI vizsgálattal, nem `as`-szal.
 
@@ -148,6 +170,8 @@ beforeEach(() => {
     remoteLogout.broadcastLogout.mockClear();
     remoteLogout.reset();
     clearMasterKey.mockClear();
+    vi.mocked(noteActivity).mockClear();
+    vi.mocked(restartActivityClock).mockClear();
     /* AZ ALAPÁLLAPOT: KIJELENTKEZETT, DE MÁR TUDOTT. A provider minden induláskor
        megkérdezi a szervert (POST /me) — a tesztek nagy része kijelentkezve indul,
        és a "belépés" gombbal lép be, ezért a /me alapból 401-et ad.
@@ -571,6 +595,254 @@ describe("Tétlenségi kijelentkezés", () => {
     });
 });
 
+/* TÉTLENSÉG TÖBB LAPPAL — a tétlen lap nem léptethet ki MINDENHONNAN (F3b-0, 2026-10-21).
+
+   A HIBA, amit ez a blokk első tesztje reprodukált (a javítás előtti kódon BUKOTT): a
+   tétlenség-figyelés LAPONKÉNT élt (a lap saját eseményeiből), a munkamenet viszont a
+   böngésző KÖZÖS sütije. Ha egy MÁSIK lap használat közben megújította a sütit, a tétlen lap
+   15 perc után egy ÉRVÉNYES tokennel hívta a /logout-ot — az pedig a FIÓK minden
+   munkamenetét visszavonja (backend controllers/Users/logout.js), a telefonét is. Egyetlen
+   lapnál ez azért nem jött elő, mert a token addigra lejárt, és a szerver 401-et adott (l. a
+   kontrollt) — rejtett egybeesés volt.
+
+   A JAVÍTÁS KÉT FÉLE, és mindkettőnek külön teszt jár: a tétlenség a BÖNGÉSZŐÉ (a lapok
+   megosztják az aktivitást, browserActivity.ts), és a tétlenségi kijelentkezés csak HELYI
+   (nem hív /logout-ot — contexts/auth.tsx, signOutAfterIdle).
+
+   A PÓTLÉK ITT ÁLLAPOTOT TART, nem csak válaszol: a hiba épp abból állt, hogy a token
+   érvényessége és a lap tétlenség-órája elvált egymástól. Ezt csak olyan szerver mutatja
+   meg, amelyik a lejáratot és a visszavonást a backend szabályai szerint vezeti. */
+function sessionServer() {
+    /* A token élettartama a backendé (src/token.js: 15m). A kliens tétlenségi határával
+       EGYEZIK, és ezt a backend/src/frontendContract.test.js őrzi — ezért vehetjük innen. */
+    const tokenLifetime = IDLE_LOGOUT_MS;
+    // A fiók munkamenet-verziója (models/users.js, tokenVersion): a /logout ezt növeli.
+    let accountVersion = 0;
+    type Token = {version: number; expiresAt: number};
+    const issue = (): Token => ({version: accountVersion, expiresAt: Date.now() + tokenLifetime});
+    /* A middleware/auth.js szabálya: a verzió stimmel, és a token nem járt le. (A
+       jsonwebtoken a `most >= lejárat` pillanattól utasít el — innen a szigorú `<`.) */
+    const accepts = (token: Token | null): boolean =>
+        token !== null && token.version === accountVersion && Date.now() < token.expiresAt;
+    // A BÖNGÉSZŐ SÜTIJE: egy van, és minden lap ezt küldi — a tétlenség-óra viszont laponkénti.
+    let browserCookie: Token | null = null;
+
+    /* A böngésző kérése, bármelyik lapjáé. A munkamenet-végpontok a backend szerint
+       válaszolnak, a többi végpont a fájl alapértelmezését követi (l. a beforeEach-et). */
+    const answer = (url: unknown): Promise<AxiosResponse<unknown>> => {
+        if (isEndpoint(url, ENDPOINTS.logout)) {
+            if (!accepts(browserCookie)) return Promise.reject(unauthorized());
+            accountVersion += 1;
+            browserCookie = null;
+            return Promise.resolve(axiosResponse("Kijelentkezve."));
+        }
+        if (isEndpoint(url, ENDPOINTS.refresh)) {
+            if (!accepts(browserCookie)) return Promise.reject(unauthorized());
+            browserCookie = issue();
+            return Promise.resolve(axiosResponse(SESSION));
+        }
+        if (isEndpoint(url, ENDPOINTS.me))
+            return accepts(browserCookie)
+                ? Promise.resolve(axiosResponse(SESSION))
+                : Promise.reject(unauthorized());
+        if (isEndpoint(url, ENDPOINTS.draftKey))
+            return accepts(browserCookie)
+                ? Promise.resolve(axiosResponse(DRAFT_KEY))
+                : Promise.reject(unauthorized());
+        return Promise.resolve(axiosResponse(SESSION));
+    };
+
+    return {
+        answer,
+        // A POST /login hatása: a szerver a friss tokent a böngésző sütijébe teszi.
+        signIn: () => { browserCookie = issue(); },
+        // Egy MÁSIK eszköz (pl. a telefon) belépése: a fiók ugyanaz, a token a sajátja.
+        signInElsewhere: issue,
+        accepts,
+        browserCookie: () => browserCookie,
+    };
+}
+
+describe("Tétlenség több lappal: a tétlen lap nem léptethet ki mindenhonnan (F3b-0)", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    const MINUTE = 60 * 1000;
+
+    /* A LAP BELÉP: a szerver sütit ad (ezt a valódi belépő űrlap POST /login-ja tenné), a
+       felület pedig tudomást vesz róla. Az idővonal innen indul. */
+    async function signIn(server: ReturnType<typeof sessionServer>) {
+        postSpy().mockImplementation((url) => server.answer(url));
+        renderAuth();
+        server.signIn();
+        await act(async () => {
+            screen.getByText("belépés").click();
+        });
+        expect(screen.getByTestId("belepett")).toHaveTextContent("true");
+    }
+
+    /* AZ IDŐVONAL PERCBEN, a belépéstől mérve — így a lépések a teszt szövegében
+       olvashatók („a 13. percben a másik lap megújít"). Az aszinkron tekerés a percek
+       közti promise-láncokat is lefuttatja (a kijelentkezés több lépcsőben megy). */
+    function timeline() {
+        let elapsed = 0;
+        return async (minute: number) => {
+            await act(async () => { await vi.advanceTimersByTimeAsync(minute * MINUTE - elapsed); });
+            elapsed = minute * MINUTE;
+        };
+    }
+
+    it("egy MÁSIK lap használat közben frissen tartja a sütit — a tétlen lap ettől NEM vonhatja vissza a fiók munkameneteit", async () => {
+        const server = sessionServer();
+        await signIn(server);
+        const at = timeline();
+        /* A MÁSIK LAP használat közben 5 percenként megújít (REFRESH_EVERY_MS): ugyanazt a
+           kérést küldi, ugyanazzal a sütivel. A lapok közti csatornán itt SZÁNDÉKOSAN nem
+           szól — mint a javítás előtt, vagy ahol nincs BroadcastChannel. Ez a teszt tehát azt
+           őrzi, hogy a tétlenségi ág akkor se vonjon vissza semmit, ha a lap a másik lapról
+           nem tud; hogy a jelzését HALLJA, azt a „másik lap aktivitása" teszt őrzi. */
+        const otherTabRefreshes = () => server.answer(ENDPOINTS.refresh);
+
+        await at(3);
+        await otherTabRefreshes();
+        await at(8);
+        await otherTabRefreshes();
+        await at(10);
+        const phone = server.signInElsewhere();
+        await at(13);
+        await otherTabRefreshes();
+        // Ez a lap a 15. percben éri el a tétlenségi határt; a 16. percre minden lefutott.
+        await at(16);
+
+        expect(screen.getByTestId("belepett"), "a tétlenségi ág le sem futott — a teszt vak volna")
+            .toHaveTextContent("false");
+        expect(server.accepts(phone),
+            "a tétlen lap a másik lap által frissen tartott, ÉRVÉNYES sütivel visszavonta a fiók " +
+            "MINDEN munkamenetét — a telefonét is").toBe(true);
+        expect(server.accepts(server.browserCookie()),
+            "a másik, használatban lévő lap munkamenete is elveszett").toBe(true);
+    });
+
+    it("egyetlen tétlen lap sem vonja vissza a fiók munkameneteit (kontroll)", async () => {
+        /* A KONTROLL azt mutatja, hogy a pótlék-szerver nem „gyártja" a hibát: ugyanez a
+           szerver egyetlen lappal NEM von vissza semmit. A javítás előtt azért, mert a token a
+           tétlenségi határon már lejárt, és a /logout 401-et kapott — egy egybeesésen múlt;
+           azóta azért, mert a tétlenség nem hív /logout-ot. */
+        const server = sessionServer();
+        await signIn(server);
+        const at = timeline();
+
+        await at(10);
+        const phone = server.signInElsewhere();
+        await at(16);
+
+        expect(screen.getByTestId("belepett"), "a tétlenségi ág le sem futott — a teszt vak volna")
+            .toHaveTextContent("false");
+        expect(server.accepts(phone), "a telefon munkamenete elveszett").toBe(true);
+    });
+
+    it("egy MÁSIK lap aktivitása itt is számít: a lap a böngésző UTOLSÓ aktivitásától számított negyed óráig bent marad", async () => {
+        const server = sessionServer();
+        await signIn(server);
+        const at = timeline();
+        // A másik lap csatornája — azonos nevű, mint a browserActivity.ts-é.
+        const otherTab = new BroadcastChannel("notes-activity");
+        try {
+            await at(10);
+            /* A MÁSIK LAPON DOLGOZNAK: szól a lapok közti csatornán, és megújítja a közös
+               sütit. Az üzenet a valódi eseményhurkon jön, ezért valódi idővel várjuk meg. */
+            const otherTabActiveAt = Date.now();
+            otherTab.postMessage({type: "activity", at: otherTabActiveAt});
+            await until(() => lastBrowserActivity() === otherTabActiveAt);
+            await server.answer(ENDPOINTS.refresh);
+
+            // 14 perccel a másik lap aktivitása után — ez a lap 24 perce tétlen, mégis bent van.
+            await at(24);
+            expect(screen.getByTestId("belepett"),
+                "a lap a SAJÁT tétlenségét mérte, a böngészőét nem").toHaveTextContent("true");
+            // 16 perccel utána a böngésző is tétlen: kilép.
+            await at(26);
+            expect(screen.getByTestId("belepett")).toHaveTextContent("false");
+        } finally {
+            otherTab.close();
+        }
+    });
+
+    /* A TÉTLENSÉGI ÁG MINDEN KÖTELESSÉGE egy idővonalon — a kézi kijelentkezés tesztjeinek
+       (lent) párja, a különbségekkel együtt. A függő mentés szándékosan túléli a 3
+       másodperces határidőt: így látszik, hogy a kulcsok és az újratöltés a mentés VÉGÉT
+       várják, nem a határidőt. */
+    const logoutCalls = () => postSpy().mock.calls.filter(([url]) => isEndpoint(url, ENDPOINTS.logout));
+    const cleanups: (() => void)[] = [];
+    afterEach(() => { cleanups.splice(0).forEach((unregister) => { unregister(); }); });
+
+    it("a tétlenségi kijelentkezés csak HELYI: nincs /logout és „kiléptem\" jelzés — a kulcsok a függő mentés UTÁN mennek el, és utána újratölt", async () => {
+        let release = () => {};
+        cleanups.push(registerPendingSave(() => new Promise<void>((resolve) => { release = resolve; })));
+        vi.mocked(reloadToRoot).mockReset();
+        const server = sessionServer();
+        await signIn(server);
+        await until(() => hasDraftKey());
+        expect(hasDraftKey(), "a piszkozat-kulcs meg sem érkezett — a teszt vak volna").toBe(true);
+        const at = timeline();
+
+        await at(16);
+
+        // A határidő letelt: a FELÜLET kijelentkezett — a mentés viszont még fut.
+        expect(screen.getByTestId("belepett")).toHaveTextContent("false");
+        expect(hasDraftKey(), "a futó mentés alól tűnt el a piszkozat-kulcs").toBe(true);
+        expect(clearMasterKey, "a futó mentés alól tűnt el a mesterkulcs").not.toHaveBeenCalled();
+        expect(vi.mocked(reloadToRoot), "az újratöltés eldobta volna a futó mentést").not.toHaveBeenCalled();
+
+        await act(async () => { release(); });
+        await until(() => vi.mocked(reloadToRoot).mock.calls.length > 0);
+
+        expect(hasDraftKey()).toBe(false);
+        expect(clearMasterKey).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(reloadToRoot)).toHaveBeenCalledTimes(1);
+        expect(logoutCalls(), "a tétlenség a fiók MINDEN munkamenetét visszavonná").toHaveLength(0);
+        expect(remoteLogout.broadcastLogout,
+            "a többi lap a közös órából maga dönt, és a saját mentését maga várja meg").not.toHaveBeenCalled();
+    });
+
+    it("a megújítás VÁLASZA nem aktivitás: egy késve érkező válasz nem tolja ki a tétlenségi határt", async () => {
+        /* A tétlenség órája a felhasználó BEMENETÉT méri. A megújítás válasza új `session`
+           objektumot hoz; ha az óra ettől újraindulna, egy lassú szerver a bemenet nélküli
+           időt is „aktivitásnak" számolná. */
+        const server = sessionServer();
+        let answerRefresh = () => {};
+        await signIn(server);
+        postSpy().mockImplementation((url) => isEndpoint(url, ENDPOINTS.refresh)
+            ? new Promise((resolve) => { answerRefresh = () => resolve(axiosResponse(SESSION)); })
+            : server.answer(url));
+        const at = timeline();
+
+        // Az 5. percben bemenet: ez indít megújítást — a válasz viszont csak a 14. percben jön.
+        await at(5);
+        await act(async () => { window.dispatchEvent(new MouseEvent("mousemove")); });
+        await at(14);
+        await act(async () => { answerRefresh(); });
+
+        // A bemenet óta 16 perc telt el: kilép, a késve jött válasz ellenére.
+        await at(21);
+        expect(screen.getByTestId("belepett"),
+            "a megújítás válasza újraindította a tétlenség óráját").toHaveTextContent("false");
+    });
+
+    it("a munkamenet indulása helyben indítja a tétlenség óráját, de a többi lapnak NEM szól", async () => {
+        await signIn(sessionServer());
+
+        expect(vi.mocked(restartActivityClock)).toHaveBeenCalled();
+        expect(vi.mocked(noteActivity),
+            "egy belépés vagy betöltés nem bizonyítja, hogy valaki ott ül — a tétlenség utáni " +
+            "újratöltésünk így a többi lap óráját is visszaállítaná").not.toHaveBeenCalled();
+
+        // Kontroll: a VALÓDI bemenet viszont szól.
+        await act(async () => { window.dispatchEvent(new MouseEvent("mousemove")); });
+        expect(vi.mocked(noteActivity)).toHaveBeenCalledTimes(1);
+    });
+});
+
 /* A KIJELENTKEZÉS MEGVÁRJA A FÜGGŐ MENTÉST (2026-08-19).
 
    A szerkesztőből NAVIGÁLNI csak mentés után lehet (blocker); a kijelentkezés
@@ -615,12 +887,6 @@ describe("Kijelentkezés és a függő mentés", () => {
    A késleltetés mégsem "örökké": amint a láncok lefutottak, a kulcsnak nincs
    több dolga a memóriában (egy nyitva felejtett lapon a devtools kiolvashatná). */
 describe("Kijelentkezés és a piszkozat-kulcs", () => {
-    /* A KULCSOT A SAJÁT ÚTJÁN KAPJA MEG a próba: a bejelentkezés után az
-       AuthProvider lekéri (/drafts/key), és a válasz egy 32 bájtos base64 kulcs.
-       Kézzel beállítani nem lehetne: az új munkamenet kezdetén a kód SZÁNDÉKOSAN
-       eldobja a memóriában talált (előző fiókhoz tartozó) kulcsot. */
-    const DRAFT_KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(5)));
-
     /* A regisztrált mentéseket akkor is le kell szedni, ha a teszt közben elhasal
        — különben a bent maradt, sosem teljesülő mentés a KÖVETKEZŐ tesztek
        kijelentkezését akasztja meg. (Mérve: pontosan ez történt, három
