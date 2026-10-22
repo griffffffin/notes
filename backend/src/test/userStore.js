@@ -1,5 +1,6 @@
 /* VÉGREHAJTÓ FELHASZNÁLÓ-TÁR a tesztekhez — a valódi Users modell helyett, PONTOSAN azokkal a
-   műveletekkel, amiket az eszköz-titok (deviceSecrets.js) és az auth middleware használ.
+   műveletekkel, amiket az eszköz-titok (deviceSecrets.js) és az auth middleware (a vetítésével együtt)
+   használ.
 
    A VALÓSÁGOT TÜKRÖZI, nem a kódunk elvárásait. A lekérdezés- és írás-operátoroknak csak azt a
    részhalmazát ismeri, amit a kód használ — és úgy, ahogy a FerretDB (MÉRVE, 2026-10-22, a Mongoose-on
@@ -90,13 +91,22 @@ function applyUpdate(document, update) {
     for (const [path, amount] of Object.entries(update.$inc ?? {})) setAt(document, path, (valueAt(document, path) ?? 0) + amount);
 }
 
-// A vetítés a Mongo szabálya szerint: a felsorolt mezők, és az `_id` mindig.
-function project(document, projection) {
-    const fields = Object.keys(projection ?? {}).filter((field) => projection[field]);
-    if (fields.length === 0) return clone(document);
-    return Object.fromEntries(["_id", ...fields].filter((field) => document[field] !== undefined)
-        .map((field) => [field, clone(document[field])]));
+/* A vetítés a Mongo szabálya szerint: BEENGEDŐ (minden érték 1) — a felsorolt mezők, és az `_id` mindig;
+   KIZÁRÓ (minden érték 0) — minden, kivéve a felsoroltakat. A kettő keverése a Mongóban hiba, itt is. */
+function inclusive(projection) {
+    const values = Object.values(projection);
+    if (values.every((value) => value === 1)) return true;
+    if (values.every((value) => value === 0)) return false;
+    throw new Error(`userStore: vegyes vetítés: ${JSON.stringify(projection)}`);
 }
+
+// Kiválasztja-e a vetítés a mezőt (vetítés nélkül minden mező kiválasztott).
+const isSelected = (projection, field) => (Object.keys(projection ?? {}).length === 0 ? true
+    : inclusive(projection) ? field === "_id" || Object.hasOwn(projection, field) : !Object.hasOwn(projection, field));
+
+const project = (document, projection) => Object.fromEntries(Object.entries(document)
+    .filter(([field]) => isSelected(projection, field))
+    .map(([field, value]) => [field, clone(value)]));
 
 /**
  * @returns a Users modell pótléka és a tár kezelői: `documents` az élő állapot (azonosító → dokumentum),
@@ -109,12 +119,16 @@ function userStore() {
     const hooks = {beforeFindOne: null, beforeUpdate: null};
 
     const Users = {
-        /* Az auth így olvas: `await Users.findById(id)` — a HIDRATÁLT dokumentum, a séma alapértékével: a
-           mező nélküli régi fiók tokenVersion-je is 0 (MÉRVE, models/users.js). */
-        findById: async (id) => {
+        /* Az auth így olvas: `await Users.findById(id, AUTH_FIELDS)` — a HIDRATÁLT dokumentum, VETÍTVE. A
+           Mongoose a KIVÁLASZTOTT mezőkre alkalmazza a séma alapértékét, tehát a mező nélküli régi fiók
+           tokenVersion-je is 0; a nem kiválasztott mező hiányzik (MÉRVE, l. middleware/auth.js). */
+        findById: async (id, projection) => {
             await yieldToOthers();
             const document = documents.get(String(id));
-            return document ? {...clone(document), tokenVersion: document.tokenVersion ?? 0} : null;
+            if (!document) return null;
+            const hydrated = project(document, projection);
+            if (hydrated.tokenVersion === undefined && isSelected(projection, "tokenVersion")) hydrated.tokenVersion = 0;
+            return hydrated;
         },
         findOne: (filter, projection) => ({
             lean: async () => {

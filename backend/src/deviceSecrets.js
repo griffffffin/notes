@@ -45,8 +45,8 @@ const LIFETIME_DAYS = 7;
 
    A korlát a felhasználó-dokumentumot kordában tartja: nélküle egy ellopott token a kérés-korláton belül
    (60 / 10 perc) egy hét alatt ~60 000 bejegyzést, kb. 10 MB-ot halmozhatna fel (egy bejegyzés 163,
-   visszatérőként 175 bájt — MÉRVE). Az auth minden kérésnél a teljes
-   dokumentumot olvassa, tehát a teli térkép ott is számít. */
+   visszatérőként 175 bájt — MÉRVE). Az auth a térképet nem olvassa (vetítés, l. middleware/auth.js), a
+   kérésenkénti költsége tehát nem a plafontól függ. */
 const MAX_DEVICES = 8;
 
 /* A „VISSZATÉRŐ" SZABÁLY — kit szorít ki a plafon (a user kérése, 2026-10-22: a privát lapok menjenek előbb).

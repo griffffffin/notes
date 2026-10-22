@@ -102,6 +102,12 @@ const enrollmentToStore = (body) => ({
    beiratkozva (régi, E2EE előtti fiók), `null` — a kliens ebből tudja, hogy nincs mit
    feloldani. (Az openWithPepper DOBHAT rossz/hiányzó bors-titoknál; a hívó controller
    naplózza és 500-at ad — néma fél-eredményt sosem adunk.) */
+/* A mezők, amiket a projectEnrollment a felhasználó-dokumentumból OLVAS. Az auth ebből építi a vetítését
+   (middleware/auth.js AUTH_FIELDS) — ha a projectEnrollment egyszer új mezőt kezd olvasni (pl. egy második
+   becsomagolt mesterkulcsot), ide is fel kell venni, különben az auth nem tölti be. Az elcsúszást az
+   authProjection.test.js hangosan jelzi (a vetített és a teljes dokumentum más beiratkozást adna). */
+const ENROLLMENT_FIELDS = ["wrappedMk", "kdfSalt", "kdf"];
+
 function projectEnrollment(user) {
     if (!user?.wrappedMk || !user?.kdf) return null;
     return {
@@ -111,4 +117,4 @@ function projectEnrollment(user) {
     };
 }
 
-module.exports = {validateEnrollment, enrollmentToStore, projectEnrollment, pickKdf, MK_BYTES};
+module.exports = {validateEnrollment, enrollmentToStore, projectEnrollment, pickKdf, MK_BYTES, ENROLLMENT_FIELDS};
