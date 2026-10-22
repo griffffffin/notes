@@ -749,7 +749,9 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
   maradt maradvány az MK ismeretében sem nyitható. A szervernek a titok önmagában nem ad
   semmit (MK nélkül értéktelen). Új metaadat: a szerver tudja, hány eszköz-gyorsítótára van
   a felhasználónak, és — a 7 napos lejárathoz — eszközönként a titok lejárati NAPJÁT (nap
-  pontossággal elég; a belépések pontos idejét nem kell tárolni).
+  pontossággal elég; a belépések pontos idejét nem kell tárolni), valamint egy bitet: használták-e
+  az eszközt legalább két nappal az első napja után (a plafon ezzel választja szét a valódi
+  eszközöket az egynapos privát lapoktól, 6.6 F3b-1).
   **Életciklus — pontosítva 2026-10-05 (a user döntése):**
 
   | esemény | MK (memória) | helyi tár + eszköz-titok | utána |
@@ -828,7 +830,7 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
   `watermark.js`), tehát az élesítés ellenőrzőlistáján kell szerepelnie; a
   `rotate-sync-generations.js` a visszaállítási runbookba (egy mentésből visszaállított
   adatbázis után).
-- **🔶 F3b — kliens-szinkron + helyi tár — TERV EGYEZTETVE (2026-10-21); az F3b-0 kész.**
+- **🔶 F3b — kliens-szinkron + helyi tár — TERV EGYEZTETVE (2026-10-21); az F3b-0 és az F3b-1 kész.**
   Hat lépés, mindegyik külön commitra szánva, teszttel és mutáció-próbával. A motor és a tár
   SZEKCIÓ-FÜGGETLEN: egy szekció-leíró paraméterezi (végpont, tartalom-séma, AAD-név), és a
   tesztjei két szekcióval futnak, hogy egy rejtett, csak az idézetre szabott feltevés ne
@@ -857,17 +859,63 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
     (a `typeof` az időponton — futáskor a `Number.isFinite` is kiszűri a nem-számot); a
     frontend-kapusor zöld (569 teszt). A háttérbe tett / lefagyasztott lap zárolása külön lépés
     (F4-előfeltétel, 11.).
-  - **F3b-1 — eszköz-titok (backend, 6.5 O6).** `POST /devices/secret {deviceId}`: 32 véletlen
-    bájt eszközönként, atomi születéssel (a `draftKey`-minta); minden hívás 7 nappal kitolja a
-    lejárati NAPOT. A titkok a felhasználó-dokumentumon élnek, mert a `/logout` UGYANABBAN az
-    atomi írásban törli mindet, amelyikben a `tokenVersion`-t növeli (tranzakció nincs). A
-    `deviceId` pontosan 22 karakteres base64url — map-kulcs lesz, tehát az alakja is kötött
-    (CLAUDE.md 9.); fiókonként felső korlát (fölötte a legkorábban lejáró esik ki) és kérés-
-    korlát. A lejárt titkot a fiók saját hívásai lustán, a vissza nem térőkét egy napi söprés
-    törli — különben a „kriptográfiailag halott" csak a kiadásra volna igaz, a dumpra nem. A
-    titok **borsozva** tárolódik (`pepper.js`, mint a `wrappedMk`): egy kiszivárgott `pg_dump`
-    önmagában nem adja ki. (A 6.5 táblájának korábbi „a `/me` hozza" alakja azért nem járható,
-    mert a `/me` a feloldás ELŐTT fut, amikor az eszköz-azonosító még nem számolható.)
+  - **✅ F3b-1 — eszköz-titok (backend, 6.5 O6) — KÉSZ (2026-10-22), NEM élesítve.**
+    `POST /devices/secret {deviceId}` (`backend/src/deviceSecrets.js`), az auth mögött; a válasz
+    a puszta titok (32 véletlen bájt base64-ben), új és meglévő titokra egyaránt 200. A titkok a
+    felhasználó-dokumentum `deviceSecrets` térképén élnek (`{secret, expiresDay, returning}`; a
+    titok **borsozva**, mint a `wrappedMk`), és a `/logout` UGYANABBAN az írásban törli mindet,
+    amelyikben a `tokenVersion`-t növeli (tranzakció nincs). A lejárat a hívás napja + 7; a titok a
+    lejárati NAPJÁN még él (UTC-nap). A tervhez képest hat kiegészítés, mind a kódból vagy mérésből:
+    (1) **a kijelentkezés fordított versenye:** az auth a kérés ELEJÉN olvassa a munkamenet
+    verzióját; ha egy másik eszköz kijelentkezése az olvasás és az írás közé esik, egy feltétel
+    nélküli írás a már kitakarított térképbe írna vissza egy titkot, és az túlélné a
+    „mindenhonnan"-t. Ezért minden olvasás és írás a verzióra feltételes (nem illeszkedik → 401);
+    (2) **a mező nélküli régi fiók:** MÉRVE (FerretDB) a sima `{tokenVersion: 0}` szűrő nem
+    illeszkedik arra a fiókra, amelyen a mező fizikailag hiányzik (a Mongoose ilyenkor 0-t mutat,
+    az auth így látja), és ilyen fiók lehet — a naiv feltétel minden feloldáskor 401-et, azaz
+    kiléptetést adott volna. A 0-s verzió feltétele ezért „0 vagy hiányzik";
+    (3) **a plafonhoz zár kell:** fiókonként **8** eszköz (a user döntése); a döntés a teljes
+    térképet olvassa, és csak utána ír, ezért a végpont a felhasználónkénti zár (`serializePerUser`)
+    mögött áll. MÉRVE: zár nélkül két párhuzamos új eszköz a plafon alatt eggyel 10 futásból 9–10-
+    szer túllépte (három mérés), a végponton át egyszer sem. A saját bejegyzés írása is feltételes
+    (a látott titokra, illetve arra, hogy még nincs szöveges titok — ez a `draftKey`-minta atomi
+    születése): MÉRVE, a feltétel nélküli belső `$set` egy közben törölt bejegyzést titok nélküli
+    fél-bejegyzésként teremtene újra;
+    (4) **a `deviceId` kanonikus alakja:** `^[A-Za-z0-9_-]{21}[AQgw]$`. A laza, csak 22
+    karakteres alaknál MÉRVE 16 különböző szöveg dekódol ugyanarra a 16 bájtra, és map-kulcsként
+    mind külön eszköz volna;
+    (5) **kit szorít ki a plafon — a „visszatérő" szabály** (a user kérése: a privát lapok menjenek
+    előbb). A privát lapot a szerver nem ismerheti fel, a viselkedése viszont elárulja: a tárolója
+    bezáráskor megszűnik, egy későbbi napon soha nem tér vissza. Visszatérő az a bejegyzés, amelyik
+    legalább 2 naptári nappal a születése után újra hív — ez több mint 24 órát garantál az első és
+    a beszámított hívás között, óra tárolása nélkül (a szomszédos nap egy éjfélen átnyúló privát
+    lapot is beszámítana). A plafon előbb az egynaposakat ejti (a legrégebben születettet), csak
+    utánuk a visszatérőket (a legkorábban lejárót); egyenlő napnál a kisebb azonosító. Így a privát
+    lapok, a friss tesztprofilok és egy ellopott tokennel egy nap alatt pörgetett születés-sor nem
+    szoríthatnak ki valódi eszközt. Az egynapos bejegyzés lejáratát csak a visszatérése tolja ki
+    (addig a születés napja + 7), tehát a születés napja külön mező nélkül is kiolvasható; az új
+    metaadat egyetlen bit (6.5);
+    (6) **az auth nem olvassa a térképet** (külön commit): a beengedő vetítés (`middleware/auth.js`
+    `AUTH_FIELDS`) csak a nevet, a verziót és a beiratkozást tölti be. MÉRVE (2000 olvasás): egy
+    teli, 16 bejegyzéses térkép az auth olvasását 4,11 ms-ról 4,93 ms-ra emelte; a vetítéssel
+    4,14 ms (a kizáró `{deviceSecrets: 0}` 4,29 ms, és a jelszó-hasht is betöltené), a régi fiók
+    0-s verziója a vetítéssel is megmarad. Összehasonlító teszt őrzi (teljes kontra vetített
+    dokumentum: amit az auth a kérésre tesz, egyezzen).
+    A lejártat és a hibás alakút a fiók bármely hívása törli; a kérés-korlát 60 / 10 perc / fiók,
+    saját vödörben. A vissza nem térő eszközökét a **napi söprés** törli, az app SAJÁT folyamatában
+    (indításkor, majd 24 óránként), nem külön időzítőből: egy külön folyamat más kódverziót
+    futtathatna, mint amelyik a titkokat kiadja. A
+    söprés bejegyzésenként feltételes (csak a még mindig lejártat törli), ezért zár nélkül is
+    biztonságos. **Mérve** (Pi 4B, FerretDB v2.7, a valódi lánc helyi HTTP-n, eldobható
+    adatbázisban; a mérőszkriptek a repón kívül): születés medián ~14 ms, kitolás ~13 ms,
+    változatlan nap ~6 ms; egy bejegyzés 163 bájt (visszatérőként 175); a söprés ~330 fiókon
+    (300-on egy-egy lejárt bejegyzéssel) 2,2 s. Mutáció-próba: 52 mutáns (a vetítés 6-ját is
+    beleértve), mind a saját tesztjén bukott; a backend-kapusor zöld (733 teszt).
+    (A 6.5 táblájának korábbi „a `/me` hozza" alakja azért nem volt járható, mert a `/me` a
+    feloldás ELŐTT fut, amikor az eszköz-azonosító még nem számolható.) A kliens-oldali párja az
+    F3b-2-ben jön: ott kerül a `frontendContract.test.js`-be az azonosító (16 bájt) és a titok
+    (32 bájt) hossza; a végpont 401-e a munkamenet végét jelenti, a 429-e és a hálózati hibája
+    memória-módot (6.5).
   - **F3b-2 — a helyi tár (O3 + O6), React nélkül.** Kulcsok HKDF-fel (natív WebCrypto) az
     MK-ból: *böngésző-só* (32 véletlen bájt a `localStorage`-ban, nem titok); *eszköz-azonosító*
     = HKDF(MK, böngésző-só) — fiókonként más ugyanabban a böngészőben, tehát a szerver nem tudja
