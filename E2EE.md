@@ -5,13 +5,11 @@ A tartalom (jegyzet, idézet, film, to-do…) úgy tárolódjon a szerveren, hog
 pozicionálásának belépője (l. a `product-positioning` memória). Ez a dokumentum a
 megvalósítás terve; a fázisok külön menetekben, teszttel és mutáció-próbával mennek.
 
-> **Állapot:** F1 (kriptó-mag, beiratkozás/feloldás, quotes-boríték) és F2 (offline
-> mentés-visszafejtő + beiratkozás-mentés) KÉSZ és commitolva, NEM élesítve. F3 (6.
-> szakasz): az F3-0 KÉSZ; a többi terv mérésekkel, MINDEN döntés meghozva (6.3 — a D5
-> újranézve a hálózati mérés után, 2026-10-05); a következő az F3a. Az **élesítés a
-> HTTPS-en múlik** (l. lent), de a HTTPS ingyenes, nem a fizetős domainen.
-> **Frissítve 2026-10-21:** az **F3a (backend-szinkron) kódja KÉSZ**, NEM commitolva/élesítve
-> (6.6); a következő az F3b (kliens-szinkron + helyi tár).
+> **Állapot (2026-10-21):** F1 (kriptó-mag, beiratkozás/feloldás, quotes-boríték), F2 (offline
+> mentés-visszafejtő + beiratkozás-mentés), F3-0 (ritka sorszám) és F3a (backend-szinkron) KÉSZ
+> és commitolva, NEM élesítve. A következő az **F3b** (kliens-szinkron + helyi tár) — a terve
+> egyeztetve (6.6). Az F4 előtt a to-do is E2EE-t kap (9.). Az **élesítés a HTTPS-en múlik**
+> (l. lent), de a HTTPS ingyenes, nem a fizetős domainen.
 
 ## 1. Fenyegetésmodell — mit ad hozzá, mit NEM
 
@@ -49,6 +47,13 @@ azt bizonyítja, hogy miénk a név (ideiglenes TXT-rekord), **portot nem nyit**
 rekord a szerver WireGuard-címére mutat, tehát az elérés VPN-only marad, a böngésző
 mégis biztonságos kontextust lát. **A fizetős, márkás domain a termék legvégső lépése.**
 (Részletek: `token-cookie-hardening` memória.)
+
+**Eldöntve (2026-10-21): ingyenes aldomain + Let's Encrypt DNS-01.** A másik ingyenes
+út, egy saját tanúsítvány-kiadó IP-címre szóló tanúsítvánnyal, domain nélkül: a titkosításban
+nem erősebb (mindkettő ugyanaz a TLS), a gyökerét minden eszközre telepíteni kellene, a kulcsa
+névkorlát nélkül bármely oldal hamisítására alkalmas az eszközeinken, és nem vezet tovább sem
+egy későbbi fizetős domainre, sem a netre. A DNS-szolgáltató így megbízott fél lesz: CAA-rekord
+(csak a Let's Encrypt adhat ki), a tanúsítvány-naplók figyelése és szűkített API-token fogja.
 
 ## 3. Kulcs-hierarchia — a terv szíve
 
@@ -176,7 +181,8 @@ működjön": az E2EE-t nem kapcsoljuk be, amíg ez nincs kész.
 
 > **Állapot (2026-10-21):** az **F3-0 KÉSZ** (ritka sorszám + szekciónkénti változás-számláló,
 > 6.6); az **F3a kódja KÉSZ** (`seq` minden íráson, sírkő, generáció, `/quotes/sync` — 6.4, 6.6;
-> nem commitolva); a többi TERV három mérési körrel (M0a, M0b, M0c — 6.2). **Eldöntve (✅):**
+> commitolva); az **F3b terve egyeztetve** (6.6); a többi TERV három mérési körrel (M0a, M0b,
+> M0c — 6.2). **Eldöntve (✅):**
 > ékezet-érzékeny részszöveg-keresés, mint eddig; delta = felhasználónkénti `seq` + sírkő
 > + zár alatti szinkron-olvasás + elemszám-riasztó + lap-átfedés (részletek: 6.4); **D1**
 > ritka sorszám; **D2** szókincs-index (Web Workerben építve); **D3** O3 + O6, a helyi tár
@@ -715,7 +721,7 @@ OS-fiók ugyanazon a gépen (rendszergazda is).
 | **O3** = O2 + titkosított index | = O2 | = O2 | mint O0 | = T1 | 0,45 s |
 | **O4** eszközhöz kötött, nem kinyerhető `CryptoKey` az IndexedDB-ben (jelszó nélküli nyitás) | **minden** — MÉRVE: a JS-ből nem exportálható kulcs nyers bájtjai ott vannak a LevelDB-naplóban (a „nem kinyerhető" csak a JS-API-nak szól) | minden | XSS a ZÁROLT tárat is olvassa | rendszergazda mindent | jelszó nélkül nyit |
 | **O5** passkey / WebAuthn PRF (későbbi feloldás) | = O3 | = O3 | = O3 | = O3 | = O3 (biometria a jelszó helyett) |
-| **O6** = O3 + szerver-oldali eszköz-titok a HKDF sójában | = O3 | **kijelentkezés után kriptográfiailag halott** | = O3 | = O3 | = O3 (a titkot a `/me` hozza) |
+| **O6** = O3 + szerver-oldali eszköz-titok a HKDF sójában | = O3 | **kijelentkezés után kriptográfiailag halott** | = O3 | = O3 | = O3 (a titkot a feloldás után egy külön végpont hozza, 6.6 F3b-1) |
 | **O7** tároló-csere (OPFS, Cache API, localStorage) | biztonságilag azonos a választott titkosítással | azonos | azonos | azonos | — |
 
 Ami MINDEN opcióra igaz: **a lemezen semmi nem teszi lehetővé az offline jelszó-
@@ -737,7 +743,8 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
   verziókat a manifest rögzíti → egy régi vödör visszacsempészése vagy két vödör felcserélése
   GCM-hibát ad.
 - **Az eszköz-titok (O6):** 32 véletlen bájt eszközönként a szerveren (atomi születés, mint a
-  `draftKey`-nél), a kliens véletlen eszköz-azonosítója alapján. Ha a szerver törli, a lemezen
+  `draftKey`-nél), a kliens eszköz-azonosítója alapján (fiókonként származtatott, 6.6 F3b-2;
+  borsozva tárolva, F3b-1). Ha a szerver törli, a lemezen
   maradt maradvány az MK ismeretében sem nyitható. A szervernek a titok önmagában nem ad
   semmit (MK nélkül értéktelen). Új metaadat: a szerver tudja, hány eszköz-gyorsítótára van
   a felhasználónak, és — a 7 napos lejárathoz — eszközönként a titok lejárati NAPJÁT (nap
@@ -767,7 +774,8 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
   GLOBÁLIS `/logout`-ot (`tokenVersion`-növelés, `backend/src/controllers/Users/logout.js`).
   Hogy ez nem léptet ki mindenhonnan, csak azon múlik, hogy addigra a token is lejár (15 perc
   = a token élettartama), és a szerver 401-et ad — rejtett egybeesés. Ha az eszköz-titkok
-  törlése a `/logout`-ra kerül, a tétlenségi ág csak helyben zároljon, és ne hívja.
+  törlése a `/logout`-ra kerül, a tétlenségi ág csak helyben zároljon, és ne hívja. Több nyitott
+  lapnál az egybeesés már ma sem áll (egy másik lap frissen tartja a tokent) — l. 6.6 F3b-0.
 - ⚠ **A piszkozat NEM kapja meg az eszköz-titkot** (ELTÉRÉS-jelölt döntés lesz): a
   gyorsítótár a szerverről bármikor újraépül, a piszkozat viszont mentetlen munka, ami a
   kijelentkezést is túl kell élje (l. `draft-encryption-design`, 8. szakasz).
@@ -794,8 +802,8 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
   számláló-alapú döntés mellett a régi app írásairól nem tud, tehát a napi mentés F4-ig
   gyakorlatilag szünetel (a heti `pg_dump` megy; a user döntése 2026-10-02: „élesítéstől
   működik”).
-- **🔶 F3a — backend-szinkron — A KÓD KÉSZ (2026-10-20), NEM commitolva, NEM élesítve.** Hat
-  lépés, mindegyik külön commitra szánva, a teljes kapusorral és mutáció-próbával:
+- **✅ F3a — backend-szinkron — KÉSZ (2026-10-20), commitolva (2026-10-21), NEM élesítve.** Hat
+  lépés, mindegyik külön commitban, a teljes kapusorral és mutáció-próbával:
   (1) szigorú boríték íráskor, EGY értelmezővel (D5; `e2ee/envelope.js`); (2) véletlen `_id`
   (D6); (3) `seq` minden íráson + `{user, seq}` index, az `updatedAt` ki (D7 második fele —
   ELTÉRÉS: a to-dóból is, mert ott sincs olvasója); (4) sírkő + szándék-napló + feltámadás-őr
@@ -819,21 +827,114 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
   `watermark.js`), tehát az élesítés ellenőrzőlistáján kell szerepelnie; a
   `rotate-sync-generations.js` a visszaállítási runbookba (egy mentésből visszaállított
   adatbázis után).
-- **F3b — kliens-szinkron + helyi tár:** szekció-független motor (Web Locks, folytatható,
-  elemszám-riasztó, lap-átfedés legfeljebb 2 úton lévő kéréssel — 6.4), O3 + O6 (6.5) az
-  életciklussal (tétlenség: a tár marad; kézi kijelentkezés: mindenhonnan, minden eszköz-titok
-  törlődik; 7 nap belépés nélkül: lejár), a tétlenségi ág leválasztása a globális
-  `/logout`-ról, kiürítés-út, eszköz-titok végpont. **Az F3a-ból adódó kliens-teendők:**
-  - a `/quotes/sync` a frontend végpont-listájába (`endpoints.ts`), a válasz valibot-sémával
-    (a `Sync-Next` fejléc is séma alatt, és EGYEZZEN a törzs `cursor`-ával — kétoldali kötés);
-  - **vészfék:** legfeljebb egy teljes újraszinkron egy időszakon belül (a user döntése,
-    2026-10-05) — egy hibás szerver vagy kliens ne tudja végtelen `reset`-ciklusba hajtani a
-    teljes letöltést;
-  - **a törlés újrapróbájára kapott 403 = „már törölve”:** a törölt elemre a szerver a
-    tulajdon-ellenőrzés miatt 403-at ad (a „nincs ilyen” és a „nem a tiéd” szándékosan
-    ugyanaz, least disclosure) — a kliens egy SAJÁT, újrapróbált törlésnél ezt sikernek vegye,
-    ne hibának;
-  - a régi `POST /quotes` lista-végpont törlése az átállás commitjában (a user döntése).
+- **🔶 F3b — kliens-szinkron + helyi tár — TERV EGYEZTETVE (2026-10-21), a kód még nincs.**
+  Hat lépés, mindegyik külön commitra szánva, teszttel és mutáció-próbával. A motor és a tár
+  SZEKCIÓ-FÜGGETLEN: egy szekció-leíró paraméterezi (végpont, tartalom-séma, AAD-név), és a
+  tesztjei két szekcióval futnak, hogy egy rejtett, csak az idézetre szabott feltevés ne
+  csúszhasson be. Erre ül rá a to-do E2EE-je (9.), és minden további szekció — a user elve: ami
+  szekciótól független, az közös; ahol a jelentés tényleg eltér, ott `ELTÉRÉS`-komment.
+  - **F3b-0 — a tétlenség BÖNGÉSZŐ-szintű, és csak helyben zárol.** Ma a tétlenség-figyelés
+    laponként él (`contexts/auth.tsx`), a token viszont közös süti: ha egy másik lap használat
+    közben frissen tartja, a tétlen lap egy ÉRVÉNYES tokennel hívja a globális `/logout`-ot, és
+    minden eszközt kiléptet — a 6.5 „rejtett egybeesése" több nyitott lapnál már ma sem áll
+    (kódból levezetve; az első lépés az ezt reprodukáló teszt). Javítás: a lapok
+    `BroadcastChannel`-en megosztják az aktivitást (ritkítva), tétlen = MINDEN lap tétlen; a
+    tétlenségi ág a függő mentések után a piszkozat-kulcsot és az MK-t dobja el, `/logout`
+    NÉLKÜL. A token ekkorra lejárt, vagy pillanatokon belül lejár — a folytatáshoz mindkét
+    esetben jelszó kell. A kézi kijelentkezés marad globális.
+  - **F3b-1 — eszköz-titok (backend, 6.5 O6).** `POST /devices/secret {deviceId}`: 32 véletlen
+    bájt eszközönként, atomi születéssel (a `draftKey`-minta); minden hívás 7 nappal kitolja a
+    lejárati NAPOT. A titkok a felhasználó-dokumentumon élnek, mert a `/logout` UGYANABBAN az
+    atomi írásban törli mindet, amelyikben a `tokenVersion`-t növeli (tranzakció nincs). A
+    `deviceId` pontosan 22 karakteres base64url — map-kulcs lesz, tehát az alakja is kötött
+    (CLAUDE.md 9.); fiókonként felső korlát (fölötte a legkorábban lejáró esik ki) és kérés-
+    korlát. A lejárt titkot a fiók saját hívásai lustán, a vissza nem térőkét egy napi söprés
+    törli — különben a „kriptográfiailag halott" csak a kiadásra volna igaz, a dumpra nem. A
+    titok **borsozva** tárolódik (`pepper.js`, mint a `wrappedMk`): egy kiszivárgott `pg_dump`
+    önmagában nem adja ki. (A 6.5 táblájának korábbi „a `/me` hozza" alakja azért nem járható,
+    mert a `/me` a feloldás ELŐTT fut, amikor az eszköz-azonosító még nem számolható.)
+  - **F3b-2 — a helyi tár (O3 + O6), React nélkül.** Kulcsok HKDF-fel (natív WebCrypto) az
+    MK-ból: *böngésző-só* (32 véletlen bájt a `localStorage`-ban, nem titok); *eszköz-azonosító*
+    = HKDF(MK, böngésző-só) — fiókonként más ugyanabban a böngészőben, tehát a szerver nem tudja
+    összekapcsolni a két fiókot, amelyik egy böngészőt használ (a böngészőnként egyetlen
+    véletlen azonosító ezt elárulná); *adatbázis-név* ugyanígy (hexa, a fióknév nem látszik);
+    *vödör- és manifest-kulcs* = HKDF(MK, só = eszköz-titok), célonként külön info. Egy nyílt
+    **kulcs-ujjlenyomat** (külön HKDF-cél) választja szét a két esetet, ami különben ugyanúgy
+    nézne ki: eltér = az eszköz-titok cserélődött (kijelentkezés máshol, 7 nap) → csendes
+    törlés + újraszinkron; egyezik, de a GCM bukik = integritás-hiba → törlés + újraszinkron +
+    jelentés. Az ujjlenyomat nem ad új próbakövet (bármelyik titkosított vödör ugyanannyit árul
+    el a kulcsról), és aki a lemezre ír, az átírásával csak egy jelentést nyelhet el —
+    tartalmat nem csempészhet be. Tárolás: **vödrök** (a visszafejtett tartalom, darab- és
+    bájt-korláttal; új elem a nyitott vödörbe), szekciónként egy **manifest** (kurzor,
+    `complete`, `[_id, order, seq, vödör]`, a vödrök verziói), AAD a 6.5 szerint. **Egy lap =
+    egy IndexedDB-tranzakció** (a manifest és a változott vödrök együtt): egy összeomlás az
+    előző, konzisztens állapotot hagyja. A `complete` nélkül egy félbeszakadt első szinkron
+    részhalmaza teljes listának látszana. Egy TELJES, régebbi pillanatkép visszacsempészése
+    helyben nem észlelhető, de ártalmatlan: a régebbi kurzorról a szerver többet küld.
+    Írhatatlan tár → memória-mód, kapu nélkül. Teszt: `fake-indexeddb` (szabványkövető
+    implementáció, dev-függőség) + memória-tár + fej nélküli Chrome.
+  - **F3b-3 — a szinkron-motor.** `fetch` — az axios csak a teljes törzs után tér vissza, a
+    lap-átfedéshez viszont a fejléc kell előbb; a 401-, időtúllépés- és szerződés-hiba-szabályok
+    közös segédből, hogy ne csússzanak el a `handleAxios`-tól. Legfeljebb 2 úton lévő kérés,
+    sorrendi feldolgozás, hibánál `AbortController`. Valibot-séma + a fejléc–törzs kötés
+    (`done` ⇔ van `count` és nincs `Sync-Next`; különben a fejléc pontosan a törzs `cursor`-a) —
+    eltérésnél a lap nem kerül be. A sírkő csak a nála régebbi helyi elemet törli; `reset`
+    bármelyik lapon jöhet (a tükör törlődik, a lap egy friss teljes szinkron első lapja);
+    elemszám-riasztó minden `done` lapnál. **Vészfék: legfeljebb EGY automatikus teljes
+    újraszinkron 24 órán belül** (a user döntése, 2026-10-21). Csak egy nem üres tükör eldobása
+    számít (szerver-`reset`, riasztó, integritás-hiba); a várt esetek (kijelentkezés máshol,
+    7 nap távollét) nem. A második nem indul el magától: „A lista most nem érhető el." + Újra (a
+    kézi út mindig nyitva) + jelentés; az állapota újratöltést is túlél. Indok: a ritka jogos
+    második eset ára egy kattintás, a lazább határé egy újabb teljes letöltés (50 000 idézetnél
+    ~42 MB, 6.2 G) és a hiba késői észlelése. **Web Locks:** szekciónként egy lap szinkronizál,
+    a többi `BroadcastChannel`-en csak annyit kap: „a szekció előrelépett" (tartalom nem megy
+    át). **Mikor:** induláskor/feloldáskor, minden saját írás (a törlés is) után,
+    lap-visszatéréskor, másik lap jelzésére, és látható lapon percenként; rejtett lapon soha. A
+    háttér-szinkron nem villan: üres deltánál a tár ugyanazt a pillanatképet adja (nincs
+    újrarajzolás — teszt render-számlálóval), változáskor csak az érintett kártya frissül; húzás
+    és nyitott szerkesztő alatt a távoli változás vár. Visszafejtés a főszálon, WebCrypto-val
+    (4×-en ~2,4× gyorsabb a @noble-nél, 6.2 C; ugyanaz a formátum két implementációval →
+    kereszt-teszt); ha egy lap feldolgozása 4×-en 50 ms fölött tart, az F3c Workerébe költözik.
+    `persist()` egyszer, az első teljes szinkron után (D8).
+  - **Hibás boríték** (egy elem nem fejthető vissza, vagy a tartalma nem illik a sémára): a
+    szinkron nem áll meg, és nem indul újraszinkron (ugyanazt kapnánk). A két eset szétválik: ha
+    a GCM bukik, a boríték nem a mi kulcsunkkal, nem ehhez a helyhez készült — sérülés, kliens-
+    hiba, vagy aki az adatbázisba közvetlenül ír (az API a rossz alakot íráskor elutasítja); ha
+    a GCM rendben, de a séma nem, azt a mi kódunk írta (verzió-eltérés). Az **utolsó ép helyi
+    példány megmarad** (a hibás verzió nem írja felül, csak megjelöli). A kártya a saját helyén
+    áll; ha van ép példány, azt mutatja, jelölve („a szerveren sérült — ez az utolsó ép
+    változata ezen az eszközön"), ha nincs, kimondja, hogy a tartalom senki számára nem
+    olvasható. Törlés csak a szerkesztőből, kimondott szöveggel. Későbbi tétel (11.):
+    visszaállítás a helyi ép példányból.
+  - **Jelentés — debugolható, a nyílt tartalom nélkül.** Külön, HITELESÍTETT végpont (a publikus
+    `/client-error` szűk marad, mert bárki hívhatja), fiókonkénti korláttal, szigorú
+    validátorral (CLAUDE.md 8.). Mezők: a hiba fajtája (GCM / JSON / séma / elemszám /
+    fejléc≠törzs / vészfék / helyi integritás), szekció, elem `_id`, művelet (szinkron /
+    szerkesztő), séma-hibánál a mező útja + az elvárt és a kapott TÍPUS, build-azonosító,
+    eszköz-azonosító; a szerver hozzáteszi a felhasználót, az elem `seq`-jét, a boríték méretét
+    és SHA-256-ját (a napi mentésekben visszakereshető, mikor volt még ép). SOHA: nyílt tartalom,
+    kulcs, és a valibot-hiba `received`/`input`/`message` mezője — azokban a NYÍLT érték áll.
+    Elemenként egyszer oldalbetöltésenként.
+  - **F3b-4 — átállás: a quotes a tükörből.** A lista teljes tükörnél azonnal rajzol (utána jön a
+    delta); első szinkronnál karika, a letöltött elemszámmal; frissítési hibánál meglévő
+    tükörrel a lista marad, alatta „A lista frissítése nem sikerült." + Újra, tükör nélkül a mai
+    `LoadFailedNotice`. A kártya kész tartalmat kap. A szerkesztő sorszám-léptetője és a
+    szomszédok a tükörből jönnek (nem teljes tükörnél a szerkesztő vár); a `readForEdit` marad.
+    Mentés és törlés után a felület MEGVÁRJA a deltát (időkorláttal), és csak utána navigál; ha
+    a delta épp nem jön, a szerver által visszaigazolt törlés helyben rejtve marad a sírkőig. A
+    húzás optimista, a deltáig tartva, bukásnál vissza (versenyhelyzet-őr + teszt). A
+    kijelentkezés a helyi adatbázist az MK eldobása ELŐTT törli (helyet szabadít — a biztonságot
+    az eszköz-titok törlése adja). TÖRLŐDIK: a `POST /quotes` lista és a `/quotes/order`
+    (backend, `endpoints.ts`, tesztek). A kliens rendezése `(order, _id)` = a szerveré:
+    szerződés-teszt. A „403 = már törölve" (a törölt elemre a tulajdon-ellenőrzés 403-at ad) a
+    `DeleteAndModal`-ban már megvan — ide teszt kerül.
+  - **F3b-5 — mérés + lezárás.** Telefonon és 4×-es fojtással: az első teljes szinkron 50 000
+    idézettel (idő, a leghosszabb főszál-feladat, IndexedDB-méret), hideg indítás, delta, és a
+    `persist()` válasza éles HTTPS-originen. Mellé a függő mérések: 50 000 idézet + 10 000
+    jegyzet a telefonon (6.7), és a szinkron globális olvasási plafonja (6.4 e).
+  - **Biztonságos kontextus:** a WebCrypto, a Web Locks és a `persist()` csak HTTPS-en vagy
+    `localhost`-on él, ezért az E2EE-szekció biztonságos kontextust KÖVETEL (kapu — HTTP-n az
+    E2EE úgyis díszlet, 2.). A fejlesztői ellenőrzés fej nélküli Chrome-mal, `localhost`-on megy.
 - **F3c — keresés:** szókincs-index Web Workerben (építés, delta-réteg, tömörítés), a mód-döntés
   (`A ∧ ¬S`), szerző-szűrés és -javaslat — a törölt backend-tesztek eseteivel.
 - **F3d — felület:** ablakozott rács + húzás (D4), a 6.1 listája visszahozva; a betöltő
@@ -895,8 +996,15 @@ változik.
   terv és mérések a 6. szakaszban). Előtte **F3-0: a sorrend-modell** (6.3/D1) — ✅ KÉSZ
   (2026-10-02), az E2EE-től függetlenül is kellett, mert a sűrű sorszámozás a skálán a
   létrehozást sem bírta.
-- **HTTPS** — ingyenes aldomain + Let's Encrypt DNS-01 (bármikor, párhuzamosan).
-- **F4 — élesítés:** F1 + F3 + HTTPS + az **automatikus zárolás** (6.3) megléte után;
+- **A to-do E2EE-je — az F4 ELŐTT** (a user döntése, 2026-10-21). Ugyanarra a motorra és tárra
+  ül (6.6 F3b); a to-do szerver-oldali szűrései és számításai - a kategória- és a színszűrés
+  (`/to-dos/category`, `/to-dos/color`), a kategória-lista (`/to-dos/categories`) és a
+  `percentage` számítása - a kliensre, a tükörre költöznek. Indok: egy migráció és egy
+  globális kiléptetés kettő helyett, a mentés formátuma egyszer változik, és az app csak akkor
+  állít E2EE-t, amikor minden szekciója titkosítva áll. Ára: az élesítés később jön.
+- **HTTPS** — ingyenes aldomain + Let's Encrypt DNS-01 (eldöntve, 2.; bármikor,
+  párhuzamosan).
+- **F4 — élesítés:** F1 + F3 + a to-do E2EE + HTTPS + az **automatikus zárolás** (6.3) megléte után;
   globális kiléptetés + a saját (kicsi) adat migrációja: tiszta újraregisztráció VAGY egyszeri
   kliens-oldali migráció.
 
@@ -919,8 +1027,11 @@ változik.
 - ⬜ Termék előtt újranézni: helyreállító kulcs hiánya (jelszóvesztés = teljes adatvesztés).
 - ⬜ Az automatikus zárolás: az MK eldobása a lap lefagyasztásakor (Chrome `freeze`) — az
   F4 előtt, az Android háttér-viselkedésének mérése után (6.3).
-- ⏳ F3: a maradék telefonos mérés (50 000 idézet + 10 000 jegyzet, 6.7). A D5 újranézve
-  (2026-10-05); a mobilnetes hálózati mérés opcionális (6.7).
+- ⏳ F3: a maradék telefonos mérés (50 000 idézet + 10 000 jegyzet, 6.7) — az F3b-5-ben. A D5
+  újranézve (2026-10-05); a mobilnetes hálózati mérés opcionális (6.7).
+- ⏭ Később (a user kérése, 2026-10-21): **visszaállítás a helyi ép példányból** — ha egy elem
+  borítékja a szerveren sérült, az F3b tükre megőrzi az utolsó ép helyi példányt (6.6 F3b); egy
+  gomb ezt mentené vissza friss borítékkal, ugyanazzal az `_id`-vel.
 - ⬜ **Aláírt, verziózott szinkron-manifest** (a szinkron frissességének és teljességének
   ellenőrzése): a GCM az egyes elemeket hitelesíti (a borítékot a helyéhez köti: AAD =
   `section|_id`), a kliens kulcsával aláírt, verziózott manifest (hash-lánccal) az elemek halmazát
