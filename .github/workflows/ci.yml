@@ -57,7 +57,13 @@ jobs:
       # A tsc --noEmit az EGYETLEN, ami tényleg megnézi.
       - run: npm run typecheck
       - run: npm run knip           # keresztfájlos halott kód → exit 1 = bukás
-      - run: npm test               # vitest (jsdom, DB nem kell)
+      # A VALÓDI BÖNGÉSZŐ a `chromium` teszt-projekthez (vitest.config.js). Az npm csak
+      # a vezérlő csomagot (playwright) hozza, magát a böngészőt nem: azt a csomag
+      # verziójához illő kiadásban külön kell letölteni. `--only-shell`: csak a fej
+      # nélküli héj, mert a tesztek nem rajzolnak ablakot; `--with-deps`: a futtatógépre
+      # a hiányzó rendszer-könyvtárakat is felteszi.
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm test               # vitest: jsdom + valódi Chromium (DB nem kell)
       - run: npm run build          # a build maga is elhasal, ha valami törött
 
   backend:
