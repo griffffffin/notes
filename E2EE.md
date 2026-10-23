@@ -61,11 +61,14 @@ VPS-szolgáltató memória-hozzáférése) ellen véd. Ezután a szerver csak **
     eszköztitkosítás; Linuxon a LUKS vagy a zram. Az app a maga részéről nem ír titkot tartós
     tárba, és tétlenségnél zár (6.5);
   - **a billentyűzet tanulása** (személyes szótár, akár felhős szinkronnal): lapból nem
-    tiltható; natív burokban a `IME_FLAG_NO_PERSONALIZED_LEARNING` igen;
+    tiltható; natív burokban a `IME_FLAG_NO_PERSONALIZED_LEARNING` igen (NATIV-APP.md);
   - **képernyőkép, feladatváltó-pillanatkép, lap-bélyegkép** (Android): csak natív app
-    tilthatja (`FLAG_SECURE`);
+    tilthatja (`FLAG_SECURE`, NATIV-APP.md);
   - a Chrome **AI-alapú előzmény-keresése**, ha a felhasználó bekapcsolja, a látott oldalak
-    szövegéből részleteket tárol a profilban; lap-szintű tiltását nem találtuk;
+    szövegéből részleteket tárol a profilban; lap-szintű tiltását nem találtuk, és titkosítani
+    sem lehet előle, mert a végpont maga a böngésző: amit a felhasználó olvas, azt a böngésző
+    rajzolja ki (a vászonra rajzolás vagy az összekevert betűtípus nem titkosítás, és a
+    képernyőolvasót, a másolást és a keresést rontaná el);
   - a felhasználó saját választásai: bővítmények, jelszókezelő-szinkron, felhős billentyűzet,
     összeomlás-jelentések.
 
@@ -1130,7 +1133,14 @@ változik.
   user kérése 2026-10-21: „majd megcsináljuk, ha ott tartunk"): (1) a lap visszatérésekor
   (`visibilitychange`/`resume`) a tartalom ELŐTT fut le a 15 perces szabály; (2) a
   lefagyasztáskor (Chrome `freeze`) az MK eldobása — az Android háttér-viselkedésének mérése
-  után. Az F3b-0 óta a szabály a lapok KÖZÖS órájával dolgozik: egy lefagyasztott lap a többiek
+  után; (3) **a rejtett lap zárása** (a user döntése, 2026-10-23): ha a lap 15 percig
+  (`IDLE_LOGOUT_MS`) rejtve van, akkor is zár, ha közben egy másik lapon van aktivitás —
+  jellemzően épp a háttérben álló lapot lapozza ki az operációs rendszer a swapre (1.). A
+  tétlenségi ág helyi útját futtatja (mentések → piszkozat-kulcs + MK eldobása →
+  újratöltés), a munkamenetet viszont nem zárja le, mert a többi lap él. Az újratöltés az
+  egyetlen eszköz, amivel egy lap a teljes JS-memóriáját eldobja, a visszafejtett tartalmat
+  is, amit felülírni nem lehet. Visszatéréskor egy feloldott másik lap jelszó nélkül adja
+  vissza az MK-t (BroadcastChannel), különben jelszó kell. Az F3b-0 óta a szabály a lapok KÖZÖS órájával dolgozik: egy lefagyasztott lap a többiek
   aktivitás-jelzéseit közben nem dolgozta fel, tehát visszatéréskor a nézete elavult lehet — a
   döntés előtt a többi lap állását meg kell várni vagy kérdezni. Hogy a böngésző a lefagyasztás
   alatt érkezett csatorna-üzeneteket visszatéréskor kézbesíti-e, és a `resume` előtt vagy után:

@@ -271,6 +271,29 @@ elmaradt átvezetés.
   monitorozásnak/mentésnek járó adat kimehet — a felfedést a KÍVÜLÁLLÓ felé
   minimalizáljuk, nem magunk elől. (Elv rögzítve 2026-09-17, a felhasználó
   megfigyeléséből: „a bot ellenünk van, minek segítünk neki".)
+- **A BÖNGÉSZŐ SAJÁT MENTÉSEI ÉS SZOLGÁLTATÁSAI — amit egy lap kikapcsolhat, azt
+  kikapcsoljuk.** A cél, hogy a titkosítás a VÉDTELEN készüléken is teljes legyen
+  (titkosítatlan lemez, titkosítatlan swap), ne csak a lemeztitkosított gépeken. Ezért
+  mindent kikapcsolunk, amit a böngésző a beírt vagy megjelenített szövegünkkel MAGÁTÓL
+  csinál, és egy lap kikapcsolhat — akkor is, ha ez kényelmi veszteség. Harmadik félnek
+  semmilyen adat nem megy. Ami weblapból nem kapcsolható ki, azt kimondjuk (`E2EE.md` 1.),
+  és ha van rá más út (natív app), azt felírjuk (`NATIV-APP.md`). (A felhasználó elve,
+  2026-10-23: „a biztonság az elsődleges szempont".) Ma így áll:
+  - **minden form `autocomplete="off"`** (`src/privateFields.ts`): a Chrome a mezők
+    tartalmát — a szem-ikonnal láthatóvá tett JELSZÓT is — nyíltan a munkamenet-fájlba
+    írja, a kitörölt szöveget is (MÉRVE). A tartalmat fogadó mezők saját `autocomplete` és
+    `autocorrect="off"`-ot is kapnak: Androidon a billentyűzet így nem javasol;
+  - **az egész appra** (`index.html`, `<html>`): nincs helyesírás-ellenőrzés, fordítás és
+    írássegéd, mert ezek a szöveget a Google-nak küldenék;
+  - **amit mégis tárolnunk kell, az csak titkosítva kerül a lemezre, és a TÖRLÉS a KULCS
+    törlése.** A bájtok törlése nem megbízható: a böngésző tárolója (LevelDB) a felülírt és
+    a törölt értéket is megőrzi (MÉRVE), SSD-n a felülírás sem törlés. A szerveren tartott
+    kulcs (eszköz-titok, piszkozat-kulcs) törlése viszont a lemezen maradt másolatot is
+    olvashatatlanná teszi. A böngésző és az operációs rendszer saját tárolóit (munkamenet-
+    fájl, swap, billentyűzet-szótár) egy lap nem törölheti — azokba tehát eleve ne kerüljön
+    semmi.
+  Új funkciónál, új mezőnél a kérdés: mit ír ki vagy küld el ebből a BÖNGÉSZŐ, a mi kódunk
+  nélkül?
 - **A NÉMÁN ELROMLÓ MINTÁK — ellenőrizendők, valahányszor a kód ilyet érint.**
   Ezek nem elméleti kockázatok: mindegyik előfordult már itt, vagy egy audit
   találta meg. Közös bennük, hogy semmi nem hibázik — csak az eredmény rossz.
