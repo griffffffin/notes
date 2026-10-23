@@ -219,3 +219,33 @@ test("a mesterkulcs és a KDF-só hossza egyezik a két oldalon", () => {
     assert.strictEqual(Number(backendSalt), Number(frontendSalt),
         `A kliens ${frontendSalt} bájtos sót küld, a szerver ${backendSalt} bájtosat vár — minden regisztráció elbukna.`);
 });
+
+/* AZ ESZKÖZ-AZONOSÍTÓ ÉS AZ ESZKÖZ-TITOK (F3b-1 ↔ F3b-2). A kliens az azonosítót a helyi tár
+   kulcsaival együtt származtatja (frontend/src/e2ee/localKeys.ts), a szerver pedig csak a
+   PONTOS, kanonikus alakot fogadja el (backend/src/deviceSecrets.js) — egy hosszabb vagy
+   rövidebb azonosító minden titok-kérést 400-zal buktatna, és a helyi tár mindenkinél
+   memória-módba esne. A kliens kitöltés nélküli base64url-t küld; a Node
+   `base64url` kódolója ugyanezt a kanonikus alakot adja, tehát a kliens bájtszámából
+   kódolt minta a szerver mintájára illeszkedjen. */
+test("a kliens eszköz-azonosítójának hossza a szerver kanonikus alakját adja", () => {
+    const idBytes = declared("frontend/src/e2ee/localKeys", /\bDEVICE_ID_BYTES\s*=\s*(\d+)/,
+        "az eszköz-azonosító bájtjai");
+    const pattern = declared("backend/src/deviceSecrets", /\bDEVICE_ID\s*=\s*\/(.+?)\/;/,
+        "az eszköz-azonosító mintája");
+
+    const sample = Buffer.alloc(Number(idBytes), 0xff).toString("base64url");
+    assert.match(sample, new RegExp(pattern),
+        `A kliens ${idBytes} bájtos azonosítója (${sample.length} karakter) nem illik a szerver mintájára ` +
+        `(/${pattern}/) — minden eszköz-titok kérés 400-zal bukna.`);
+});
+
+test("az eszköz-titok hossza egyezik a két oldalon", () => {
+    const backend = declared("backend/src/deviceSecrets", /\bSECRET_BYTES\s*=\s*(\d+)/,
+        "a kiadott titok hossza");
+    const frontend = declared("frontend/src/e2ee/localKeys", /\bDEVICE_SECRET_BYTES\s*=\s*(\d+)/,
+        "az elfogadott titok hossza");
+
+    assert.strictEqual(Number(backend), Number(frontend),
+        `A szerver ${backend} bájtos titkot ad, a kliens ${frontend} bájtosat vár — a helyi tár ` +
+        "minden eszközön memória-módba esne.");
+});
