@@ -50,7 +50,7 @@ export function seal(key: Uint8Array, plaintext: Uint8Array, aad?: Uint8Array): 
    itt: a hívó dolga eldönteni, mit kezd vele (rossz jelszó, megbuherált tárolt érték,
    idegen helyre tett blob). Egy elnyelt címke-hiba pont azt a garanciát törölné, amiért
    a GCM-et választottuk. */
-export function open(key: Uint8Array, envelope: string, aad?: Uint8Array): Uint8Array {
+export function open(key: Uint8Array, envelope: string, aad?: Uint8Array): Uint8Array<ArrayBuffer> {
     const parts = envelope.split(SEPARATOR);
     const [format, ivBase64, ciphertextBase64] = parts;
     if (parts.length !== 3 || format !== FORMAT || ivBase64 === undefined

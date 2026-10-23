@@ -49,11 +49,11 @@ export interface KdfParams {
 
 // Friss véletlen mesterkulcs — regisztrációkor, egyszer. A kliensen születik; a szerver
 // sosem látja nyíltan.
-export const generateMasterKey = (): Uint8Array =>
+export const generateMasterKey = (): Uint8Array<ArrayBuffer> =>
     crypto.getRandomValues(new Uint8Array(KEY_BYTES));
 
 // Friss véletlen salt — szintén regisztrációkor, a jelszóhoz.
-export const generateSalt = (): Uint8Array =>
+export const generateSalt = (): Uint8Array<ArrayBuffer> =>
     crypto.getRandomValues(new Uint8Array(SALT_BYTES));
 
 /* A KEK LEVEZETÉSE a jelszóból, Argon2id-vel (hash-wasm, WASM). Aszinkron — de ez itt
@@ -88,7 +88,7 @@ export const wrapMasterKey = (kek: Uint8Array, masterKey: Uint8Array): string =>
    hívó (feloldás-folyamat) fordítja „hibás jelszó" üzenetté. A hossz-ellenőrzés
    másodlagos védvonal: egy elrontott, de véletlenül átmenő boríték se adjon rossz
    hosszú kulcsot a tartalom-titkosításnak. */
-export function unwrapMasterKey(kek: Uint8Array, wrapped: string): Uint8Array {
+export function unwrapMasterKey(kek: Uint8Array, wrapped: string): Uint8Array<ArrayBuffer> {
     const masterKey = open(kek, wrapped);
     if (masterKey.length !== KEY_BYTES)
         throw new Error("A kicsomagolt mesterkulcs hossza hibás.");

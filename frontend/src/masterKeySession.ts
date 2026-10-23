@@ -41,9 +41,11 @@ const DEFAULT_KDF: KdfParams = {memorySize: 65536, iterations: 3, parallelism: 1
    draftKeySession.ts-ben. A kulcsot az auth-réteg szerzi/dobja, a "zárolt-e" kérdésre a
    fa mélyén ülő felület válaszol; a modul-szintű regiszter mindkettőt kiszolgálja.
 
-   A TÍPUS KIMONDVA (`Uint8Array | null`), nem a kezdőértékből: `null`-ból a fordító
-   `null`-ra szűkítené, és az első értékadás elhasalna (l. CLAUDE.md, "kezdőérték ≠ típus"). */
-let masterKey: Uint8Array | null = null;
+   A TÍPUS KIMONDVA (`Uint8Array<ArrayBuffer> | null`), nem a kezdőértékből: `null`-ból a
+   fordító `null`-ra szűkítené, és az első értékadás elhasalna (l. CLAUDE.md, "kezdőérték ≠
+   típus"). Az `<ArrayBuffer>` azért kell, mert a WebCrypto csak saját ArrayBuffer-es
+   bájttömböt fogad el (l. e2ee/base64.ts); a kulcs minden forrása ilyet ad. */
+let masterKey: Uint8Array<ArrayBuffer> | null = null;
 const listeners = new Set<() => void>();
 const emit = (): void => { listeners.forEach((listener) => listener()); };
 const subscribe = (listener: () => void): (() => void) => {
@@ -57,7 +59,7 @@ export const hasMasterKey = (): boolean => masterKey !== null;
 /* A MESTERKULCS KIADÁSA a tartalom-titkosításnak (e2ee/content.ts hívói: a szekció
    mentés/olvasás útjai). DOB, ha zárolt — nyílt szöveget "vészmegoldásként" SOHA nem
    írunk; a hívó dolga, hogy zárolt állapotban ne is jusson idáig (a kapu a felületen). */
-export function getMasterKey(): Uint8Array {
+export function getMasterKey(): Uint8Array<ArrayBuffer> {
     if (masterKey === null)
         throw new Error("A mesterkulcs zárolva — nincs mivel titkosítani vagy visszafejteni.");
     return masterKey;
@@ -111,7 +113,7 @@ function parseChannelMessage(data: unknown): ChannelMessage | null {
 /* A KULCS ÁTVÉTELE egy másik laptól. CSAK ha most zárolva vagyunk: egy már feloldott lap
    saját kulcsát nem írjuk felül (az a mérvadó, és felül sem KELL írni — minden lap
    ugyanazé a felhasználóé, hisz egy munkamenet-süti van). */
-function adoptMasterKey(bytes: Uint8Array): void {
+function adoptMasterKey(bytes: Uint8Array<ArrayBuffer>): void {
     if (masterKey !== null) return;
     masterKey = bytes;
     emit();
