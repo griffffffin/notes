@@ -6,6 +6,7 @@ import LockScreen from "./lockScreen";
 import {ThemeProvider} from "../../contexts/theme";
 import {unlock} from "../../masterKeySession";
 import type {Enrollment} from "../../types/api";
+import {expectPrivateForm} from "../../test/privateFields";
 
 /* A ZÁROLT MUNKAMENET FELOLDÓ KÉPERNYŐJE. A tét itt a képernyő VISELKEDÉSE: a beírt
    jelszóval és a fiók beiratkozásával old fel, a rossz jelszót kimondja és újra
@@ -126,5 +127,15 @@ describe("LockScreen — feloldás", () => {
         expect(vi.mocked(unlock)).toHaveBeenCalledTimes(1);
 
         resolveUnlock();
+    });
+});
+
+/* A láthatóvá tett jelszó se kerüljön a munkamenet-fájlba (privateFields.ts, l. entry.test.tsx). */
+describe("LockScreen — a jelszó a böngésző munkamenet-fájljából kimarad", () => {
+    it("a form kizárja a mezőjét, a mező a meglévő jelszó jelzését viseli", () => {
+        renderLock();
+
+        expectPrivateForm(screen.getByLabelText("Jelszó").closest("form"));
+        expect(screen.getByLabelText("Jelszó")).toHaveAttribute("autocomplete", "current-password");
     });
 });

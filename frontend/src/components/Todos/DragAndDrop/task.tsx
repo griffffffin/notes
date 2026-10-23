@@ -98,7 +98,7 @@ export default function Task({task, todo, setTodo, setTaskOrder, setTask, color}
                        " bg-transparent"}
                    onChange={handleCheckChange}/>
             <NoFocusInput id={task.id} value={task.content} placeholder="Listaelem" autoFocus={true}
-                          onChange={handleTaskChange} autoComplete="off" required={false} color={color}
+                          onChange={handleTaskChange} required={false} color={color}
                           class={task.done ? "text-decoration-line-through caveat" : "caveat"}/>
             {/* A listeners CSAK a fogantyún: ez teszi a három csíkot az egyetlen
                 húzható pontá. A touch-action: none kell, hogy a böngésző a

@@ -10,9 +10,25 @@
      `style-src-attr 'unsafe-inline'` engedi (l. backend/src/csp.js). A #000 csak
      az első, süti nélküli látogatás alapértéke; utána a boot-szkript a sütiből
      vett tényleges témaszínt írja ugyanide. -->
-<html lang="hu" style="background:#000">
+<!-- A BÖNGÉSZŐ SAJÁT SZOLGÁLTATÁSAI, az egész appra kikapcsolva (E2EE.md 1.; a felhasználó
+     elve: ne menjen ki adat harmadik félnek). Mindhárom attribútum öröklődik, tehát a lap
+     minden mai és jövőbeli mezőjére érvényes (valódi Chromiumban ellenőrizve:
+     src/indexHtml.browser.test.ts):
+       spellcheck="false"         — helyesírás-ellenőrzés: a bővített változata a beírt
+                                    szöveget a Google-nak küldi (a Google súgója szerint);
+       translate="no"             — a szabványos jelzés, hogy a tartalom nem fordítandó (a
+                                    fordítás FELAJÁNLÁSÁT a lenti notranslate-meta tiltja);
+       writingsuggestions="false" — a böngésző írássegéd-javaslatai (Chrome 124 óta).
+     Az űrlapok és mezők saját beállításai (munkamenet-mentés, billentyűzet) nem öröklődnek,
+     azok a szerkesztőkben állnak: src/privateFields.ts. -->
+<html lang="hu" translate="no" spellcheck="false" writingsuggestions="false" style="background:#000">
   <head>
     <meta charset="UTF-8" />
+    <!-- A Chrome ennek hatására nem ajánlja fel a lap lefordítását, vagyis a megjelenített
+         tartalom nem megy át a Google Fordítóhoz. A felajánlásról CSAK ez a meta dönt, a
+         <html translate="no">-t a Chrome ehhez nem nézi (Chromium-forrás:
+         web_language_detection_details.cc, HasNoTranslate). -->
+    <meta name="google" content="notranslate" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Notes</title>

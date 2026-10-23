@@ -35,6 +35,39 @@ VPS-szolgáltató memória-hozzáférése) ellen véd. Ezután a szerver csak **
 - **Kliens-oldali kompromittálás** (XSS, rosszindulatú kiterjesztés) — az XSS a
   memóriában élő mesterkulcsot úgyis látja. Ezért kötelező a HTTPS (kód-integritás) és a
   szigorú CSP (már él).
+- **A készülék saját lemez-írásai és szolgáltatásai.** A cél az, hogy a titkosítás a
+  védtelen készüléken is teljes legyen, ne csak a lemeztitkosítottakon. Ezért amit a böngésző
+  a mi tudtunk nélkül lemezre ír vagy kiküld, és amit egy lap kikapcsolhat, azt kikapcsoljuk,
+  a kényelem rovására is (a user elve, 2026-10-23: „a biztonság az elsődleges", „ne küldjünk
+  semmilyen adatot harmadik félnek"):
+  - **munkamenet-visszaállítás**: a Chrome a mezők tartalmát nyíltan a profil `Sessions`
+    mappájába írja, a kitörölt szöveget is — és a szem-ikonnal láthatóvá tett JELSZÓT is (MÉRVE,
+    Chrome) → minden form `autocomplete="off"`, a belépési és a feloldó is. A jelszókezelőt
+    ez nem zavarja (a Chrome jelszómezőn szándékosan figyelmen kívül hagyja), a mezők pedig
+    megmondják neki, melyik a név, a meglévő és az új jelszó: a form `off`-ja erősebb ezeknél a
+    jelzéseknél (MÉRVE), az új jelszónál pedig a jelszókezelő erős jelszót ajánlhat;
+  - **Android-billentyűzet**: szójavaslat és autokorrekció → a mezők saját `autocomplete` és
+    `autocorrect="off"` attribútuma (a form attribútumát a Chrome ehhez nem nézi);
+  - **helyesírás-ellenőrzés** (a bővített változata a szöveget a Google-nak küldi),
+    **fordítás** (a lap szövegét küldené), **írássegéd** → az egész appra kikapcsolva
+    (`index.html`: `spellcheck`, `translate`, `writingsuggestions` és a `notranslate`-meta).
+
+  Ami weblapból NEM kapcsolható ki, az a készülék védelmén múlik:
+  - **swap és hibernálás**: a kilapozott memória — benne a kulcs és a megjelenített tartalom —
+    titkosítatlan lemezen olvasható, és a felszabadított hely sem törlődik. Böngésző-API nincs
+    rá (natív appban is csak kis pufferek rögzíthetők). A védelem az operációs rendszer
+    titkosított swapje: macOS-en mindig; az AOSP a zram háttér-fájlját bootonként új kulccsal
+    titkosítja (a gyártói változatokat nem ellenőriztük); Windowson a BitLocker vagy az
+    eszköztitkosítás; Linuxon a LUKS vagy a zram. Az app a maga részéről nem ír titkot tartós
+    tárba, és tétlenségnél zár (6.5);
+  - **a billentyűzet tanulása** (személyes szótár, akár felhős szinkronnal): lapból nem
+    tiltható; natív burokban a `IME_FLAG_NO_PERSONALIZED_LEARNING` igen;
+  - **képernyőkép, feladatváltó-pillanatkép, lap-bélyegkép** (Android): csak natív app
+    tilthatja (`FLAG_SECURE`);
+  - a Chrome **AI-alapú előzmény-keresése**, ha a felhasználó bekapcsolja, a látott oldalak
+    szövegéből részleteket tárol a profilban; lap-szintű tiltását nem találtuk;
+  - a felhasználó saját választásai: bővítmények, jelszókezelő-szinkron, felhős billentyűzet,
+    összeomlás-jelentések.
 
 ## 2. Élesítés-előfeltétel: HTTPS (ingyen), NEM a fizetős domain
 
@@ -716,7 +749,7 @@ OS-fiók ugyanazon a gépen (rendszergazda is).
 
 | opció | T1: mi látszik a lemezen | T2: maradvány | T3/T4 | T5 | hideg indítás (4×, idézet 50k) |
 |---|---|---|---|---|---|
-| **O0** csak memória | semmi | semmi (a swap kivétel) | mint mindenhol: feloldott állapotban az MK a memóriában | semmi | minden munkamenet teljes letöltés: 39 MB + ~10 s szerveridő |
+| **O0** csak memória | semmi | semmi (a swap kivétel, l. 1.) | mint mindenhol: feloldott állapotban az MK a memóriában | semmi | minden munkamenet teljes letöltés: 39 MB + ~10 s szerveridő |
 | **O1** a szerver borítékai tételesen | darabszám, méretek, `_id`-k (bennük a létrehozás ideje, D6), sorrend, `seq` | régi borítékok, az MK-val ÖRÖKKÉ nyithatók | mint O0 | = T1 | 3,9 s |
 | **O2** vödrök + manifest, HKDF(MK) | vödör-szám, összméret, írás ideje | régi vödrök, az MK-val örökké nyithatók | mint O0 | = T1 | 1,24 s |
 | **O3** = O2 + titkosított index | = O2 | = O2 | mint O0 | = T1 | 0,45 s |

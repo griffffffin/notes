@@ -40,7 +40,7 @@ export default function Category(props: CategoryProps) {
 
     return (<>
         <div className="input-group">
-            <NoFocusInput value={props.category} onChange={handleChange} placeholder="Kategória" autoComplete="off"
+            <NoFocusInput value={props.category} onChange={handleChange} placeholder="Kategória"
                           autoFocus={false} required={true} color={props.color} class="caveat ps-2"/>
             <NoFocusButton onClick={props.handleAngleClick} class="pb-0" text={
                 <FontAwesomeIcon icon={props.isAngleClicked ? ["fas", "angle-up"] : ["fas", "angle-down"]}

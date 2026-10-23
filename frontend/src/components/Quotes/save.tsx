@@ -28,6 +28,7 @@ import * as v from "valibot";
 import {clearDraft, draftKey, readDraft, saveDraft} from "../../drafts";
 import {saveWithRetry} from "../../saveRetry";
 import {registerPendingSave} from "../../pendingSave";
+import {PRIVATE_FIELD, PRIVATE_FORM} from "../../privateFields";
 
 /* Az új idézet alap betűmérete SZÁZALÉKBAN — szándékosan a Szerző-mező méretével
    egyezik (a .caveat szabály 155%-a), hogy a szerkesztőben az idézet és a szerző
@@ -852,7 +853,7 @@ function QuoteEditor(props: SaveProps) {
     const lastPosition = orderIds.length - (isUpdate ? 1 : 0);
 
     return (
-        <form ref={formRef} noValidate onSubmit={handleSubmit}
+        <form {...PRIVATE_FORM} ref={formRef} noValidate onSubmit={handleSubmit}
               className={"col-11 col-sm-10 col-md-8 col-lg-7 col-xl-6 card mx-auto mt-3 " +
                   "bg-transparent border-2 border-" + color}>
 
@@ -862,8 +863,8 @@ function QuoteEditor(props: SaveProps) {
                     (okos toggle, l. bold.tsx); telefonon a `**` kézzel is
                     beírható. A magasság a tartalomhoz nő, scrollbar nélkül
                     (autoGrow). A rows=4 az alsó korlát. */}
-                <textarea ref={textareaRef} id="quoteField" value={quote} onChange={handleQuoteChange}
-                          onKeyDown={handleQuoteKeyDown}
+                <textarea {...PRIVATE_FIELD} ref={textareaRef} id="quoteField" value={quote}
+                          onChange={handleQuoteChange} onKeyDown={handleQuoteKeyDown}
                           placeholder="Idézet szövege" rows={4} autoFocus
                           style={{"--quote-fs": fontSize + "%"}}
                           className={"form-control card-header caveat no-focus bg-transparent ms-1 text-" + color}/>
@@ -914,7 +915,7 @@ function QuoteEditor(props: SaveProps) {
                         minWidth:0: kitölti a maradék helyet a betűméret-stepper mellett,
                         és telefonon 0-ra zsugorodhat (egy sorban marad). */}
                     <input value={author} onChange={(event) => setAuthor(event.target.value)}
-                           placeholder="Szerző" autoComplete="off" style={{minWidth: 0}}
+                           {...PRIVATE_FIELD} placeholder="Szerző" style={{minWidth: 0}}
                            className={"caveat ps-2 text-" + color +
                                " form-control no-focus bg-transparent flex-grow-1"}/>
                     <Order current={fontSize} setOrder={setFontSize} max={200} min={100}

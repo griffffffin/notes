@@ -12,6 +12,7 @@ import {giveDraftKey, readStoredDraft} from "../../test/draftKey";
 import {clearDraftKey} from "../../draftCrypto";
 import {saveDraft} from "../../drafts";
 import {markDraftKeyUnavailable} from "../../draftKeySession";
+import {expectPrivateEditor} from "../../test/privateFields";
 
 /* A lekérés törzséből az azonosítót VALÓDI vizsgálattal olvassuk ki (a kém felől
    `unknown`); egy `as` csak állítaná, hogy ott a mező. */
@@ -1217,5 +1218,17 @@ describe("QuoteSave — a piszkozat-kulcs kapuja", () => {
         await waitFor(() => expect(handleAxios.mock.calls.map((call) => call[0]))
             .toContain("/quotes/update"), CHAIN);
         setItem.mockRestore();
+    });
+});
+
+/* A BÖNGÉSZŐ NE MENTSE EL és ne adja tovább a beírt szöveget (privateFields.ts): a Chrome a
+   munkamenet-fájlba nyíltan írná a mezőket (mérve), Androidon pedig a billentyűzet javasolna. */
+describe("QuoteSave — a beírt szöveg a szerkesztőben marad", () => {
+    it("a form és minden szövegmező kikapcsolja a böngésző mentéseit és a billentyűzet-javaslatokat", async () => {
+        window.history.pushState({}, "", "/quotes/create");
+        renderRoutes();
+        await waitFor(() => expect(quoteField()).toBeInTheDocument());
+
+        expectPrivateEditor(quoteField().closest("form"));
     });
 });

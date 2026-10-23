@@ -7,6 +7,7 @@ import {useTheme} from "../../contexts/theme-context";
 import {unlock} from "../../masterKeySession";
 import {logRequestError} from "../../log";
 import type {Enrollment} from "../../types/api";
+import {PRIVATE_FORM} from "../../privateFields";
 
 /* A ZÁROLT MUNKAMENET FELOLDÓ KÉPERNYŐJE — az E2EE elkerülhetetlen ára a jelenlegi
    modellben.
@@ -84,7 +85,9 @@ export default function LockScreen({enrollment}: LockScreenProps) {
 
     return (
         <div className="container-fluid d-flex justify-content-center align-items-center mt-4 pt-2 px-0">
-            <form className="col-10 col-sm-6 col-md-5 col-xl-3 text-theme-text" onSubmit={handleSubmit}>
+            {/* A láthatóvá tett jelszó a munkamenet-fájlba kerülne — l. entry.tsx és privateFields.ts. */}
+            <form {...PRIVATE_FORM} className="col-10 col-sm-6 col-md-5 col-xl-3 text-theme-text"
+                  onSubmit={handleSubmit}>
                 <div className="mb-4 text-center">
                     <h1><strong>Zárolt munkamenet</strong></h1>
                     <p className="mb-0">Add meg a jelszavad a tartalom feloldásához.</p>

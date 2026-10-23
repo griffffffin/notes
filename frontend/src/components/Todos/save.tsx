@@ -32,6 +32,7 @@ import * as v from "valibot";
 import {clearDraft, draftKey, readDraft, saveDraft} from "../../drafts";
 import {saveWithRetry} from "../../saveRetry";
 import {registerPendingSave} from "../../pendingSave";
+import {PRIVATE_FORM} from "../../privateFields";
 
 /* A Mentés gomb azonosítója. Konstans, mert két helyen kell (a gombon és a bukás
    utáni fókuszálásnál) — pontosan úgy, ahogy a törlés-modal DELETE_BUTTON_ID-je.
@@ -828,14 +829,13 @@ function TodoEditor(props: SaveProps) {
        saját szerkezetébe (TodoDraft columns) kerül vissza, ahonnan a felület
        rajzol. */
     return (
-        <form ref={formRef} noValidate onSubmit={handleSubmit}
+        <form {...PRIVATE_FORM} ref={formRef} noValidate onSubmit={handleSubmit}
               className={"col-11 col-sm-10 col-md-8 col-lg-7 col-xl-6 card " +
             "mx-auto mt-3 bg-transparent border-2 border-" + color}>
 
             <div className="input-group">
                 <NoFocusInput id="createColumn" value={title} onChange={handleTitleChange} placeholder="Cím"
-                              autoComplete="off" autoFocus={true} required={true} color={color}
-                              class="card-header caveat ms-1"/>
+                              autoFocus={true} required={true} color={color} class="card-header caveat ms-1"/>
                 <Order current={order} setOrder={setOrder} last={lastPosition} color={color}/>
             </div>
 

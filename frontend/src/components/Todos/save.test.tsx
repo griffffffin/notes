@@ -12,6 +12,7 @@ import {giveDraftKey, readStoredDraft} from "../../test/draftKey";
 import {clearDraftKey} from "../../draftCrypto";
 import {saveDraft} from "../../drafts";
 import {markDraftKeyUnavailable} from "../../draftKeySession";
+import {expectPrivateEditor} from "../../test/privateFields";
 
 /* A kérés TÖRZSE a kém felől `unknown` — az azonosítót VALÓDI vizsgálattal
    olvassuk ki belőle, nem `as`-szal. Ha a betöltő lekérés törzse egyszer más
@@ -1346,5 +1347,20 @@ describe("TodoSave — a piszkozat-kulcs kapuja", () => {
         await waitFor(() => expect(screen.getByPlaceholderText("Cím")).toHaveValue("Bevásárlás"), CHAIN);
 
         setItem.mockRestore();
+    });
+});
+
+/* A BÖNGÉSZŐ NE MENTSE EL és ne adja tovább a beírt szöveget (privateFields.ts): a Chrome a
+   munkamenet-fájlba nyíltan írná a mezőket (mérve), Androidon pedig a billentyűzet javasolna. */
+describe("Save — a beírt szöveg a szerkesztőben marad", () => {
+    it("a form és minden szövegmező, a listaelemeké is, kikapcsolja a böngésző mentéseit és a billentyűzet-javaslatokat", async () => {
+        window.history.pushState({}, "", "/to-dos/create");
+        renderRoutes();
+        await waitFor(() => expect(screen.getByPlaceholderText("Cím")).toBeInTheDocument());
+        // Egy listaelem is kell, hogy a listaelem saját mezője (DragAndDrop/task.tsx) is kirajzolódjon.
+        await userEvent.type(screen.getByPlaceholderText("Listaelem"), "t");
+        await waitFor(() => expect(screen.getAllByPlaceholderText("Listaelem")).toHaveLength(2));
+
+        expectPrivateEditor(screen.getByPlaceholderText("Cím").closest("form"));
     });
 });

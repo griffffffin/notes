@@ -1,4 +1,5 @@
 import type {ChangeEventHandler} from "react";
+import {PRIVATE_FIELD} from "../../privateFields";
 import type {TodoColor} from "../../todoColors";
 
 type NoFocusInputProps = {
@@ -8,20 +9,20 @@ type NoFocusInputProps = {
     value: string;
     onChange: ChangeEventHandler<HTMLInputElement>;
     placeholder: string;
-    /* A böngésző kiegészítése. Ahol a mező szabad szöveget vár (cím, kategória),
-       ott "off"-ot kap, hogy a korábbi értékek ne takarják el a kártyát; ahol
-       nincs megadva, ott a böngésző alapértelmezése marad érvényben. */
-    autoComplete?: string;
     autoFocus: boolean;
     required: boolean;
     color: TodoColor;
     class: string;
 };
 
+/* A mező MINDIG tartalmat fogad (a to-do címe, listaeleme, kategóriája), ezért a böngésző
+   mentéseit és a billentyűzet-javaslatokat kikapcsoló attribútumok itt, a komponensben
+   állnak, nem a hívókon (privateFields.ts). Hívónként megadva egy új mezőről könnyen
+   lemaradnának; a „Listaelem" mezőről le is maradt. */
 export default function NoFocusInput(props: NoFocusInputProps) {
     return (
-        <input id={props.id} value={props.value} onChange={props.onChange} placeholder={props.placeholder}
-               autoComplete={props.autoComplete} autoFocus={props.autoFocus} required={props.required}
+        <input {...PRIVATE_FIELD} id={props.id} value={props.value} onChange={props.onChange}
+               placeholder={props.placeholder} autoFocus={props.autoFocus} required={props.required}
                className={props.class + " form-control no-focus bg-transparent text-" + props.color}/>
     );
 }

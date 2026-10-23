@@ -9,6 +9,7 @@ import {ENTRY_ERROR_MESSAGES, entryError, type EntryError} from "./entryError";
 import {sessionSchema} from "../../types/api";
 import {parseResponse} from "../../contractFault";
 import {clearMasterKey, enroll, unlock} from "../../masterKeySession";
+import {PRIVATE_FORM} from "../../privateFields";
 
 /* Ugyanaz a komponens szolgálja ki a belépést és a regisztrációt — a különbséget
    EGYETLEN zászló hordozza, nem két majdnem egyforma fájl. */
@@ -155,7 +156,11 @@ export default function Entry(props: EntryProps) {
 
     return (
         <div className="container-fluid d-flex justify-content-center align-items-center mt-4 pt-2 px-0">
-            <form className={"col-10 col-sm-6 col-md-5 col-xl-3 text-theme-text"}
+            {/* A FORM `autocomplete="off"`-ja (privateFields.ts) itt a JELSZÓT védi: a szem-ikonnal
+                láthatóvá tett jelszómező szövegmező, és a Chrome a munkamenet-fájlba NYÍLTAN kiírta
+                (mérve). A jelszókezelőt nem zavarja: a Chrome jelszómezőn szándékosan figyelmen
+                kívül hagyja. */}
+            <form {...PRIVATE_FORM} className={"col-10 col-sm-6 col-md-5 col-xl-3 text-theme-text"}
                   onSubmit={handleSubmit}>
                 <InputGroup isLogin={isLogin} mb={mb} handleClick={handleEyeClick}
                             name={name} handleNameChange={handleNameChange}

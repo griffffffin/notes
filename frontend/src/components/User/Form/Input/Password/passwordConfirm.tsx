@@ -29,7 +29,7 @@ export default function PasswordConfirm(props: PasswordConfirmProps) {
         <label htmlFor="inputPasswordConfirm" className="form-label pt-1 ps-3">Jelszó megerősítése</label>
         <div className="input-group justify-content-end">
             <RoundedPillInput type={props.isVisible ? "text" : "password"} id="inputPasswordConfirm" value={props.value}
-                              onChange={props.onChange} autoFocus={false}
+                              autoComplete="new-password" onChange={props.onChange} autoFocus={false}
                               class={isChecked ? "bg-secondary bg-opacity-10" : "theme-focus"}/>
             <NoFocusButton onClick={props.onClick} class="position-absolute z-index-6 pt-0 pe-0"
                            text={<img src={props.isVisible ? openEye : closedEye} width="42" height="45"

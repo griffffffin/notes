@@ -30,6 +30,7 @@ export default function PasswordAndTooltip(props: PasswordAndTooltipProps) {
 
         <div className="input-group justify-content-end">
             <RoundedPillInput type={props.isVisible ? "text" : "password"} id="inputPassword" value={props.value}
+                              autoComplete={props.isLogin ? "current-password" : "new-password"}
                               onChange={props.handleChange} autoFocus={false}
                               class={isChecked ? "bg-secondary bg-opacity-10" : "theme-focus"}/>
             {/* Rejtett jelszónál csukott szem, láthatónál a nyitott — az ikon azt

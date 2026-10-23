@@ -19,6 +19,7 @@ import {axiosResponse} from "../../test/axiosResponse";
 import type {RoutesProps} from "../routes";
 import {at} from "../../test/at";
 import {enroll, unlock} from "../../masterKeySession";
+import {expectPrivateForm} from "../../test/privateFields";
 
 /* A login/regisztrációs űrlap viselkedése. A jelszó-szabály és a "Tovább" gomb
    tiltása a felhasználó első találkozása az appal — ha ez elromlik, senki nem
@@ -416,5 +417,28 @@ describe("Sikeres belépés utáni cím", () => {
            navigál kézzel), tehát a szűrt nézetben maradunk — nem a /to-dos
            főoldalra dobjuk a felhasználót. */
         await waitFor(() => expect(window.location.pathname).toBe("/to-dos/category/otthon"));
+    });
+});
+
+/* A JELSZÓ NEM KERÜL A LEMEZRE, a jelszókezelő pedig pontos jelzést kap (privateFields.ts,
+   roundedPillInput.tsx). A szem-ikonnal láthatóvá tett jelszómező szövegmező, és a Chrome a
+   munkamenet-fájlba nyíltan kiírta — a form `off`-ja ezt zárja ki (mérve). */
+describe("Entry — a jelszó a böngésző munkamenet-fájljából kimarad", () => {
+    it("belépéskor a form kizárja a mezőit, a mezők a név és a meglévő jelszó jelzését viselik", () => {
+        renderEntry({isLogin: true});
+
+        expectPrivateForm(screen.getByLabelText("Jelszó").closest("form"));
+        expect(screen.getByLabelText("Felhasználónév")).toHaveAttribute("autocomplete", "username");
+        expect(screen.getByLabelText("Jelszó")).toHaveAttribute("autocomplete", "current-password");
+    });
+
+    it("regisztrációkor mindkét jelszómező az új jelszó jelzését viseli, láthatóvá téve is", async () => {
+        renderEntry({isLogin: false});
+        await userEvent.click(at(screen.getAllByAltText("Jelszó megjelenítése"), 0));
+
+        expectPrivateForm(screen.getByLabelText("Jelszó").closest("form"));
+        expect(screen.getByLabelText("Jelszó")).toHaveAttribute("type", "text");
+        expect(screen.getByLabelText("Jelszó")).toHaveAttribute("autocomplete", "new-password");
+        expect(screen.getByLabelText("Jelszó megerősítése")).toHaveAttribute("autocomplete", "new-password");
     });
 });
