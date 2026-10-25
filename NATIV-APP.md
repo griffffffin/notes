@@ -1,4 +1,4 @@
-# Natív app — amit csak az tud
+# Natív app - amit csak az tud
 
 A notes webapp minden olyan böngésző-viselkedést kikapcsol, amelyet egy lap kikapcsolhat
 (CLAUDE.md: „A böngésző saját mentései és szolgáltatásai"; a lista: `E2EE.md` 1.). Ez a dokumentum
@@ -49,7 +49,7 @@ képernyőképet, és a feladatváltóban sem mutatja a tartalmát.
 
 Egy WebView-ban futó app nem a Chrome: várhatóan nincs benne a Chrome munkamenet-visszaállítása,
 előzménye és szinkronja, fordító-ajánlata, AI-alapú előzmény-keresése és a lapváltó
-bélyegképei — ezek a böngésző funkciói, nem a lapmotoré. **Nem mérve:** mielőtt erre építünk,
+bélyegképei - ezek a böngésző funkciói, nem a lapmotoré. **Nem mérve:** mielőtt erre építünk,
 egy WebView-s próbaappon ugyanazzal a maradvány-méréssel kell ellenőrizni, mint a Chrome-ot
 (`E2EE.md` 1.: a munkamenet-fájl mérése).
 

@@ -1,10 +1,10 @@
-/* A KÖZÖS BORÍTÉK-ÉRTELMEZŐ tesztjei (envelope.js) — a szigorú base64, a boríték alakja, a
+/* A KÖZÖS BORÍTÉK-ÉRTELMEZŐ tesztjei (envelope.js) - a szigorú base64, a boríték alakja, a
    valódi frontend-kimenet elfogadása, és az őr, hogy laza base64-dekódolás máshol ne bújhasson
    meg a backendben.
 
    A laza Node-dekódoló viselkedését a teszt KONTROLLKÉNT is kimondja (MÉRVE, Pi, Node 22,
    2026-10-05): ha egy jövőbeli Node-verzió szigorúbb lenne, a kontroll bukik, és kiderül, hogy
-   a komment már nem igaz — nem marad csendben elavult indoklás. */
+   a komment már nem igaz - nem marad csendben elavult indoklás. */
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
@@ -22,7 +22,7 @@ const base64 = (bytes) => Buffer.from(bytes).toString("base64");
 const envelopeOf = ({format = CONTENT_FORMAT, ivBytes = IV_BYTES, blobBytes = 48} = {}) =>
     [format, base64(crypto.randomBytes(ivBytes)), base64(crypto.randomBytes(blobBytes))].join(".");
 
-/* A LAZA ALAKOK — mindegyiket a Node `Buffer.from` „sikeresen" dekódolja (ezt a kontroll
+/* A LAZA ALAKOK - mindegyiket a Node `Buffer.from` „sikeresen" dekódolja (ezt a kontroll
    állítja), a szigorú dekódoló mindet elutasítja. */
 const LAX_FORMS = {
     "hiányzó padding": "QQ",
@@ -37,7 +37,7 @@ const LAX_FORMS = {
 
 test("KONTROLL: a Node laza dekódolója minden laza alakot hiba nélkül dekódol (a csapda valódi)", () => {
     for (const [name, text] of Object.entries(LAX_FORMS)) {
-        assert.ok(Buffer.from(text, "base64").length > 0, `${name}: a laza dekódoló itt már nem dekódol — elavult a komment?`);
+        assert.ok(Buffer.from(text, "base64").length > 0, `${name}: a laza dekódoló itt már nem dekódol - elavult a komment?`);
     }
 });
 
@@ -70,7 +70,7 @@ test("a VALÓDI frontend-kóddal gyártott borítékok átmennek (arany-vektor)"
     assert.strictEqual(wrapped.blob.length, 32 + TAG_BYTES);
 });
 
-test("a szerver bors-borítéka a saját jelölőjével megy át, a kliensével nem — és fordítva", () => {
+test("a szerver bors-borítéka a saját jelölőjével megy át, a kliensével nem - és fordítva", () => {
     const peppered = sealWithPepper(GOLDEN.wrappedMk);
     assert.ok(parseEnvelope(peppered, "pepper1"));
     assert.strictEqual(parseEnvelope(peppered, CONTENT_FORMAT), null);
@@ -96,7 +96,7 @@ test("az IV pontosan 12 bájt", () => {
     assert.ok(parseEnvelope(envelopeOf({ivBytes: 12}), CONTENT_FORMAT));
 });
 
-test("a titkos rész legalább a 16 bájtos címke — pontosan 16 még átmegy (üres nyílt szöveg)", () => {
+test("a titkos rész legalább a 16 bájtos címke - pontosan 16 még átmegy (üres nyílt szöveg)", () => {
     assert.strictEqual(parseEnvelope(envelopeOf({blobBytes: 15}), CONTENT_FORMAT), null);
     assert.ok(parseEnvelope(envelopeOf({blobBytes: 16}), CONTENT_FORMAT));
 });
@@ -159,7 +159,7 @@ test("a backendben CSAK az envelope.js dekódol base64-et", () => {
         .map((file) => path.relative(backend, file).split(path.sep).join("/"))
         .filter((relative) => BASE64_DECODE.test(fs.readFileSync(path.join(backend, relative), "utf8")));
     assert.ok(decoders.includes("src/e2ee/envelope.js"),
-        "a felismerő a saját dekódolónkat sem találja — elromlott a minta vagy a bejárás?");
+        "a felismerő a saját dekódolónkat sem találja - elromlott a minta vagy a bejárás?");
     assert.deepStrictEqual(decoders.filter((relative) => !Object.hasOwn(ALLOWED_DECODERS, relative)), [],
         "Laza base64-dekódolás a backendben: a Buffer.from(…, \"base64\") a hibás karaktert csendben " +
         "átugorja. Használd az e2ee/envelope.js canonicalBase64-ét (vagy a parseEnvelope-ot).");

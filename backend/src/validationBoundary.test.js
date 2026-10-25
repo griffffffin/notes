@@ -1,26 +1,26 @@
-/* TÖRZS-VALIDÁCIÓ BEKÖTVE — minden szekció create/update-je, a FELÉPÜLT routerből.
+/* TÖRZS-VALIDÁCIÓ BEKÖTVE - minden szekció create/update-je, a FELÉPÜLT routerből.
 
    Minden írás, ami a kliens TÖRZSÉT a tárba engedi (create, update), előbb
    validálja azt (validateTodoBody / validateQuoteBody). Ma ez szekciónként KÉZZEL
    van bekötve a routes.js-ben. A veszély, amit ez a kapu zár: egy JÖVŐBELI szekció
    create/update-je, ami elfelejti a törzs-validátort, ellenőrizetlen adatot
-   engedne a tárba (és onnan az exportba) — némán.
+   engedne a tárba (és onnan az exportba) - némán.
 
    ⚠ EZ NEM ADATSZIVÁRGÁS (szemben a readerScope/serialize/ownership kapukkal),
    hanem adat-INTEGRITÁS: kisebb súlyú, de ugyanaz a néma-kihagyás minta, és ugyanaz
    a derived megoldás illik rá.
 
    HOGYAN ISMERJÜK FEL a törzs-validátort GENERIKUSAN. Egy közös szonda nem tudja
-   megmondani egy tetszőleges middleware-ről, hogy „ez törzset validál" — a
+   megmondani egy tetszőleges middleware-ről, hogy „ez törzset validál" - a
    validátorok szekció-specifikusak. Ezért a validátor ÖNMAGÁT jelöli meg
    (`validatesBody = true`), pontosan úgy, ahogy a modell az `exportName`-jével
-   nyilatkozik. A kapu csak a jelölőt keresi, konkrét validátort nem ismer — így
+   nyilatkozik. A kapu csak a jelölőt keresi, konkrét validátort nem ismer - így
    marad DERIVED: egy új szekció validátorának is meg kell jelölnie magát, és ha
    elmarad, ez a kapu HANGOSAN jelez.
 
    A minta a serializeBoundary.test.js-é (közös router-szonda): a szekció-lista az
    exportName-ből származik, a láncot a FELÉPÜLT routerből olvassuk, és MUTÁCIÓ-
-   PRÓBA van beépítve — a törzs NÉLKÜLI végpontok (/delete csak id-t, /order
+   PRÓBA van beépítve - a törzs NÉLKÜLI végpontok (/delete csak id-t, /order
    olvas) láncában a jelölő NEM lehet ott, különben a detektor konstans-igaz. */
 const {describe, it} = require("node:test");
 const assert = require("node:assert");
@@ -40,9 +40,9 @@ const sections = fs.readdirSync(MODELS_DIR).filter(isModelFile).sort()
     .map((model) => model.exportName);
 
 /* A kliens-törzset a tárba engedő írás-műveletek. A /delete SZÁNDÉKOSAN kimarad:
-   az csak az id-t kapja (nincs mit törzsben validálni) — épp ezért jó KONTROLL. */
+   az csak az id-t kapja (nincs mit törzsben validálni) - épp ezért jó KONTROLL. */
 const BODY_WRITES = ["create", "update"];
-/* Törzs NÉLKÜLI végpontok — a jelölő itt NEM lehet jelen (a detektor diszkriminál). */
+/* Törzs NÉLKÜLI végpontok - a jelölő itt NEM lehet jelen (a detektor diszkriminál). */
 const NON_BODY_OPS = ["delete", "order"];
 
 // Van-e a `/<op>` láncában törzs-validátornak JELÖLT réteg?
@@ -61,19 +61,19 @@ describe("törzs-validáció bekötve: minden szekció create/update-je (derived
         for (const op of BODY_WRITES) {
             it(`/${section}/${op} törzs-validátor mögött van`, () => {
                 assert.ok(chainHasBodyValidator(subRouter, op),
-                    `A /${section}/${op} láncában nincs törzs-validátornak jelölt middleware — ` +
+                    `A /${section}/${op} láncában nincs törzs-validátornak jelölt middleware - ` +
                     "ellenőrizetlen adat juthat a tárba. Köss be egy törzs-validátort, és jelöld meg " +
                     "(fn.validatesBody = true), l. middleware/validateTodo.js.");
             });
         }
 
-        /* MUTÁCIÓ-PRÓBA: a törzs nélküli végpontok láncában NINCS jelölő — ez
+        /* MUTÁCIÓ-PRÓBA: a törzs nélküli végpontok láncában NINCS jelölő - ez
            bizonyítja, hogy a „megvan" nem konstans-igaz. */
         for (const op of NON_BODY_OPS) {
             it(`/${section}/${op} láncában NINCS törzs-validátor (a detektor diszkriminál)`, () => {
                 assert.ok(!chainHasBodyValidator(subRouter, op),
                     `A /${section}/${op} láncában törzs-validátor-jelölőt találtam, pedig annak nincs ` +
-                    "törzse — a detektor mindenre igazat ad, tehát a fenti állítások értéktelenek.");
+                    "törzse - a detektor mindenre igazat ad, tehát a fenti állítások értéktelenek.");
             });
         }
     }

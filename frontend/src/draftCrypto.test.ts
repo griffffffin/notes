@@ -5,7 +5,7 @@ import {clearDraftKey, decryptDraft, encryptDraft, hasDraftKey, isEncryptedDraft
 /* A PISZKOZAT-TITKOSÍTÁS tesztjei.
 
    A kriptográfia tesztelése különös műfaj: a "működik" itt nem elég, mert a
-   hibás titkosítás is tökéletesen működőnek LÁTSZIK — visszafejt, nem hibázik,
+   hibás titkosítás is tökéletesen működőnek LÁTSZIK - visszafejt, nem hibázik,
    a felhasználó semmit nem vesz észre. Ezért nem azt vizsgáljuk elsősorban, hogy
    a kör bezárul-e, hanem a HÁROM klasszikus buktatót:
 
@@ -13,14 +13,14 @@ import {clearDraftKey, decryptDraft, encryptDraft, hasDraftKey, isEncryptedDraft
         (soha nem esünk vissza nyílt szövegre);
      2. minden titkosítás FRISS IV-t kap (a GCM-nél az IV ismétlődése nem csak a
         két üzenetet rontja el, hanem a hitelesítő kulcsot is kiszivárogtatja);
-     3. a hitelesítő címke ellenőrzése nincs kihagyva — a megpiszkált érték DOB,
+     3. a hitelesítő címke ellenőrzése nincs kihagyva - a megpiszkált érték DOB,
         nem ad vissza szemetet.
 
    És egy negyedik, ami az egésznek az ÉRTELME: a titkos szövegben ne legyen ott
    olvashatóan az, amit beírtunk. Ez az egyetlen állítás, amit a felhasználó
    számonkérne rajtunk. */
 
-// 32 bájt (AES-256), base64-ben — ugyanabban az alakban, ahogy a szervertől jön.
+// 32 bájt (AES-256), base64-ben - ugyanabban az alakban, ahogy a szervertől jön.
 const KEY = btoa(String.fromCharCode(...new Uint8Array(32).map((_, index) => index * 7 % 256)));
 const OTHER_KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(9)));
 
@@ -29,7 +29,7 @@ beforeEach(() => {
 });
 
 describe("a kulcs kezelése", () => {
-    it("kulcs nélkül NEM titkosít és NEM fejt vissza — inkább nincs piszkozat", () => {
+    it("kulcs nélkül NEM titkosít és NEM fejt vissza - inkább nincs piszkozat", () => {
         expect(hasDraftKey()).toBe(false);
         /* A dobás itt a védelem. Ha kulcs híján némán nyílt szöveget írnánk a
            lemezre, az pontosan az a "vészmegoldás", ami ellen az egész modul van. */
@@ -49,18 +49,18 @@ describe("a kulcs kezelése", () => {
 
     it("hibás hosszú kulcsot NEM vesz át", () => {
         /* 16 bájt: önmagában érvényes AES-kulcs volna (AES-128), de nem az, amit
-           a szerver ad — ha ilyet kapunk, valami elcsúszott, és jobb hangosan
+           a szerver ad - ha ilyet kapunk, valami elcsúszott, és jobb hangosan
            elhasalni, mint fél védelmet nyújtani. */
         expect(() => setDraftKey(btoa(String.fromCharCode(...new Uint8Array(16))))).toThrow(/bájt/);
         expect(hasDraftKey()).toBe(false);
     });
 });
 
-/* A TÁROLT ÉRTÉK FELISMERÉSE — nem biztonsági kérdés, hanem MEGKÜLÖNBÖZTETÉS.
+/* A TÁROLT ÉRTÉK FELISMERÉSE - nem biztonsági kérdés, hanem MEGKÜLÖNBÖZTETÉS.
 
    A localStorage-ban ott lehet még a titkosítás bevezetése ELŐTTI, nyílt szövegű
    piszkozat is. Azt nem visszafejteni kell, hanem elolvasni és titkosítva
-   újraírni (drafts.ts) — enélkül a felhasználó mentetlen munkája veszne el az
+   újraírni (drafts.ts) - enélkül a felhasználó mentetlen munkája veszne el az
    átállás miatt. */
 describe("a tárolt érték felismerése", () => {
     it("a SAJÁT formátumát felismeri, a régi, titkosítatlan piszkozatot nem", () => {
@@ -88,7 +88,7 @@ describe("titkosítás és visszafejtés", () => {
 
            A PRÓBASZÖVEG SZÁNDÉKOSAN ÉKEZET NÉLKÜLI. Mutáció-próbával mérve: a
            titkosítást puszta base64-re cserélve ez a teszt ÉKEZETES szöveggel
-           ZÖLD maradt — mert az `atob` a UTF-8 bájtokat latin-1-ként adja vissza
+           ZÖLD maradt - mert az `atob` a UTF-8 bájtokat latin-1-ként adja vissza
            ("bankkartyam" helyett "bankkÃ¡rtyam"), tehát a keresett szó akkor sem
            szerepel benne, ha a tartalom valójában olvasható. Az ASCII szöveg
            ezt a rést zárja be. */
@@ -103,7 +103,7 @@ describe("titkosítás és visszafejtés", () => {
         const [, secondIv, secondText] = encryptDraft("ugyanaz").split(".");
 
         expect(firstIv).not.toBe(secondIv);
-        /* A titkos szöveg eltérése a KÖVETKEZMÉNYE az eltérő IV-nek — ha egyszer
+        /* A titkos szöveg eltérése a KÖVETKEZMÉNYE az eltérő IV-nek - ha egyszer
            mégis egyeznének, az azt jelentené, hogy az IV valójában nem került
            bele a számításba (pl. valaki fix IV-t drótozott be). */
         expect(firstText).not.toBe(secondText);
@@ -112,7 +112,7 @@ describe("titkosítás és visszafejtés", () => {
     it("a MEGPISZKÁLT titkos szöveg DOB, nem ad vissza szemetet", () => {
         const [format, iv, ciphertext] = encryptDraft("eredeti szöveg").split(".");
         const bytes = Uint8Array.from(atob(ciphertext ?? ""), (character) => character.charCodeAt(0));
-        // Egyetlen bit átbillentése — a GCM hitelesítő címkéjének ennyit kell észrevennie.
+        // Egyetlen bit átbillentése - a GCM hitelesítő címkéjének ennyit kell észrevennie.
         bytes[0] = (bytes[0] ?? 0) ^ 1;
         const tampered = [format, iv, btoa(String.fromCharCode(...bytes))].join(".");
 
@@ -146,7 +146,7 @@ describe("titkosítás és visszafejtés", () => {
 
     it("a HOSSZÚ piszkozat is épen fordul meg (200 kB)", () => {
         /* A `String.fromCharCode(...bytes)` alak ekkora tömbnél `RangeError`-ral
-           elszállna (minden bájt külön argumentum) — a darabolás nélkül tehát
+           elszállna (minden bájt külön argumentum) - a darabolás nélkül tehát
            pont a hosszú jegyzet piszkozata veszne el, némán. */
         const long = "á".repeat(100 * 1024);
 

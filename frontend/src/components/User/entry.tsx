@@ -11,14 +11,14 @@ import {parseResponse} from "../../contractFault";
 import {clearMasterKey, enroll, unlock} from "../../masterKeySession";
 import {PRIVATE_FORM} from "../../privateFields";
 
-/* Ugyanaz a komponens szolgálja ki a belépést és a regisztrációt — a különbséget
+/* Ugyanaz a komponens szolgálja ki a belépést és a regisztrációt - a különbséget
    EGYETLEN zászló hordozza, nem két majdnem egyforma fájl. */
 type EntryProps = {
     isLogin: boolean;
 };
 
 export default function Entry(props: EntryProps) {
-    /* A típus KIMONDVA, nem a `null` kezdőértékből következtetve — különben a
+    /* A típus KIMONDVA, nem a `null` kezdőértékből következtetve - különben a
        fordító örökre `null`-ra szűkítené (l. CLAUDE.md, "kezdőérték ≠ típus"). */
     const [error, setError] = useState<EntryError | null>(null);
     const [name, setName] = useState("");
@@ -35,13 +35,13 @@ export default function Entry(props: EntryProps) {
        feloldást indítana. A gombot a beküldés idejére letiltjuk (l. lentebb). */
     const [isSubmitting, setIsSubmitting] = useState(false);
     const {login, handleAxios} = useAuth();
-    // A props-ból csak az isLogin kell — a hookok függőségeiben ezt adjuk meg,
+    // A props-ból csak az isLogin kell - a hookok függőségeiben ezt adjuk meg,
     // ne a teljes props objektumot (az minden rendernél új, a memózás így
     // hatástalan lenne).
     const {isLogin} = props;
 
     /* url és mb NEM state: a propból, illetve a hiba-állapotból egyértelműen
-       adódnak. Korábban egy useEffect másolta őket state-be — ugyanaz a minta,
+       adódnak. Korábban egy useEffect másolta őket state-be - ugyanaz a minta,
        ami a Save-ben a /update → /create váltást elrontotta: a másolat egy
        renderrel a prop mögött járt. Itt ráadásul az egész isLoading + Spinner
        csak azért létezett, hogy ezt az effektet megvárja; származtatva nincs
@@ -50,7 +50,7 @@ export default function Entry(props: EntryProps) {
 
     /* A jelszómező alatti térköz: hibaüzenetkor összébb húzódik, hogy a piros
        felirat elférjen. (A régi kód a beírás-kezelőkből mindig "mb-5"-öt tett
-       ide, a signup induló "mb-3"-a helyett is — az első leütésre megugrott a
+       ide, a signup induló "mb-3"-a helyett is - az első leütésre megugrott a
        lap. Származtatva ez a féloldalasság nem tud előfordulni.) */
     const mb = error ? "mb-4" : (isLogin ? "mb-5" : "mb-3");
 
@@ -98,7 +98,7 @@ export default function Entry(props: EntryProps) {
     }, [isLogin]);
 
     /* A SIKERES VÁLASZ FELDOLGOZÁSA. A séma mondja ki, MIT várunk: a törzs a munkamenet
-       (a token HttpOnly sütiben megy). Nem navigálunk kézzel — a `login` átbillenti az
+       (a token HttpOnly sütiben megy). Nem navigálunk kézzel - a `login` átbillenti az
        isLoggedIn-t, a router a MEGNYITOTT címre renderel (a /login, /signup a belépett
        tábla „*" ágán a /to-dos-ra megy). A beküldés-jelzőt sikeren NEM oldjuk fel: az app
        átrenderel, az Entry lebomlik. */
@@ -111,7 +111,7 @@ export default function Entry(props: EntryProps) {
                 const newSession = parseResponse(sessionSchema, response.data, url);
                 /* FELOLDÁS a beléptetés ELŐTT: a beírt jelszóból + a szerver adta
                    beiratkozásból kicsomagoljuk a mesterkulcsot (masterKeySession.unlock),
-                   és csak utána léptetünk be — így a felület sosem villant „belépve, de
+                   és csak utána léptetünk be - így a felület sosem villant „belépve, de
                    zárolt" állapotot. Beiratkozás nélküli (átmeneti, E2EE előtti) fióknál
                    nincs mit feloldani. */
                 if (newSession.enrollment === undefined) return login(newSession);
@@ -129,7 +129,7 @@ export default function Entry(props: EntryProps) {
             return;
         }
 
-        /* REGISZTRÁCIÓ: a kliens ELŐBB legyártja a beiratkozást — friss mesterkulcs, a
+        /* REGISZTRÁCIÓ: a kliens ELŐBB legyártja a beiratkozást - friss mesterkulcs, a
            jelszóból származtatott kulccsal becsomagolva (masterKeySession.enroll). A
            mesterkulcs a memóriába kerül; a szerver csak a becsomagolt alakot kapja a többi
            mezővel. A `parallelism` stb. az enrollmenten belül van, ezért terjed szét a
@@ -139,14 +139,14 @@ export default function Entry(props: EntryProps) {
                 handleAxios(url, {name: name, password: password, ...enrollment}, (response) => {
                     login(parseResponse(sessionSchema, response.data, url));
                 }, (requestError) => {
-                    /* A regisztráció elbukott: a memóriában maradt mesterkulcs ÁRVA —
+                    /* A regisztráció elbukott: a memóriában maradt mesterkulcs ÁRVA -
                        eldobjuk, hogy egy újbóli próbálkozás friss kulcsot generáljon, ne
                        egy fél állapotút örökítsen tovább. */
                     clearMasterKey();
                     finishWithError(requestError);
                 });
             })
-            /* A kulcs-származtatás (Argon2) elhasalt — kérés-hibaként jelezzük. */
+            /* A kulcs-származtatás (Argon2) elhasalt - kérés-hibaként jelezzük. */
             .catch((cryptoError: unknown) => {
                 logRequestError(cryptoError);
                 setError(entryError(false, undefined));

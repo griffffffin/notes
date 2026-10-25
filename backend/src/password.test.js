@@ -3,11 +3,11 @@
 
    Több NÉMA biztonsági hibát is ez a fájl őriz. A legfontosabb: ha az álca-hash
    más PARAMÉTERREL készülne, mint a valódi jelszavak, a bejelentkezés két ága
-   (ismeretlen név / létező név) mérhetően eltérő ideig futna — a támadó a
+   (ismeretlen név / létező név) mérhetően eltérő ideig futna - a támadó a
    válaszidőből megtudná, létezik-e egy fiók, hiába kap azonos hibaüzenetet. Semmi
    nem hibázna: a login működne, a suite zöld lenne, a szivárgás visszanyílna.
 
-   Az argon2 a paramétereket (m/t/p) BELEÍRJA a hashbe, ezért utólag kiolvasható —
+   Az argon2 a paramétereket (m/t/p) BELEÍRJA a hashbe, ezért utólag kiolvasható -
    így a kötés ellenőrizhető anélkül, hogy időt mérnénk (az időmérés amúgy is
    ingatag alap egy tesztben). */
 const test = require("node:test");
@@ -30,15 +30,15 @@ test("az álca-hash UGYANAZOKKAL a paraméterekkel készül, mint a valódi jels
     const dummy = await dummyHashPromise;
     const real = await hashPassword("egy-eleg-hosszu-teszt-jelszo-Aa1");
     assert.deepStrictEqual(argonParams(dummy), argonParams(real),
-        "az álca-hash és a valódi hash paraméterei eltérnek — visszanyílt az időzítés-szivárgás");
+        "az álca-hash és a valódi hash paraméterei eltérnek - visszanyílt az időzítés-szivárgás");
 });
 
 /* A paraméterek alsó korlátja nem ízlés kérdése: a memória-keménység maga a
    védelem. Ha valaki „gyorsításként" a memóriát a töredékére vinné, a jelszavak
-   offline törése nagyságrendekkel olcsóbb lenne — és semmi nem jelezne hibát.
+   offline törése nagyságrendekkel olcsóbb lenne - és semmi nem jelezne hibát.
 
    ALSÓ KORLÁT, NEM EGYENLŐSÉG. Egyenlőséggel a szám két helyen élne (itt és a
-   password.js-ben), és minden hangoláskor a tesztet is át kellene írni — az ilyen
+   password.js-ben), és minden hangoláskor a tesztet is át kellene írni - az ilyen
    „kézzel szinkronizált másolat" előbb-utóbb elcsúszik. Alsó korláttal a HANGOLÁS
    szabadon megy fölfelé, a gyengítés viszont hangosan bukik. A korlát az OWASP
    argon2id-minimuma (19 MiB, t=1), a mai beállításunk (46 MiB, t=1) e fölött van. */

@@ -6,9 +6,9 @@
      `--deny-warnings`-szal futnak (package.json), tehát NÁLUNK A WARNING IS BUKÁS.
 
      Miért kellett: az oxlint warningra NULLA kilépési kóddal lép ki, a CI pedig a
-     kilépési kódot nézi. A típus-tudatos réteg 120 szabályából a legfontosabbak —
+     kilépési kódot nézi. A típus-tudatos réteg 120 szabályából a legfontosabbak -
      köztük a `no-floating-promises`, amiért a réteget egyáltalán bekapcsoltuk, és
-     amiért 45 helyet átírtunk — a saját alapértelmezésük szerint WARNING szintűek.
+     amiért 45 helyet átírtunk - a saját alapértelmezésük szerint WARNING szintűek.
      MÉRVE (2026-08-19): egyetlen szándékosan elrontott sorral (`f();` egy async
      függvényre) az `npm run lint:types` 0 kilépési kódot adott, tehát a CI-lépés
      zölden átengedte volna. A javítások megvoltak, csak az őr nem állt mögöttük.
@@ -18,29 +18,29 @@
      mondja ki a szándékot: nálunk nincs olyan, hogy "figyelmeztetés, amit senki nem
      néz". A bekapcsolás ára MÉRVE nulla volt: mindkét csomag 0 warningot adott.
 
-     Következmény: a "warn" szint elveszti az értelmét ebben a fájlban — ami itt
+     Következmény: a "warn" szint elveszti az értelmét ebben a fájlban - ami itt
      szerepel, az bukás. Ezért kapott a lenti only-export-components is "error"-t. */
   "rules": {
     "react/rules-of-hooks": "error",
-    /* HIBA, nem figyelmeztetés. A szabály alapból is fut, de warning szinten — az
+    /* HIBA, nem figyelmeztetés. A szabály alapból is fut, de warning szinten - az
        oxlint pedig warningra nem lép ki nem-nulla kóddal, tehát a CI zölden
        átengedné. Márpedig a hiányzó függőség pont a projekt tiltólistás
        hibaosztálya: az effekt egy ELAVULT closure-t őriz, semmi nem hibázik, a
        callback csak a régi értékkel dolgozik tovább. (Lemérve 2026-08-07: egy
-       szándékosan kihagyott függőség "1 warning, 0 error" — a CI átengedte.)
+       szándékosan kihagyott függőség "1 warning, 0 error" - a CI átengedte.)
        A szigorítás ára nulla volt: a kód akkor 0 ilyet tartalmazott. */
     "react/exhaustive-deps": "error",
     /* Korábban "warn" volt, ami a --deny-warnings mellett ugyanazt jelenti, mint az
-       "error" — a kimondott szint viszont többet ér a hallgatólagosnál: aki ezt a
+       "error" - a kimondott szint viszont többet ér a hallgatólagosnál: aki ezt a
        fájlt olvassa, ne a package.json kapcsolójából következtesse ki, hogy ez
        bukás-e. (A szabály a Fast Refresh feltételét őrzi: ha egy komponens-modul
        nem-komponenst is exportál, a hot reload az egész modult újratölti, és a
        komponens állapota némán elveszik. Az allowConstantExport a konstansokat
-       kiveszi ez alól — azok újratöltése ártalmatlan.) */
+       kiveszi ez alól - azok újratöltése ártalmatlan.) */
     "react/only-export-components": ["error", { "allowConstantExport": true }],
 
     /* A CLAUDE.md központi szabálya GÉPRE BÍZVA: "az `as` nem ellenőrzés".
-       Eddig ezt emberi figyelem tartotta — és pontosan ott bukott meg, ahol az
+       Eddig ezt emberi figyelem tartotta - és pontosan ott bukott meg, ahol az
        ilyesmi mindig: a felülvizsgálatnál. (Mérve 2026-08-15: egy munkameneten
        belül kétszer került be tiltott alak, `!` és típusparaméteres
        querySelector, mindkettő tesztfájlba.) Egy szabály, amit csak elolvasni
@@ -52,25 +52,25 @@
        séma), nem állítás.
 
        Bekapcsoláskor mérve: a `!` tiltása 0 találatot adott (a kód már tiszta
-       volt), az `as` tiltása 3-at — mind `null as (…) | null` alakú teszt-mock,
+       volt), az `as` tiltása 3-at - mind `null as (…) | null` alakú teszt-mock,
        és mindegyik JOBB LETT az annotációval, mert azt a fordító ellenőrzi is.
 
        Az `as const` KIVÉTEL, és ezt a szabály magától tudja (mérve): az nem
        állítás egy értékről, hanem a literál típus megőrzése.
 
        Ha valaha tényleg kell egy `as`, az `oxlint-disable-next-line`
-       indoklással járjon — a cél nem a tiltás, hanem hogy a kivétel LÁTSZÓDJON. */
+       indoklással járjon - a cél nem a tiltás, hanem hogy a kivétel LÁTSZÓDJON. */
     "typescript/no-non-null-assertion": "error",
     "typescript/consistent-type-assertions": ["error", { "assertionStyle": "never" }],
 
     /* TÍPUS-TUDATOS RÉTEG (2026-08-18, `npm run lint:types`). Ezek a szabályok
-       nem a szintaxist nézik, hanem a TÍPUSOKAT — ehhez az oxlint a
+       nem a szintaxist nézik, hanem a TÍPUSOKAT - ehhez az oxlint a
        `oxlint-tsgolint` motort hívja. Mérve: 144 fájl 2 másodperc alatt.
 
        A bekapcsoláskor 63 találat volt; ebből 45 a `no-floating-promises`, és a
        javításuk VALÓDI hasznot hozott, nem elnémítást:
          - a `handleAxios` visszatérési típusa `Promise<void>`-ról `void`-ra
-           változott (a hívónak sosem volt mit várnia rá — l. auth-context.ts);
+           változott (a hívónak sosem volt mit várnia rá - l. auth-context.ts);
          - az `act(() => vi.advanceTimersByTime(…))` hívások blokk-testet kaptak,
            így nem adnak vissza thenable-t (16 helyen);
          - a react-router `navigate(…)` hívásai `void` előtaggal mondják ki, hogy
@@ -78,7 +78,7 @@
 
        AMI KI VAN KAPCSOLVA, ÉS MIÉRT: a `unbound-method` a tesztekben a
        `expect(axios.post)` alakra tüzel. Ott a függvényt NEM meghívjuk, hanem
-       ÁTADJUK a kémvizsgálatnak — a `this` elvesztése fogalmilag sem merül fel.
+       ÁTADJUK a kémvizsgálatnak - a `this` elvesztése fogalmilag sem merül fel.
        A szabály éles kódban hasznos, ezért csak a tesztfájlokra kapcsoljuk ki,
        nem globálisan. */
     "typescript/unbound-method": "error"

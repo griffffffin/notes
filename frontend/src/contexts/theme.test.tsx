@@ -6,7 +6,7 @@ import {ThemeProvider} from "./theme";
 import {THEMES, useTheme} from "./theme-context";
 import {COOKIES} from "../cookies";
 
-/* Kis próbakomponens, ami kiírja, amit a Contextből kap — így a hookot
+/* Kis próbakomponens, ami kiírja, amit a Contextből kap - így a hookot
    önmagában, komponensfa nélkül tudjuk vizsgálni. */
 function ThemeProbe() {
     const {color, colorHex, pageBackground, isChecked, handleCheckedChange} = useTheme();
@@ -30,7 +30,7 @@ const renderWithTheme = () => render(
 /* Ugyanaz, de SAJÁT Cookies-példánnyal, aminek a `set`-jét kémleljük. Így nem
    csak azt látjuk, hogy a süti értéke helyes-e (azt a document.cookie is
    megmutatja), hanem azt is, MILYEN BEÁLLÍTÁSOKKAL írjuk ki. A jsdom (és a
-   böngésző) a `document.cookie`-ból csak a nevet és az értéket adja vissza — a
+   böngésző) a `document.cookie`-ból csak a nevet és az értéket adja vissza - a
    Max-Age, a Path és a SameSite onnan VISSZAOLVASHATATLAN, tehát a
    könyvtárnak átadott beállítás az egyetlen hely, ahol számon kérhető. */
 const renderWithCookieSpy = () => {
@@ -69,7 +69,7 @@ describe("ThemeProvider", () => {
         /* A süti a felhasználó gépén él: kézzel átírható, és egy régi verziótól is
            örökölhet értéket. A kezdőérték ezért EGYENLŐSÉG-vizsgálat a világos
            téma sajátjával (THEMES.light.cookieValue), nem "minden, ami nem
-           fekete" — így bármi ismeretlen a biztonságos alapértelmezésre, a sötét
+           fekete" - így bármi ismeretlen a biztonságos alapértelmezésre, a sötét
            témára esik, nem egy félig beállt állapotba. */
         document.cookie = "backgroundColor=lila; path=/";
         renderWithTheme();
@@ -91,7 +91,7 @@ describe("ThemeProvider", () => {
     it("a téma sütijei TÚLÉLIK a böngésző bezárását (van rajtuk lejárat)", () => {
         /* Lejárat nélkül a süti MUNKAMENET-süti: a böngésző bezárásakor eltűnik,
            és a világos témát választó felhasználó minden indításkor sötéten kapná
-           vissza az appot — némán, hiszen semmi nem hibázik. (Mérve: a korábbi
+           vissza az appot - némán, hiszen semmi nem hibázik. (Mérve: a korábbi
            `{path: "/"}` pontosan ilyen sütit írt: `backgroundColor=white; Path=/`.)
            Egy megjelenítési beállítás nem munkamenet-adat: maradjon meg. */
         const setSpy = renderWithCookieSpy();
@@ -120,7 +120,7 @@ describe("ThemeProvider", () => {
         expect(document.cookie).toContain("backgroundColor=white");
     });
 
-    it("a háttérszínt is sütibe írja — ebből fest az index.html boot-szkriptje", () => {
+    it("a háttérszínt is sütibe írja - ebből fest az index.html boot-szkriptje", () => {
         // Enélkül a lap fehéret villanna a stíluslapok betöltéséig. A színt
         // szándékosan NEM hardkódoljuk a HTML-be: onnan csak olvassuk.
         renderWithTheme();
@@ -137,13 +137,13 @@ describe("ThemeProvider", () => {
     });
 });
 
-/* A BÖNGÉSZŐFÜL IKONJA (favicon) — a jin-jang két fele.
+/* A BÖNGÉSZŐFÜL IKONJA (favicon) - a jin-jang két fele.
 
    A fület a böngésző rajzolja, oda a CSS-változóink nem érnek el, ezért a képet a
    Provider állítja össze SVG-szövegként, és a <link rel=icon> href-jébe írja.
 
    A SZABÁLY, amit ez a blokk rögzít: az a fél tartja meg az eredeti színét,
-   amelyik A LAP HÁTTERÉVEL egyezik — a másik lesz az akcentus. Sötét témán tehát
+   amelyik A LAP HÁTTERÉVEL egyezik - a másik lesz az akcentus. Sötét témán tehát
    a fekete fél marad és a fehér vált sárgára, világoson pontosan fordítva. Így az
    akcentus MINDIG azon az oldalon van, amelyik a laptól elüt.
 
@@ -151,26 +151,26 @@ describe("ThemeProvider", () => {
    (`pageBackground !== "#000"`, majd "#fff" és "#000"), vagyis a THEMES tábla
    kézi másolatai. A legelső NÉMÁN romlott volna el: ha a sötét téma háttere
    egyszer "#0a0a0a" lesz, a vizsgálat tévesen világos témát mond, és az ikon
-   invertálva jelenik meg — hibaüzenet nélkül, ráadásul olyan helyen (a fülön),
+   invertálva jelenik meg - hibaüzenet nélkül, ráadásul olyan helyen (a fülön),
    ahova fejlesztés közben senki nem néz. Az alábbi elvárások ezért a THEMES-ből
    származnak, nem szó szerinti színekből: a színek szabadon változhatnak, a
    SZABÁLYNAK kell állnia. */
-describe("favicon — a lap hátterével egyező fél tartja a színét", () => {
+describe("favicon - a lap hátterével egyező fél tartja a színét", () => {
     beforeEach(() => {
         document.cookie = "backgroundColor=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
     });
 
     /* A jsdom alapdokumentumában NINCS <link rel=icon>, a Provider pedig
-       `instanceof` őrrel dolgozik — elem híján CSENDBEN kihagyná a cserét, és a
+       `instanceof` őrrel dolgozik - elem híján CSENDBEN kihagyná a cserét, és a
        teszt semmit nem vizsgálna. Ezért magunk tesszük oda. */
     /* A `link` változó típusát a createElement adja (HTMLLinkElement), tehát a
-       .href olvasásához itt nincs szükség semmilyen állításra — a visszaolvasó
+       .href olvasásához itt nincs szükség semmilyen állításra - a visszaolvasó
        segéd viszont a DOM-ból keres, ahol az `instanceof` a VALÓDI ellenőrzés
        (nem `querySelector<HTMLLinkElement>`, ami csak állítaná; l. CLAUDE.md). */
     function currentFavicon(): string {
         const link = document.querySelector("link[rel=icon]");
         if (!(link instanceof HTMLLinkElement))
-            throw new Error("Nincs <link rel=icon> a dokumentumban — a teszt nem vizsgálna semmit.");
+            throw new Error("Nincs <link rel=icon> a dokumentumban - a teszt nem vizsgálna semmit.");
         return decodeURIComponent(link.href);
     }
 

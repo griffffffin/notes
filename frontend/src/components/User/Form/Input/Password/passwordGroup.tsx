@@ -3,11 +3,11 @@ import PasswordConfirmAndErrorLabel from "./passwordConfirmAndErrorLabel";
 import {useTheme} from "../../../../../contexts/theme-context";
 
 /* A két jelszó-mező közös burkolója. Saját állapota nincs: mindent felülről kap
-   és lefelé ad — a beírt értékek EGY helyen (Entry) élnek, mert a mentés is ott
+   és lefelé ad - a beírt értékek EGY helyen (Entry) élnek, mert a mentés is ott
    történik, és a két mező egyezését is ott vizsgáljuk. */
 export type PasswordGroupProps = {
     /* A csoport alatti térköz Bootstrap-osztálya. Azért prop és nem itt eldöntött
-       állandó, mert hibaüzenetkor összébb húzódik — az Entry származtatja. */
+       állandó, mert hibaüzenetkor összébb húzódik - az Entry származtatja. */
     mb: string;
     isLogin: boolean;
     handleClick: PasswordAndTooltipProps["handleClick"];
@@ -16,7 +16,7 @@ export type PasswordGroupProps = {
     handlePasswordChange: PasswordAndTooltipProps["handleChange"];
     passwordConfirm: string;
     handlePasswordConfirmChange: PasswordAndTooltipProps["handleChange"];
-    /* Kész hibaüzenet vagy semmi — a szöveg az entryError.ts-ben dől el. */
+    /* Kész hibaüzenet vagy semmi - a szöveg az entryError.ts-ben dől el. */
     errorMessage: string | null;
 };
 

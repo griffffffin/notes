@@ -6,14 +6,14 @@ import type {
 
    Valódi húzást jsdomban nem lehet lejátszani: nincs benne elrendezés, tehát a
    könyvtár nem tudja kiszámolni, mi fölött járunk. A húzás VÉGE viszont egy sima
-   függvényhívás (onDragEnd), amit a DndContext ad át — a tesztek ezt kapják el és
+   függvényhívás (onDragEnd), amit a DndContext ad át - a tesztek ezt kapják el és
    hívják közvetlenül. Ehhez viszont ESEMÉNYT kell gyártani.
 
    A tesztek eddig egy `{active: {id: "10"}, over: {id: "30"}}` alakú fércművet
    adtak át. A valódi esemény öt mezős (activatorEvent, active, collisions, delta,
    over), és az `active`/`over` maga is három-négy mezős. A különbség nem elméleti:
    a mért kód ma csak az azonosítókat olvassa, de bármikor hozzányúlhatna a
-   `delta`-hoz vagy az `over.rect`-hez — és `undefined`-dal számolna, némán.
+   `delta`-hoz vagy az `over.rect`-hez - és `undefined`-dal számolna, némán.
 
    Ami a húzás EREDMÉNYE szempontjából lényegtelen, az itt üres, de JELEN VAN: a
    `data` üres ref (a dnd-kit is így adja, ha nincs adat a húzott elemen), a
@@ -30,7 +30,7 @@ function overItem(id: UniqueIdentifier): Over {
     return {id, rect: EMPTY_RECT, disabled: false, data: {current: undefined}};
 }
 
-/* A húzás vége. Az `overId: null` a "listán kívül engedte el" eset — a dnd-kit is
+/* A húzás vége. Az `overId: null` a "listán kívül engedte el" eset - a dnd-kit is
    null `over`-rel jelzi, és a mért kódnak ilyenkor nem szabad mentenie. */
 export function dragEndEvent(activeId: UniqueIdentifier, overId: UniqueIdentifier | null): DragEndEvent {
     return {

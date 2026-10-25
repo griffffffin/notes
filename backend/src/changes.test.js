@@ -1,4 +1,4 @@
-/* A VÁLTOZÁS-SZÁMLÁLÓ tesztjei — adatbázis nélkül, a Users modellt egy lépéseket
+/* A VÁLTOZÁS-SZÁMLÁLÓ tesztjei - adatbázis nélkül, a Users modellt egy lépéseket
    rögzítő pótlékra cserélve.
 
    Amit itt számon kérünk, az a protokoll: léptetés → írás → léptetés, és a három
@@ -10,7 +10,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 
 const steps = [];
-/* A léptetés (findOneAndUpdate) viselkedése tesztenként állítható: sorban kapott eredmények —
+/* A léptetés (findOneAndUpdate) viselkedése tesztenként állítható: sorban kapott eredmények -
    egy hiba, egy `null` (nem talált felhasználót), vagy egy kész dokumentum. Ha elfogynak,
    sikeres léptetés: a pótlék számol, és a felhasználó új állapotát adja vissza, ahogy a valódi
    parancs `{new: true}` mellett. */
@@ -61,7 +61,7 @@ test("az írás ELŐTT és UTÁN is léptet, a szekció kulcsán, a tulajdonosra
     ]);
 });
 
-test("a kulcs a modell nyilatkozata a mentésnek (exportName) — a mentés ugyanott keresi", () => {
+test("a kulcs a modell nyilatkozata a mentésnek (exportName) - a mentés ugyanott keresi", () => {
     assert.strictEqual(sectionKey({exportName: "to-dos"}), "to-dos");
 });
 
@@ -108,7 +108,7 @@ test("ha az ÍRÁS bukik, az utólagos léptetés akkor is lefut, és az EREDETI
 
 test("ha a SIKERES írás utáni léptetés bukik: az eredmény a hívóé, a hiba a naplóba megy", async () => {
     /* Az írás megtörtént, a nyomát az előzetes léptetés már rögzítette. Egy
-       hibaválasz a klienst újrapróbálásra bírná — egy törlésnél a már törölt elemre. */
+       hibaválasz a klienst újrapróbálásra bírná - egy törlésnél a már törölt elemre. */
     bumpResults = [{_id: USER, changes: {quotes: 1}}, new Error("a második léptetés elszállt")];
 
     const result = await countChanges(Quotes, USER, work("megvan"));
@@ -144,7 +144,7 @@ test("a reserve csak pozitív egész darabot fogad el (a hívói hiba hangos)", 
     }
 });
 
-test("érvénytelen számláló-érték (nem pozitív egész) HIBA — nem kerülhet seq-ként dokumentumra", async () => {
+test("érvénytelen számláló-érték (nem pozitív egész) HIBA - nem kerülhet seq-ként dokumentumra", async () => {
     for (const value of [undefined, "7", 0, 2.5]) {
         steps.length = 0;
         bumpResults = [{_id: USER, changes: {quotes: value}}];

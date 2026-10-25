@@ -1,19 +1,19 @@
-/* MI SZÁMÍT NÁLUNK HTTP-HIBÁNAK — egy helyen, VALÓDI ellenőrzéssel.
+/* MI SZÁMÍT NÁLUNK HTTP-HIBÁNAK - egy helyen, VALÓDI ellenőrzéssel.
 
    Egy elutasított kérésről semmit nem tudunk előre: a JavaScriptben bármit el
    lehet dobni, és a hibaágba nem csak a szerver válasza érkezhet, hanem hálózati
    hiba, időtúllépés, vagy a sikerágban dobott kivétel is. A típusa ezért
-   `unknown` — a fordító addig nem enged hozzányúlni, amíg meg nem mondjuk, minek
+   `unknown` - a fordító addig nem enged hozzányúlni, amíg meg nem mondjuk, minek
    nézzük.
 
    MEGMONDANI KÉTFÉLEKÉPPEN LEHET, és a különbség lényegi:
 
-     - `error as {response?: {status?: number}}` — ez ÁLLÍTÁS. Nem ellenőriz
+     - `error as {response?: {status?: number}}` - ez ÁLLÍTÁS. Nem ellenőriz
        semmit, csak közli a fordítóval, hogy bízzon bennünk. Ha a hiba egyszer
        mégis más alakú, senki nem szól: a kiléptetés csak elmarad. Vagyis egy
        `as`-szal pont azt a néma hibát engedjük vissza, ami ellen a típusok
        vannak.
-     - az alábbi függvények — ezek ELLENŐRIZNEK. Végigjárják az alakot
+     - az alábbi függvények - ezek ELLENŐRIZNEK. Végigjárják az alakot
        futásidőben, és ha nem stimmel, `undefined`-ot adnak. A fordítónak nem kell
        hinnie semmit, mert a `typeof`/`in` vizsgálatokból maga is látja.
 
@@ -23,7 +23,7 @@
    egyszer lecseréljük az axiost, vagy egy interceptor becsomagolja a hibát, a
    szabály némán hatástalanná válna. (Nem elmélet: az auth.test.tsx egy sima
    `{response: {status: 401}}`-gyel utasít el, és az isAxiosError-ra átírt kód
-   ettől elhasalt — a lejárt tokenre nem jelentkeztetett ki.) A "van 401-es
+   ettől elhasalt - a lejárt tokenre nem jelentkeztetett ki.) A "van 401-es
    státusza" viszont attól igaz, ami a válaszban áll. */
 
 /* A válasz HTTP-státusza, ha a hiba egyáltalán hordoz ilyet. A 401-es
@@ -43,7 +43,7 @@ export function responseStatus(error: unknown): number | undefined {
 
 /* A hiba EMBERNEK SZÓLÓ része, a naplózáshoz (log.ts). Sorrendben: amit a
    szerver a válasz törzsében küldött, különben a hiba saját üzenete (hálózati
-   hiba esetén csak ez van), végül maga az érték — mert ha valaki egy sima
+   hiba esetén csak ez van), végül maga az érték - mert ha valaki egy sima
    szöveget dobott, azt is látni akarjuk.
 
    A null és az undefined egyaránt "nincs adat"-nak számít, ahogy az eredeti

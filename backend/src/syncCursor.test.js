@@ -1,4 +1,4 @@
-/* A SZINKRON KURZORÁNAK tesztjei (syncCursor.js) — az alak szigora és a döntés, honnan
+/* A SZINKRON KURZORÁNAK tesztjei (syncCursor.js) - az alak szigora és a döntés, honnan
    folytatódjon a szinkron. Tiszta függvények, adatbázis nélkül. */
 const test = require("node:test");
 const assert = require("node:assert");
@@ -33,7 +33,7 @@ test("a kurzortól folytat, ha a generáció egyezik, és a kurzor a számláló
     assert.deepStrictEqual(resolveCursor({generation: GEN, seq: 100}, state), {from: 100, reset: false, regressed: false},
         "a számlálóval EGYENLŐ kurzor a naprakész kliensé");
     assert.deepStrictEqual(resolveCursor({generation: GEN, seq: 0}, state), {from: 0, reset: false, regressed: false},
-        "a 0-s kurzor az üres fiókon szinkronizált kliensé — nem újraszinkron");
+        "a 0-s kurzor az üres fiókon szinkronizált kliensé - nem újraszinkron");
 });
 
 test("más generáció: teljes újraszinkron (visszaállítás után forgott)", () => {
@@ -44,7 +44,7 @@ test("a számlálónál NAGYOBB kurzor visszaesés jele: újraszinkron, és a h�
     assert.deepStrictEqual(resolveCursor({generation: GEN, seq: 101}, state), {from: 0, reset: true, regressed: true});
 });
 
-test("a sírkő-padló ALATTI kurzor: újraszinkron (a közben törölt elemek sírköve már hiányozhat) — a padlón még nem", () => {
+test("a sírkő-padló ALATTI kurzor: újraszinkron (a közben törölt elemek sírköve már hiányozhat) - a padlón még nem", () => {
     const floored = {...state, floor: 50};
     assert.deepStrictEqual(resolveCursor({generation: GEN, seq: 49}, floored), {from: 0, reset: true, regressed: false});
     assert.deepStrictEqual(resolveCursor({generation: GEN, seq: 50}, floored), {from: 50, reset: false, regressed: false});

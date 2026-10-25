@@ -1,5 +1,5 @@
 /* AZ E2EE-BEIRATKOZÁS szerver-oldali kezelésének tesztjei: a validáció (higiénia, nem
-   kriptó), a bors átlátszó kör-bezárása, és — a lényeg — hogy a bors TÉNYLEG véd: a
+   kriptó), a bors átlátszó kör-bezárása, és - a lényeg - hogy a bors TÉNYLEG véd: a
    tárolt `wrappedMk` más bors-titokkal NEM nyitható. */
 
 const test = require("node:test");
@@ -13,7 +13,7 @@ const GOLDEN = require("../test/goldenVector.fixture");
 
 /* A VALÓDI frontend-kóddal gyártott beiratkozás (arany-vektor): a becsomagolt mesterkulcs
    egy `e2ee1` boríték 48 bájtos titkos résszel, a só 16 bájt. (Korábban itt kitalált minta
-   állt, „16 bájt" kommenttel — MÉRVE 14 bájt volt, és a 25 bájtos „wrappedMk" sem lehetett
+   állt, „16 bájt" kommenttel - MÉRVE 14 bájt volt, és a 25 bájtos „wrappedMk" sem lehetett
    valódi becsomagolt kulcs. A szigorú validátor mellett az ilyen minta már nem menne át.) */
 const validBody = () => ({
     wrappedMk: GOLDEN.wrappedMk,
@@ -77,7 +77,7 @@ test("a bors köre bezárul: tárolt alakból ugyanaz a wrappedMk jön vissza", 
     assert.deepStrictEqual(out.kdf, validBody().kdf);
 });
 
-test("a TÁROLT wrappedMk borsozott — nem a nyers érték", () => {
+test("a TÁROLT wrappedMk borsozott - nem a nyers érték", () => {
     const stored = enrollmentToStore(validBody());
 
     assert.notStrictEqual(stored.wrappedMk, validBody().wrappedMk);
@@ -117,7 +117,7 @@ test("a nem kanonikus bors-titkot a szerver elutasítja (nem dekódolja „véle
     }
 });
 
-test("a be nem iratkozott (régi) fiókra null — nincs mit feloldani", () => {
+test("a be nem iratkozott (régi) fiókra null - nincs mit feloldani", () => {
     assert.strictEqual(projectEnrollment({name: "regi"}), null);
     assert.strictEqual(projectEnrollment({wrappedMk: "x"}), null); // kdf nélkül nem beiratkozott
 });

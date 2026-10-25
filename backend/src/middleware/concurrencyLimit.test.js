@@ -1,4 +1,4 @@
-/* AZ EGYIDEJŰSÉGI PLAFON tesztjei (concurrencyLimit.js) — kérés-pótlékkal, amin a válasz vége
+/* AZ EGYIDEJŰSÉGI PLAFON tesztjei (concurrencyLimit.js) - kérés-pótlékkal, amin a válasz vége
    (`finish`) és a megszakadt kapcsolat (`close`) kézzel süthető el. */
 const test = require("node:test");
 const assert = require("node:assert");
@@ -21,7 +21,7 @@ function call(middleware, userId) {
     return {response, passed};
 }
 
-test("a plafonig átenged, fölötte 429 + Retry-After — és a túlcsorduló kérés nem jut tovább", () => {
+test("a plafonig átenged, fölötte 429 + Retry-After - és a túlcsorduló kérés nem jut tovább", () => {
     const middleware = limiter();
     assert.ok(call(middleware, "u1").passed);
     assert.ok(call(middleware, "u1").passed);
@@ -38,7 +38,7 @@ test("fiókonként külön: egy fiók telítettsége a másikat nem érinti", ()
     assert.ok(call(middleware, "u2").passed);
 });
 
-test("a válasz végén (finish) és a megszakadt kapcsolatnál (close) is felszabadul — egyszer", () => {
+test("a válasz végén (finish) és a megszakadt kapcsolatnál (close) is felszabadul - egyszer", () => {
     const middleware = limiter();
     const first = call(middleware, "u1");
     const second = call(middleware, "u1");

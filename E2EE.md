@@ -1,4 +1,4 @@
-# E2EE — végpontok közötti titkosítás terve
+# E2EE - végpontok közötti titkosítás terve
 
 A tartalom (jegyzet, idézet, film, to-do…) úgy tárolódjon a szerveren, hogy a
 **szerver a nyílt szöveget soha ne lássa**. Ez a `notes` „megfigyelés-mentes"
@@ -7,12 +7,12 @@ megvalósítás terve; a fázisok külön menetekben, teszttel és mutáció-pr�
 
 > **Állapot (2026-10-22):** F1 (kriptó-mag, beiratkozás/feloldás, quotes-boríték), F2 (offline
 > mentés-visszafejtő + beiratkozás-mentés), F3-0 (ritka sorszám) és F3a (backend-szinkron) KÉSZ
-> és commitolva, NEM élesítve. Folyamatban az **F3b** (kliens-szinkron + helyi tár) — a terve
+> és commitolva, NEM élesítve. Folyamatban az **F3b** (kliens-szinkron + helyi tár) - a terve
 > egyeztetve, az első lépése (F3b-0: böngésző-szintű, csak helyben záró tétlenség) kész (6.6).
 > Az F4 előtt a to-do is E2EE-t kap (9.). Az **élesítés a HTTPS-en múlik** (l. lent), de a
 > HTTPS ingyenes, nem a fizetős domainen.
 
-## 1. Fenyegetésmodell — mit ad hozzá, mit NEM
+## 1. Fenyegetésmodell - mit ad hozzá, mit NEM
 
 **Amit a mai állapot már fed** (nem itt oldjuk meg): a *kikapcsolt* gépről ellopott
 lemez (LUKS), a hálózati lehallgatás (a HTTPS után), az XSS (CSP + HttpOnly token), a
@@ -23,16 +23,16 @@ VPS-szolgáltató memória-hozzáférése) ellen véd. Ezután a szerver csak **
 + nyílt metaadatot** lát.
 
 **Amit az E2EE NEM fed, és ki kell mondani:**
-- **Metaadat-szivárgás** — a szerver látja a szekciónkénti elemszámot, a sorrend-pozíciókat,
+- **Metaadat-szivárgás** - a szerver látja a szekciónkénti elemszámot, a sorrend-pozíciókat,
   a borítékok méretét, a `seq`-et (az írások SORRENDJÉT és SZÁMÁT), és a sírkövekből a
   legutóbbi legfeljebb 1000 törlés tényét (l. 4. szakasz). Az elemenkénti IDŐ az F3a óta nincs
-  az adatbázisban: az `_id` véletlen (6.3/D6), az `updatedAt` kivezetve (6.3/D7) — a futó
+  az adatbázisban: az `_id` véletlen (6.3/D6), az `updatedAt` kivezetve (6.3/D7) - a futó
   szerver az írások idejét persze látja. Ez durva mintázat, soha nem tartalom, de mintázat.
 - **Jelszóvesztés = TELJES adatvesztés.** Nincs helyreállító kulcs (a user döntése,
-  2026-09-18). A jelszó az egyetlen út a mesterkulcshoz — ha elveszik, a tartalom
+  2026-09-18). A jelszó az egyetlen út a mesterkulcshoz - ha elveszik, a tartalom
   visszafejthetetlen. ⚠ A **termék indulása előtt újra kell nézni** (fizető ügyfélnél ez
   support-katasztrófa és lemorzsolódás).
-- **Kliens-oldali kompromittálás** (XSS, rosszindulatú kiterjesztés) — az XSS a
+- **Kliens-oldali kompromittálás** (XSS, rosszindulatú kiterjesztés) - az XSS a
   memóriában élő mesterkulcsot úgyis látja. Ezért kötelező a HTTPS (kód-integritás) és a
   szigorú CSP (már él).
 - **A készülék saját lemez-írásai és szolgáltatásai.** A cél az, hogy a titkosítás a
@@ -41,7 +41,7 @@ VPS-szolgáltató memória-hozzáférése) ellen véd. Ezután a szerver csak **
   a kényelem rovására is (a user elve, 2026-10-23: „a biztonság az elsődleges", „ne küldjünk
   semmilyen adatot harmadik félnek"):
   - **munkamenet-visszaállítás**: a Chrome a mezők tartalmát nyíltan a profil `Sessions`
-    mappájába írja, a kitörölt szöveget is — és a szem-ikonnal láthatóvá tett JELSZÓT is (MÉRVE,
+    mappájába írja, a kitörölt szöveget is - és a szem-ikonnal láthatóvá tett JELSZÓT is (MÉRVE,
     Chrome) → minden form `autocomplete="off"`, a belépési és a feloldó is. A jelszókezelőt
     ez nem zavarja (a Chrome jelszómezőn szándékosan figyelmen kívül hagyja), a mezők pedig
     megmondják neki, melyik a név, a meglévő és az új jelszó: a form `off`-ja erősebb ezeknél a
@@ -53,7 +53,7 @@ VPS-szolgáltató memória-hozzáférése) ellen véd. Ezután a szerver csak **
     (`index.html`: `spellcheck`, `translate`, `writingsuggestions` és a `notranslate`-meta).
 
   Ami weblapból NEM kapcsolható ki, az a készülék védelmén múlik:
-  - **swap és hibernálás**: a kilapozott memória — benne a kulcs és a megjelenített tartalom —
+  - **swap és hibernálás**: a kilapozott memória - benne a kulcs és a megjelenített tartalom -
     titkosítatlan lemezen olvasható, és a felszabadított hely sem törlődik. Böngésző-API nincs
     rá (natív appban is csak kis pufferek rögzíthetők). A védelem az operációs rendszer
     titkosított swapje: macOS-en mindig; az AOSP a zram háttér-fájlját bootonként új kulccsal
@@ -92,7 +92,7 @@ névkorlát nélkül bármely oldal hamisítására alkalmas az eszközeinken, �
 egy későbbi fizetős domainre, sem a netre. A DNS-szolgáltató így megbízott fél lesz: CAA-rekord
 (csak a Let's Encrypt adhat ki), a tanúsítvány-naplók figyelése és szűkített API-token fogja.
 
-## 3. Kulcs-hierarchia — a terv szíve
+## 3. Kulcs-hierarchia - a terv szíve
 
 Három szint, a bevett minta (Proton, Standard Notes). Ez oldja fel a passkey-ütközést és
 teszi olcsóvá a hitelesítés-cserét.
@@ -101,14 +101,14 @@ teszi olcsóvá a hitelesítés-cserét.
 |------|-------|--------|----------|
 | **MK** (master key) | 32 bájt véletlen; ezzel titkosul MINDEN tartalom | csak a kliens memóriájában, feloldás után | soha senki más |
 | **KEK** (key-encryption key) | `Argon2id(jelszó, salt)` | pillanatnyilag a kliensen | senki |
-| **wrapped-MK** | `AES-256-GCM(KEK, MK)` | a szerveren, a user-rekordban | a szerver — de csak a *becsomagolt* alakot |
+| **wrapped-MK** | `AES-256-GCM(KEK, MK)` | a szerveren, a user-rekordban | a szerver - de csak a *becsomagolt* alakot |
 
 **Fogalmak:**
-- **KDF** — jelszóból (kitalálható) csinál kulcsot úgy, hogy lassú és memória-igényes
-  legyen. Ez az **Argon2id** (a KLIENSEN, WASM-mel — `hash-wasm`). Ez más, mint a
+- **KDF** - jelszóból (kitalálható) csinál kulcsot úgy, hogy lassú és memória-igényes
+  legyen. Ez az **Argon2id** (a KLIENSEN, WASM-mel - `hash-wasm`). Ez más, mint a
   szerveroldali argon2id jelszó-hash: az hitelesít, ez kulcsot származtat.
-- **AEAD** — titkosítás, ami hitelesít is (a `decrypt` hibát dob, ha a ciphertexthez
-  nyúltak). Ez az **AES-256-GCM**, a `@noble/ciphers`-ből — MÁR a bundle-ben a
+- **AEAD** - titkosítás, ami hitelesít is (a `decrypt` hibát dob, ha a ciphertexthez
+  nyúltak). Ez az **AES-256-GCM**, a `@noble/ciphers`-ből - MÁR a bundle-ben a
   piszkozat-menetből, tehát a tartalom-titkosítás nem hoz új függőséget, csak a KDF.
 
 **Regisztráció:** a kliens generál egy véletlen MK-t, a jelszóból Argon2id-vel KEK-et
@@ -123,52 +123,52 @@ az MK-kicsomagolás ettől független).
 
 **Miért old ez fel mindent:**
 - **Passkey** (később, `session-revocation-plan` 5.): egy MÁSODIK `wrapped-MK`, a WebAuthn
-  PRF-titokból származtatott KEK-kel. Ugyanaz az MK, párhuzamos becsomagolás — nincs
+  PRF-titokból származtatott KEK-kel. Ugyanaz az MK, párhuzamos becsomagolás - nincs
   újratitkosítás. Ezért marad az MK-indirekció akkor is, ha most nincs jelszóváltás.
 - **Jelszóváltás** (ma nincs, de ha lesz): csak az MK-t csomagoljuk újra az új KEK-kel, a
   **tartalmat nem** kell újratitkosítani.
 
-## 4. Boríték-séma — a drágán visszavonható döntés
+## 4. Boríték-séma - a drágán visszavonható döntés
 
 Ezt az éles, már titkosított adaton migrálni drága → most kell eldönteni, amíg a DB kicsi.
 Elv: **a lehető legkevesebb maradjon nyílt, de ne törjön funkció, és ne csináljunk
 fölösleges bonyolítást.**
 
-**Séma (idézet-példa; a többi szekció analóg) — a megvalósult alak (F3a, 2026-10-20):**
+**Séma (idézet-példa; a többi szekció analóg) - a megvalósult alak (F3a, 2026-10-20):**
 
 ```
 {
-  _id,          // NYÍLT — 12 véletlen bájt, a kliens adja (D6); sem időt, sem tartalmat nem árul
-  user,         // NYÍLT — tulajdon (a többbérlős szűrők ezen mennek)
-  order,        // NYÍLT — ritka sorszám (D1), a sorrend
-  seq,          // NYÍLT — a szekció változás-számlálója az elem utolsó írásakor (D7, 6.4)
-  ciphertext,   // "e2ee1.<IV, 12 B>.<titkos rész + 16 B GCM-címke>" (base64) — TITKOS:
+  _id,          // NYÍLT - 12 véletlen bájt, a kliens adja (D6); sem időt, sem tartalmat nem árul
+  user,         // NYÍLT - tulajdon (a többbérlős szűrők ezen mennek)
+  order,        // NYÍLT - ritka sorszám (D1), a sorrend
+  seq,          // NYÍLT - a szekció változás-számlálója az elem utolsó írásakor (D7, 6.4)
+  ciphertext,   // "e2ee1.<IV, 12 B>.<titkos rész + 16 B GCM-címke>" (base64) - TITKOS:
                 //   { quote, author, fontSize, createdAt, category/genre, taskOrder… }
 }
 ```
 
 A szekció NEM mező, hanem a gyűjtemény (szekciónként külön tábla); a GCM IV-je a boríték
 része, nem külön oszlop; az `updatedAt` kivezetve (D7). A szerver a borítékot íráskor SZIGORÚAN
-ellenőrzi (formátum, kanonikus base64, pontos IV-hossz, legalább egy címkényi titkos rész —
+ellenőrzi (formátum, kanonikus base64, pontos IV-hossz, legalább egy címkényi titkos rész -
 `backend/src/e2ee/envelope.js`), de nem értelmezi. **Mellette:** a sírkő-gyűjtemény (`{user,
 section, itemId, seq}`, tartalom nélkül, szekciónként legfeljebb 1000), és a felhasználón a
-szinkron állapota (számláló, sírkő-padló, generáció, a félbemaradt törlések naplója) — 6.4.
+szinkron állapota (számláló, sírkő-padló, generáció, a félbemaradt törlések naplója) - 6.4.
 
-**Miért pont ez a nyílt halmaz — build-drága vs. működés-drága szűrővel** (a user elve,
+**Miért pont ez a nyílt halmaz - build-drága vs. működés-drága szűrővel** (a user elve,
 2026-09-18: ha csak elkészítésben drága elrejteni, de működésben nem, akkor rejtsük el):
 
 - **`createdAt` → a blobba** (elrejtése INGYEN, csak megjelenítés kell hozzá). Nem marad
-  nyílt oszlop. ⚠ De az ObjectId-alakú `_id` első 4 bájtja ma ugyanezt az időt hordozza —
+  nyílt oszlop. ⚠ De az ObjectId-alakú `_id` első 4 bájtja ma ugyanezt az időt hordozza -
   amíg a 6.3/D6 nincs kész, a `createdAt` elrejtése csak látszólagos.
 - **`fontSize`, `category`/`genre`, `taskOrder`, minden tartalmi/megjelenítési mező → a
-  blobba.** A `genre`/`category` eddig szerver-oldali szűrő volt (`/movies/comedy`) — ez a
+  blobba.** A `genre`/`category` eddig szerver-oldali szűrő volt (`/movies/comedy`) - ez a
   kliensre költözik a keresés-menettel (F3), ott úgyis dekódolt halmazon szűrünk.
 - **`updatedAt` → NYÍLT, mert MŰKÖDÉS-drága elrejteni.** A delta-szinkron („mi változott X
   óta") ezen áll; elrejtve minden szinkron a TELJES halmazt letöltené (mobilon, 10k
   elemnél fájó). Ez nem kényelmi k, hanem funkcionális kényszer.
 - **Szekciónkénti elemszám → NYÍLT, mert build ÉS működés-drága elrejteni.** Elrejtéséhez
   a szekció-per-collection architektúrát kellene feladni (közös tábla, titkosított
-  szekció-címke) VAGY dummy-sorokkal padolni — az utóbbi örökre hízik és szinkronizál.
+  szekció-címke) VAGY dummy-sorokkal padolni - az utóbbi örökre hízik és szinkronizál.
   Aránytalan.
 - **`order` → NYÍLT, alacsony érzékenység.** Elrejtése olcsó build volna, de a kliens
   úgyis helyben rendez, a privátsági nyereség ~0, cserébe kell egy másik nyílt
@@ -177,18 +177,18 @@ szinkron állapota (számláló, sírkő-padló, generáció, a félbemaradt tö
 **Elfogadott, a fenyegetésmodellben PUBLIKÁLANDÓ szivárgás:** szekciónkénti elemszám +
 `order`-pozíciók + a `seq` (az írások sorrendje és száma) + a boríték mérete + a legutóbbi
 legfeljebb 1000 törlés ténye (sírkő). Durva mintázat (mennyit, milyen sorrendben), **soha nem
-tartalom**. (Az eredeti terv az `updatedAt`-et is ide sorolta — a `seq` után nem kellett, D7.)
+tartalom**. (Az eredeti terv az `updatedAt`-et is ide sorolta - a `seq` után nem kellett, D7.)
 
 **Két kriptó-részlet, teszttel őrizve:**
 - **Egyedi nonce** minden titkosításnál (`crypto.getRandomValues`, 96 bit). GCM-nél az IV
-  ismétlődése katasztrófa (kiszivárogtatja a hitelesítő kulcsot) — a piszkozat-menetben
+  ismétlődése katasztrófa (kiszivárogtatja a hitelesítő kulcsot) - a piszkozat-menetben
   már van rá teszt-minta.
 - **AAD (additional authenticated data): `section` + `_id`.** Ez a helyéhez köti a
   ciphertextet: a szerver nem cserélheti ki két elem blobját (swap-támadás) anélkül, hogy a
-  `decrypt` el ne hasalna. E2EE-nél a szerver ELLENSÉGES — ezt teszt bizonyítja.
+  `decrypt` el ne hasalna. E2EE-nél a szerver ELLENSÉGES - ezt teszt bizonyítja.
   **A `user` KIMARADT az AAD-ból** (2026-09-22, a bekötés hozta felszínre): a kliens a saját
   Mongo user-id-jét nem ismeri (a szerver szándékosan sosem küldi ki, least-disclosure), és
-  nincs is rá szükség — a user-hez-kötést a **per-user mesterkulcs** adja (más felhasználó a
+  nincs is rá szükség - a user-hez-kötést a **per-user mesterkulcs** adja (más felhasználó a
   saját MK-jával eleve nem fejti meg a blobot, a GCM-címke bukik). A same-user és a szekció-
   swapet az `_id` és a `section` fogja; a `user` így redundáns volt ÉS rekonstruálhatatlan.
 
@@ -205,21 +205,21 @@ kell egy **lock-képernyő**. Ez az E2EE inherens ára a jelenlegi modellben.
 
 **Eldöntve és kész** (`feat(frontend): lock the app after reload and adopt the key across
 tabs`): reloadkor **re-prompt** a lock-képernyőn, DE ha egy másik lap már fel van oldva, az új
-lap a `BroadcastChannel`-en jelszó nélkül átveszi a kulcsot — a kulcs végig csak memóriában
+lap a `BroadcastChannel`-en jelszó nélkül átveszi a kulcsot - a kulcs végig csak memóriában
 utazik, és minden lap bezárása után újra jelszó kell. A `sessionStorage`-ba tett MK elvetve
 (laponként külön él, és a tartós tárolás elvét is lazítaná).
 
-## 6. Keresés, szűrés és szinkron a kliensen (F3 — az élesítés előfeltétele)
+## 6. Keresés, szűrés és szinkron a kliensen (F3 - az élesítés előfeltétele)
 
 Az E2EE megöli a szerveroldali keresést és szűrést (`readSearch`, `readSearchMode`,
 `readAuthors`, a genre/category-szűrés): a szerver titkosított blobot lát. Ezek a kliensre
-költöznek. **Az élesítés előfeltétele** — a user kérte, hogy „a többi funkció is
+költöznek. **Az élesítés előfeltétele** - a user kérte, hogy „a többi funkció is
 működjön": az E2EE-t nem kapcsoljuk be, amíg ez nincs kész.
 
 > **Állapot (2026-10-22):** az **F3-0 KÉSZ** (ritka sorszám + szekciónkénti változás-számláló,
-> 6.6); az **F3a kódja KÉSZ** (`seq` minden íráson, sírkő, generáció, `/quotes/sync` — 6.4, 6.6;
+> 6.6); az **F3a kódja KÉSZ** (`seq` minden íráson, sírkő, generáció, `/quotes/sync` - 6.4, 6.6;
 > commitolva); az **F3b terve egyeztetve**, az első lépése (F3b-0) kész (6.6); a többi TERV
-> három mérési körrel (M0a, M0b, M0c — 6.2). **Eldöntve (✅):**
+> három mérési körrel (M0a, M0b, M0c - 6.2). **Eldöntve (✅):**
 > ékezet-érzékeny részszöveg-keresés, mint eddig; delta = felhasználónkénti `seq` + sírkő
 > + zár alatti szinkron-olvasás + elemszám-riasztó + lap-átfedés (részletek: 6.4); **D1**
 > ritka sorszám; **D2** szókincs-index (Web Workerben építve); **D3** O3 + O6, a helyi tár
@@ -241,14 +241,14 @@ történetből (`10bb9f0~1`) visszahozható, de a forrása a SZERVER helyett a h
   részletként szerepel egy idézet SZÖVEGÉBEN), különben szöveg-mód (`/quotes/search/:term`);
   `Anonymous` → a névtelenek; Escape ürít; a mező az URL-t tükrözi;
 - **szerző-szűrt nézet** a piros akcentus-móddal, **találati nézet**, szerző-LINK a kártyán;
-- **szerző-autocomplete** (ghost text, a legutóbb használt szerző — a `createdAt` a blobban
+- **szerző-autocomplete** (ghost text, a legutóbb használt szerző - a `createdAt` a blobban
   van, tehát kliens-oldalon ez is megvan);
 - húzás szűrt nézetben is.
 
 A SZEMANTIKÁT a törölt backend-tesztek (`readSearch.test.js`, `readSearchMode.test.js`,
 `readAuthors.test.js`) rögzítik: részszöveg, kis/nagybetű-független, ékezet-érzékeny, a
 kifejezés szélei levágva, a szövegben VAGY a szerzőben. Ezek az esetek a kliens tesztjeibe
-költöznek — a viselkedés a régi szerződésből jön vissza, nem emlékezetből.
+költöznek - a viselkedés a régi szerződésből jön vissza, nem emlékezetből.
 
 ### 6.2 Mérések (M0a + M0b)
 
@@ -257,8 +257,8 @@ szókinccsel, ami **Heaps-törvényt** követ: tő × toldalék, tehát a külö
 a korpusszal nő, mint egy agglutináló nyelvnél (az M0a fix, 6000 szavas szókincse ezt
 alulbecsülte, pedig a token-indexek mérete épp ezen múlik). Három alak: **könyvjelző**
 (~130 karakter), **idézet** (p90 ≈ 900 karakter + szerző), **jegyzet** (~2 300 karakter,
-bekezdésekkel); 10 000–100 000 elem. Helyszínek:
-- **Pi 4, Node 22** — nincs AES-utasítás, tehát a WebCrypto itt pesszimista;
+bekezdésekkel); 10 000-100 000 elem. Helyszínek:
+- **Pi 4, Node 22** - nincs AES-utasítás, tehát a WebCrypto itt pesszimista;
 - **Chrome 151, asztali Ryzen 7**, fojtás nélkül (1×) és **4× CPU-fojtással** (≈ közép-
   kategóriás telefon; a WebCrypto és az IndexedDB nem fojtódik, tehát ott optimista);
 - **FerretDB v2.7, eldobható adatbázis** (`f3bench_m0b`, a mérés végén törölve; az élő
@@ -276,7 +276,7 @@ bekezdésekkel); 10 000–100 000 elem. Helyszínek:
 | manifest (azonosító, sorszám, `seq`, vödör) | 2,1 | 0,4 | 2,1 | 4,2 | 0,4 | 2,1 |
 | különböző szóalak | 155 e | 117 e | 352 e | 549 e | 358 e | 950 e |
 
-**B) Szerver — FerretDB a Pi-n, idézet-alak**
+**B) Szerver - FerretDB a Pi-n, idézet-alak**
 
 | | 10 000 elem | 50 000 elem |
 |---|---|---|
@@ -285,21 +285,21 @@ bekezdésekkel); 10 000–100 000 elem. Helyszínek:
 | **törlés a lista elejéről · mozgatás a végéről az elejére** | **13,4 · 13,4 s** | **57,6 · 58,9 s** |
 | delta egy eltolás után: sorok · teljes / csak-sorszám | 10 000 · 8,4 / 0,6 MB | 50 000 · 42 / 2,9 MB |
 | teljes szinkron, `(seq,_id) >` kulcs-lapozás (`$or`), 1000-es lapok | 3,1 s | 33,1 s |
-| teljes szinkron, `seq >` + rendezés + limit (index-tippel is) | — | 29,3 s |
-| **teljes szinkron, korlátos `seq`-ablak (1000), rendezés a Node-ban** | — | **10,4 s** |
-| kis delta (1–10 sor) · elemszám (`countDocuments`) | 12 ms · 40 ms | 17–24 ms · 99 ms |
+| teljes szinkron, `seq >` + rendezés + limit (index-tippel is) | - | 29,3 s |
+| **teljes szinkron, korlátos `seq`-ablak (1000), rendezés a Node-ban** | - | **10,4 s** |
+| kis delta (1-10 sor) · elemszám (`countDocuments`) | 12 ms · 40 ms | 17-24 ms · 99 ms |
 | egy írás a zár alatt: számláló `$inc` + az elem írása | 23 + 19 ms | 25 + 20 ms |
 
 A rendezett alakoknál a FerretDB (DocumentDB) a `{user, seq}` indexet használja, de utána
-**rendez** (az index sorrendje nem a BSON-rendezésé) — laponként a teljes maradékot, ezért
+**rendez** (az index sorrendje nem a BSON-rendezésé) - laponként a teljes maradékot, ezért
 négyzetes. A korlátos ablak lineáris (~0,2 ms/elem).
 
-**C) Kliens-lánc — Chrome 1× / 4×, idézet-alak**
+**C) Kliens-lánc - Chrome 1× / 4×, idézet-alak**
 
 | | 10 000 | 30 000 | 50 000 |
 |---|---|---|---|
 | első szinkron: tételes visszafejtés, WebCrypto | 0,23 / 0,82 s | 0,79 / 2,5 s | 1,35 / 3,6 s |
-| ugyanez @noble-lel (a mai szinkron út) | 0,51 / 2,0 s | 1,5 / 5,9 s | — |
+| ugyanez @noble-lel (a mai szinkron út) | 0,51 / 2,0 s | 1,5 / 5,9 s | - |
 | szókincs-index építése (EGYSZER eszközönként) | 0,22 / 1,1 s | 0,65 / 3,4 s | 1,3 / 7,1 s |
 | **hideg indítás: tételes borítékok (O1)** | 0,25 / 0,71 s | 0,71 / 2,4 s | 1,3 / 3,9 s |
 | **hideg indítás: minden vödör visszafejtve** | 0,05 / 0,21 s | 0,17 / 0,66 s | 0,38 / 1,24 s |
@@ -310,7 +310,7 @@ négyzetes. A korlátos ablak lineáris (~0,2 ms/elem).
 Jegyzet-alakkal (4×): 10k → „minden vödör" 1,1 s, index 0,37 s; **30k → 3,1 s és 1,4 GB
 heap**, index 0,91 s. Könyvjelző 50k (4×): 0,76 s vs 0,22 s.
 
-**D) Keresés — a legrosszabb kifejezés ideje; pontosság**
+**D) Keresés - a legrosszabb kifejezés ideje; pontosság**
 
 | | idézet 50k, Pi | idézet 50k, Chrome 4× | jegyzet 30k, Chrome 4× | jegyzet 50k, Pi |
 |---|---|---|---|---|
@@ -319,14 +319,14 @@ heap**, index 0,91 s. Könyvjelző 50k (4×): 0,76 s vs 0,22 s.
 | egyezik a pásztázással? | **minden** halmazon, minden kifejezésre (szóközép, több szó, ékezet) | igen | igen | igen |
 
 - **MiniSearch** (token, előtag): idézet 30k-n 12,8 s építés, 200 MB heap, 5,0 s
-  visszatöltés, az „a" 1,25 s — és a szóközépi „ság" **0 találat a valódi 15 266 helyett**.
+  visszatöltés, az „a" 1,25 s - és a szóközépi „ság" **0 találat a valódi 15 266 helyett**.
 - **Trigram-index:** a nyílt szöveg 2,6-szorosa, MINDIG nyílt szöveges utóellenőrzés kell
   (a trigram-egyezés nem részszöveg-egyezés); idézet 30k-n 11 s / 92 MB heap.
 - **FlexSearch, Fuse.js:** az M0a szerint drágább és/vagy szóközépre vak.
 - **A szókincs-index delta-rétege:** 1 / 100 / 1000 változás 0,6 / 11 / 130 ms (idézet
-  50k, Pi), a lekérdezés +2–5 ms-ot lassul tőle.
+  50k, Pi), a lekérdezés +2-5 ms-ot lassul tőle.
 
-**E) Renderelés — a VALÓDI kártyarács (dnd-kit + QuoteCard, visszafejtés a renderben)**
+**E) Renderelés - a VALÓDI kártyarács (dnd-kit + QuoteCard, visszafejtés a renderben)**
 
 | kártya | első festés 1× / 4× | húzás indulása 1× / 4× | JS-heap | DOM-elem |
 |---|---|---|---|---|
@@ -335,22 +335,22 @@ heap**, index 0,91 s. Könyvjelző 50k (4×): 0,76 s vs 0,22 s.
 | 5 000 | 2,4 / 10 s | 2,7 / 12 s | 119 MB | 31 000 |
 | 10 000 | 5,3 / 38 s | 8,0 / 34 s | 359 MB | 62 000 |
 | 20 000 | 13 / 83 s | 26 / 108 s | 1 046 MB | 123 000 |
-| **ablakozva (60 kártya a DOM-ban)** | **0,04 / 0,12 s** | **0,02 / 0,18 s** | — | 300 |
+| **ablakozva (60 kártya a DOM-ban)** | **0,04 / 0,12 s** | **0,02 / 0,18 s** | - | 300 |
 
-Visszafejtés nélkül (előre visszafejtett szöveggel) a festés ~20–40%-kal rövidebb: a nagy
+Visszafejtés nélkül (előre visszafejtett szöveggel) a festés ~20-40%-kal rövidebb: a nagy
 ár maga a DOM és a dnd-kit, nem a kriptó.
 
 **Célkészülék (a user elve, 2026-10-01):** a MEGJELENÍTÉST elsősorban a user telefonjára
-tervezzük (Android, Chrome; 424×942 CSS-pixeles nézet), de MÁS eszközön is jól kell működnie — a
-teljesítmény-kereteket ezért a gyengébb eszközökön is ellenőrizzük — valódi gyengébb
+tervezzük (Android, Chrome; 424×942 CSS-pixeles nézet), de MÁS eszközön is jól kell működnie - a
+teljesítmény-kereteket ezért a gyengébb eszközökön is ellenőrizzük - valódi gyengébb
 telefon NEM kell, elég az utánzás (Chrome CPU-fojtás; a 4× ≈ középkategória). A célkészülék
 mérése tehát felső korlát, nem cél. (Az elv a CLAUDE.md „Célkészülék" szakaszában is áll.)
 
-**F) Valódi telefon (M0c, alapkör) — a célkészülék (felső kategóriás Android), Chrome 153**
+**F) Valódi telefon (M0c, alapkör) - a célkészülék (felső kategóriás Android), Chrome 153**
 
 | | idézet 10k | idézet 30k |
 |---|---|---|
-| első szinkron: tételes visszafejtés (WebCrypto / @noble) | 0,58 / 0,63 s | 1,55 s / — |
+| első szinkron: tételes visszafejtés (WebCrypto / @noble) | 0,58 / 0,63 s | 1,55 s / - |
 | szókincs-index építése | 0,36 s | 1,09 s |
 | hideg indítás: tételes / minden vödör / index | 0,28 / 0,06 / 0,03 s | 1,54 / 0,20 / 0,08 s |
 | keresés, legrosszabb: pásztázás / index | 4,4 / 5,7 ms | 13 / 13 ms |
@@ -358,23 +358,23 @@ mérése tehát felső korlát, nem cél. (Az elv a CLAUDE.md „Célkészülék
 
 Renderelés: 1 000 kártya 0,48 s festés / 0,43 s húzás-indulás; 2 000: 1,2 / 0,70 s;
 **5 000: 3,4 / 2,8 s; ablakozva 0,07 / 0,04 s.** Ez a telefon felső kategóriás: a 4×-es
-fojtásnál jóval gyorsabb, a lánc lépései az asztali 1× 0,6–2,5-szörösei. A következtetéseken
+fojtásnál jóval gyorsabb, a lánc lépései az asztali 1× 0,6-2,5-szörösei. A következtetéseken
 nem változtat; a D2-nél viszont kimondandó, hogy EZEN a telefonon, idézet-alakkal 30 000-ig a
-pásztázós indítás is gyors (0,2 s) — az index előnye a jegyzet-alaknál, 50 000 fölött, gyengébb
+pásztázós indítás is gyors (0,2 s) - az index előnye a jegyzet-alaknál, 50 000 fölött, gyengébb
 eszközön és a memóriában jelentkezik. (A `persist()`/kvóta a claude.ai-keretben nem mérvadó.)
 
-**G) Hálózat — az első szinkron átviteli formái (M0c, 2026-10-05)**
+**G) Hálózat - az első szinkron átviteli formái (M0c, 2026-10-05)**
 
 Adatbázis nélküli mérő-szerver a Pi-n (a mérőszkriptek a repón kívül élnek): 50 000 idézet
 valós méretű, véletlen bájtos borítékkal (a méret a valódi tartalom-JSON-é + 16 bájt GCM-
 címke), véletlen `_id`-vel (D6) és ritka `order`-rel; 1000 elemes oldalak (6.4), 50 kérés
 egymás után, ahogy a kliens kérné. Négy forma, körönként váltakozó sorrendben, 3 körben:
-- `json` — a mai terv: JSON, a boríték base64-szövegként (`"e2ee1.<iv>.<ct>"`);
-- `bin` — teljesen bináris keret: elemenként fix mezők (`_id`, `seq`, `order`, IV, hossz) +
+- `json` - a mai terv: JSON, a boríték base64-szövegként (`"e2ee1.<iv>.<ct>"`);
+- `bin` - teljesen bináris keret: elemenként fix mezők (`_id`, `seq`, `order`, IV, hossz) +
   a nyers titkos bájtok;
-- `hyb` — JSON-fej (`_id`, `seq`, `order`, hossz) + a nyers bájtok egymás után; a szerkezetet
+- `hyb` - JSON-fej (`_id`, `seq`, `order`, hossz) + a nyers bájtok egymás után; a szerkezetet
   így továbbra is séma (valibot) ellenőrzi, csak a base64 esik ki;
-- `json+gz` — a `json` menet közbeni gzippel (6-os szint, folyamként, mint az Express
+- `json+gz` - a `json` menet közbeni gzippel (6-os szint, folyamként, mint az Express
   `compression`-je);
 - és `bin+db`: a `bin`, oldalanként 208 ms szerver-várakozással (= a FerretDB-olvasás mért
   ideje, B tábla: 10,4 s / 50k).
@@ -386,27 +386,27 @@ A kliens a letöltést (fetch → bájtok) és a feldolgozást külön méri; a 
 |---|---|---|---|---|
 | dróton (MB) | 42,2 | **30,0** (−29%) | **32,0** (−24%) | 30,2 (−28%) |
 | a Pi CPU-ja kérésenként (1000 elem) | 15 ms | 15 ms | 15 ms | **117 ms** |
-| gzip 1 / 6 / 9 után (MB, letöltés nélkül) | 30,3 / 30,2 / 30,2 | 29,8 (×0,99) | 29,8 (×0,93) | — |
+| gzip 1 / 6 / 9 után (MB, letöltés nélkül) | 30,3 / 30,2 / 30,2 | 29,8 (×0,99) | 29,8 (×0,93) | - |
 
 A gzip a base64-szövegen ~28%-ot nyer, vagyis nagyjából a base64 +33%-os többletét veszi
-vissza — ugyanazt, amit a bináris keretezés CPU nélkül ad; a bináris formán semmit nem nyer,
+vissza - ugyanazt, amit a bináris keretezés CPU nélkül ad; a bináris formán semmit nem nyer,
 a hibriden 7%-ot. A gzip ára a Pi-n folyamként ~120 ms/MB nyers adat (egyben, `gzipSync`-kel
-73–82 ms/MB), 50 000 idézetnél ~5 s CPU szinkrononként. (A JSON-méret azért nagyobb, mint az
+73-82 ms/MB), 50 000 idézetnél ~5 s CPU szinkrononként. (A JSON-méret azért nagyobb, mint az
 A tábla 38,7 MB-ja, mert ott a boríték a tartalom egy szűkebb alakjából méreteződött;
 itt a valódi tartalom-JSON-ból, `createdAt`-tel és `fontSize`-zal, és a ritka `order`
 hosszabb.)
 
-*Telefon (a célkészülék, Chrome 153), otthoni Wi-Fi — medián 3 körből, másodpercben:*
+*Telefon (a célkészülék, Chrome 153), otthoni Wi-Fi - medián 3 körből, másodpercben:*
 
 | | json | bin | hyb | json+gz | bin+db |
 |---|---|---|---|---|---|
 | teljes (letöltés + feldolgozás) | 4,49 | 2,03 | 1,98 | 9,61 | 15,31 |
 | ebből letöltés | 2,23 | 1,93 | 1,85 | 6,19 | 15,25 |
 | feldolgozás, az app akkori base64-ével | **2,10** | 0,04 | 0,10 | 3,32 | 0,03 |
-| ugyanez natív `fromBase64`-gyel | 0,25 | — | — | 0,44 | — |
+| ugyanez natív `fromBase64`-gyel | 0,25 | - | - | 0,44 | - |
 | a leghosszabb lap a főszálon (ms) | 60 | 2 | 4 | 90 | 2 |
 
-*A feldolgozás gyengébb eszközön — laptop (Ryzen 7, Chrome 151, fej nélkül), 1× / 4×
+*A feldolgozás gyengébb eszközön - laptop (Ryzen 7, Chrome 151, fej nélkül), 1× / 4×
 CPU-fojtás, medián 3 körből:* json az app akkori base64-ével **1,81 / 7,49 s** (ebből a base64
 1,75 / 7,29 s; a JSON.parse 0,02 / 0,06 s, a valibot 0,01 / 0,05 s), natív `fromBase64`-gyel
 0,16 / 0,66 s; `bin` 0,011 / 0,044 s; `hyb` 0,033 / 0,11 s. A leghosszabb lap a főszálon 4×-en:
@@ -414,18 +414,18 @@ json (app) 186 ms, `bin` 4 ms, `hyb` 4 ms.
 
 Megfigyelések:
 - **A JSON-út kliens-költségét az app akkori base64-dekódolója adta** (`Uint8Array.from(atob(…),
-  cb)`, karakterenként egy függvényhívás), nem a `JSON.parse`: a natívnál 12–18× lassabb, 4×-en
+  cb)`, karakterenként egy függvényhívás), nem a `JSON.parse`: a natívnál 12-18× lassabb, 4×-en
   50 000 idézetnél 7,3 s, laponként ~190 ms akadással. **Azóta natív (D5):** ugyanez a
   mérőlap a valódi `base64.ts`-sel, 4×-en a JSON-út feldolgozása **7,5 s → 0,6 s**, a
   leghosszabb lap a főszálon **186 → 23 ms** (laptop, Chrome 151, fej nélkül, medián 3 körből).
 - **A gzip gyors hálón háromszor lassít** (Wi-Fin a letöltés 6,2 s a 2,2 helyett): ott a Pi
   tömörítő CPU-ja a szűk keresztmetszet. A telefonon a lassan csorgó lapok feldolgozása is
-  ~1,5× lassabb volt (json+gz 3,32 s a json 2,10 s-ével szemben, ugyanazon az adaton) — a
+  ~1,5× lassabb volt (json+gz 3,32 s a json 2,10 s-ével szemben, ugyanazon az adaton) - a
   valószínű ok a mobil CPU frekvencia-szabályozása a lapok közti szünetekben; nem bizonyított.
 - **A lapok közti szünet a telefonon nem csak hozzáadódik:** a `bin+db` 15,3 s, a várt
   2,0 + 10,4 = 12,4 s helyett (+2,9 s, laponként ~60 ms). A szerver naplója szerint a
   telefon kapcsolatán a három `bin+db` futásban 409 / 104 / 120 TCP-újraküldés volt, minden más
-  futásban 0–2, és a torlódási ablak a futás végén 45–69 szegmensre esett (máskor 180–650). A
+  futásban 0-2, és a torlódási ablak a futás végén 45-69 szegmensre esett (máskor 180-650). A
   laptopon ugyanez tisztán összeadódik (12,0 s ≈ 1,5 + 10,4 s), újraküldés nélkül. A valószínű
   ok a telefon Wi-Fi-energiatakarékossága a ~200 ms-os csendekben; nem bizonyított.
 - A futások alatt a Pi más forgalmat is kiszolgált (a user döntése: a valós állapotot mérjük); a
@@ -439,21 +439,21 @@ akkori base64-e volt a kivétel: 4×-en 7,5 s, azóta 0,6 s); a 10,4 s DB-idő h
 protokoll nem rejti el (azóta eldöntve, hogy elrejti: lap-átfedés, 6.4).
 
 **Amit a mérés mond:**
-1. **A mai sorszámozás nem bírja a skálát — az E2EE-től függetlenül.** Egy eltolás minden
+1. **A mai sorszámozás nem bírja a skálát - az E2EE-től függetlenül.** Egy eltolás minden
    érintett dokumentumot újraír, a FerretDB ~1,2 ms-ot kér dokumentumonként: 10 000
-   elemnél **minden alapértelmezett létrehozás 12 s**, 50 000-nél **egy perc** — a per-user
+   elemnél **minden alapértelmezett létrehozás 12 s**, 50 000-nél **egy perc** - a per-user
    zár alatt, tehát a felhasználó minden más írása is addig vár. A delta-szinkronban
    ugyanez N „változott" sort jelent minden más eszköznek. → D1.
-2. **A „mindent kirajzol" lista már 1–2 ezer kártyánál lassú** (4×: 2 s festés, 1,4 s, mire
+2. **A „mindent kirajzol" lista már 1-2 ezer kártyánál lassú** (4×: 2 s festés, 1,4 s, mire
    egy húzás elindul), 10 000 fölött használhatatlan. → D4.
-3. **A tételes borítékok helyi tárolása a hideg indítást 3–9×-esére lassítja** a vödrökhöz
+3. **A tételes borítékok helyi tárolása a hideg indítást 3-9×-esére lassítja** a vödrökhöz
    képest. → D3 (O2/O3).
 4. **A szókincs-index EGZAKT** (11 halmazon, minden kifejezésre ugyanazt adja, mint a
    pásztázás), a hideg indítást a „mindent visszafejt" úthoz képest ~3×-osára gyorsítja,
    és nem kell hozzá a teljes nyílt szöveg a memóriában. → D2.
 5. **A szerver-olvasás a FerretDB-n ~0,2 ms/elem, de csak korlátos ablakkal:** az első teljes
    szinkron 50 000 idézetnél ~10 s szerveridő (egyszeri, folytatható); a delták ms-osak.
-   A mai lista-végpont 50 000-nél 14 s — ez is megszűnik.
+   A mai lista-végpont 50 000-nél 14 s - ez is megszűnik.
 6. **Átvitel (G): a bájt számít, nem a CPU.** A lassú (VPN-es) úton már a puszta letöltés is
    több tíz másodperc, a kliens és a szerver feldolgozása ehhez képest tized másodpercek. A gzip a
    base64-szövegen csak a base64-többletet veszi vissza, ~120 ms/MB Pi-CPU áráért, és gyors
@@ -467,32 +467,32 @@ protokoll nem rejti el (azóta eldöntve, hogy elrejti: lap-átfedés, 6.4).
 
 ### 6.3 Döntési pontok
 
-**✅ D1 — Sorrend-modell (ÚJ, a mérés hozta; MINDEN szekció) — ELDÖNTVE 2026-10-01.**
-*A döntés: RITKA (hézagos) egész sorszám, amit a SZERVER számol* — a user feltételével:
+**✅ D1 - Sorrend-modell (ÚJ, a mérés hozta; MINDEN szekció) - ELDÖNTVE 2026-10-01.**
+*A döntés: RITKA (hézagos) egész sorszám, amit a SZERVER számol* - a user feltételével:
 **az áthelyezés minden mai útja megmarad** (húzás; a szerkesztő sorszám-léptetője; húzás
 szűrt/találati nézetben a célkártya GLOBÁLIS helyére; a lista eleje/vége), és ezek
 mindegyikére teszt kell. Az `order` biztonságos
 egész marad (Number, ugyanaz az index), de 2^16 (65 536) távolságra indulnak az elemek.
 Beszúrás két szomszéd közé = a felezőpont; a lista elejére/végére = ±2^16 a széltől; törlés =
 nincs eltolás. Ha két szomszéd közt elfogy a hely (ugyanoda 16 beszúrás után), a szerver egy
-kis ablakot újraoszt — ritka, és sorrend-megtartó írási sorrenddel, hogy egy félbeszakadás
+kis ablakot újraoszt - ritka, és sorrend-megtartó írási sorrenddel, hogy egy félbeszakadás
 se rontsa el a rendezettséget. A kliens nem számot küld, hanem a szomszédokat
 (`{after: id | null, before: id | null}`); a szerver a per-user zár alatt számol (a horgony
-pont-olvasása után a valódi szomszédot korlátos ablakban keresi — l. lent). A felületen látható pozíció (a szerkesztő sorszám-léptetője) SZÁRMAZTATOTT: a kliens
+pont-olvasása után a valódi szomszédot korlátos ablakban keresi - l. lent). A felületen látható pozíció (a szerkesztő sorszám-léptetője) SZÁRMAZTATOTT: a kliens
 a rendezett listából számolja. Holtverseny (két eszköz ugyanoda) esetén a rendezés kulcsa
 `(order, _id)`. Hatás: egy írás = 1 dokumentum (mérve 20 ms), a delta 1 sor, és az
 `ordering.js` eltoló+visszavevő algebrája (`shiftFor*`, `undoShiftFor*`, `shiftThenWrite`)
-a közös útból KIESIK — a nem-atomi többdokumentumos írás csak az újraosztásban marad. A
+a közös útból KIESIK - a nem-atomi többdokumentumos írás csak az újraosztásban marad. A
 meglévő adat átállása egyszeri, a RANGBÓL: `(rang+1) · 2^16`. A `check-ordering` invariánsa „1..N hézag
 nélkül"-ről „szigorúan rendezett `(order, _id)`"-re vált.
-- **✅ MEGVALÓSÍTVA (F3-0, 2026-10-02)** — három commit: `feat(backend): count changes per
+- **✅ MEGVALÓSÍTVA (F3-0, 2026-10-02)** - három commit: `feat(backend): count changes per
   section and back up when they move`, `feat: place items between neighbours with sparse
   ordering`, `feat(backend): spread existing orders into gaps`. A tervhez képesti
   PONTOSÍTÁSOK (mind a user feltételéből vagy a mérésből):
-  - *A valódi szomszédot a szerver keresi meg* — nem „két pont-olvasás”. Az egyoldalú kérés
+  - *A valódi szomszédot a szerver keresi meg* - nem „két pont-olvasás”. Az egyoldalú kérés
     jelentése „közvetlenül X mellé”: a HÚZÁS csak a célkártyát küldi (lefelé `after`, felfelé
     `before`), mert szűrt/találati nézetben a kliens a globális szomszédot nem ismeri; a
-    SZERKESZTŐ mindkét szomszédot küldi (a rendezett azonosító-listából — új végpont:
+    SZERKESZTŐ mindkét szomszédot küldi (a rendezett azonosító-listából - új végpont:
     `/to-dos/order`, `/quotes/order`; az idézetnél F3b-ig átmeneti). A szerver a horgony
     pont-olvasása után egy KORLÁTOS ABLAKBAN keresi a szomszédot (a `sort + limit` a FerretDB-n
     Sort-csomópont, 50k-n ~0,5 s); az első ablak 64·2^16 széles, mert az ára alig függ a
@@ -502,8 +502,8 @@ nélkül"-ről „szigorúan rendezett `(order, _id)`"-re vált.
   - *Az átállítás a rangból számol* (`scripts/spread-ordering.js`, alapból száraz, `--write`):
     egy második futtatás ugyanazt a rangot, tehát ugyanazt az értéket kapja, és nem ír semmit.
   - *Mérve (FerretDB a Pi-n, idézet-alakkal, a teljes kérés; mediánok 10k / 50k elemen, a
-    véglegesített kóddal):* létrehozás/húzás/léptető 45–49 / 46–61 ms (a legnagyobb mért érték
-    171 ms; egy korábbi futásban az első beszúrás egyszer 1,8 s volt — nem ismétlődött, az oka
+    véglegesített kóddal):* létrehozás/húzás/léptető 45-49 / 46-61 ms (a legnagyobb mért érték
+    171 ms; egy korábbi futásban az első beszúrás egyszer 1,8 s volt - nem ismétlődött, az oka
     nincs kivizsgálva); a sűrű sorszámozásnál az első helyre beszúrás 12 s / 60 s volt.
     Helyben hagyó húzás 19 / 19 ms; törlés 26 / 22 ms; elavult horgony (rendezett lekérdezés)
     0,11 / 0,40 s; a szerkesztő azonosító-listája 0,42 / 2,1 s; az átállítás 10 / 53 s. A
@@ -513,57 +513,57 @@ nélkül"-ről „szigorúan rendezett `(order, _id)`"-re vált.
 - *Alternatíva:* **tört-rang szövegként** (fractional indexing): soha nincs újraosztás, de a
   kulcs hossza nő, és a FerretDB szöveg-rendezését (bájtsorrend?) előbb mérni kell.
 - *Kompromisszum, az árával:* sűrű sorszám marad, a delta csak-sorszám sorokat küld (50k-n
-  2,9 MB 42 helyett) — **a szerver percnyi eltolását nem oldja meg**, tehát a skála-
+  2,9 MB 42 helyett) - **a szerver percnyi eltolását nem oldja meg**, tehát a skála-
   követelménnyel összeegyeztethetetlen.
 
-**✅ D2 — Keresés — ELDÖNTVE 2026-10-01.**
+**✅ D2 - Keresés - ELDÖNTVE 2026-10-01.**
 *A döntés: SZÓKINCS-INDEX, titkosítva perzisztálva, eszközönként EGYSZER építve.* (Fogalom:
-*inverz index* — szóból mutat a dokumentumokra, mint egy könyv tárgymutatója. A „szókincs-
+*inverz index* - szóból mutat a dokumentumokra, mint egy könyv tárgymutatója. A „szókincs-
 pásztázó" változatnál a szóalakok egyetlen szövegben állnak, és a RÉSZSZÓT a szókincsben
 keressük, nem a dokumentumokban.) Az elválasztó nélküli kifejezés pontosan akkor szerepel egy
-dokumentumban, ha valamelyik szavában benne van — erre az index EGZAKT, ellenőrzés nélkül; a
+dokumentumban, ha valamelyik szavában benne van - erre az index EGZAKT, ellenőrzés nélkül; a
 szóközt/írásjelet tartalmazó kifejezésnél a futamok metszete JELÖLT-halmaz, amit a
 visszafejtett szövegen ellenőrzünk. A szerző nem kerül az indexbe: a manifest hordozza (a
 szerző-szűrés, a javaslat, a mód-döntés `A`-ja és a szöveg-mód szerző-részszó ága innen jön,
-az `S` csak a szöveg-indexből — a mai szemantika így pontos). Építés az első teljes szinkron
+az `S` csak a szöveg-indexből - a mai szemantika így pontos). Építés az első teljes szinkron
 után, **Web Workerben** (eldöntve 2026-10-01, a „máson is jól működjön" elv miatt: 4×-es
-fojtással az építés 50 000 idézetnél 7 s, 30 000 jegyzetnél 18 s — a főszálon darabolva is
+fojtással az építés 50 000 idézetnél 7 s, 30 000 jegyzetnél 18 s - a főszálon darabolva is
 akadna a felület). A Worker látja a WebCryptót, a DOM-ot nem; a `new Worker` a Trusted Types
 miatt egy policyt kap, ami CSAK a saját, bundle-ölt worker-fájlunkat engedi. Az építő függvény
 tiszta függvény marad (a Workertől függetlenül tesztelhető). Változáskor DELTA-RÉTEG (a fenti
-mérés), időnként TÖMÖRÍTÉS — ugyancsak a Workerben.
+mérés), időnként TÖMÖRÍTÉS - ugyancsak a Workerben.
 Amíg az index nincs kész (első szinkron), a kereső „betöltés" állapotban áll: részleges
 halmazon NEM keresünk (hamis „nincs találat" volna).
-- *Egyszerűbb kompromisszum, az árával:* **pásztázás index nélkül** — egzakt, 0,2 kB, de
+- *Egyszerűbb kompromisszum, az árával:* **pásztázás index nélkül** - egzakt, 0,2 kB, de
   MINDEN munkamenet a teljes tartalom visszafejtésével indul (4×: 1,24 s idézet 50k-n;
   jegyzet 30k-n 3,1 s és 1,4 GB heap), és az egész nyílt szöveg a memóriában ül. A skálával
   lineárisan romlik; jegyzet-alaknál telefonon elfogadhatatlan.
-- *Elvetve, mérve:* token-index (MiniSearch/FlexSearch — szóközépre vak, drága), trigram
+- *Elvetve, mérve:* token-index (MiniSearch/FlexSearch - szóközépre vak, drága), trigram
   (2,6× méret, mindig utóellenőrzés).
 
-**✅ D3 — Helyi tár — ELDÖNTVE 2026-10-01: O3 + O6.** A teljes opció-lista a
-fenyegetésmodellel: **6.5**. *A döntés: O3 + O6* — titkosított vödrök + manifest + index, HKDF-fel az MK-ból származtatott
+**✅ D3 - Helyi tár - ELDÖNTVE 2026-10-01: O3 + O6.** A teljes opció-lista a
+fenyegetésmodellel: **6.5**. *A döntés: O3 + O6* - titkosított vödrök + manifest + index, HKDF-fel az MK-ból származtatott
 helyi kulcsokkal, és egy szerver-oldali eszköz-titokkal a HKDF sójában, ami kijelentkezéskor
 törlődik (a lemezen maradó maradvány attól fogva kriptográfiailag halott).
-**Életciklus — pontosítva 2026-10-05 (a user döntése):** a 15 perces tétlenség csak az MK-t
+**Életciklus - pontosítva 2026-10-05 (a user döntése):** a 15 perces tétlenség csak az MK-t
 dobja el, a helyi tár és az eszköz-titok MARAD (visszatéréskor jelszó, utána csak a delta
 jön le); a kézi kijelentkezés MINDENHONNAN kiléptet, és minden eszköz-titkot töröl; az az
 eszköz, amelyik **7 napig** nem lép be, magától elveszti az eszköz-titkát. Indoklás, ár: 6.5.
 
-**✅ D4 — Lista-renderelés: ABLAKOZÁS (virtualizálás) — ELDÖNTVE 2026-10-01.**
-*A döntés:* sor-alapú ablakozás dinamikus magasság-méréssel (a rács 1–4 oszlopos, a kártyák
-eltérő magasak), egy fej nélküli könyvtárral (pl. `@tanstack/react-virtual` — a bundle-hatás
+**✅ D4 - Lista-renderelés: ABLAKOZÁS (virtualizálás) - ELDÖNTVE 2026-10-01.**
+*A döntés:* sor-alapú ablakozás dinamikus magasság-méréssel (a rács 1-4 oszlopos, a kártyák
+eltérő magasak), egy fej nélküli könyvtárral (pl. `@tanstack/react-virtual` - a bundle-hatás
 az implementációnál mérendő, a valibot-minta szerint). A húzott kártya akkor is a DOM-ban
 marad, ha kigördül (`rangeExtractor`), és `DragOverlay`-ben úszik; a távoli áthelyezés útja
 a szerkesztő sorszám-léptetője. A kártya továbbra is a renderben fejt vissza: a mért
 különbségből ~0,16 ms/kártya (4×: ~0,7 ms), 60 kártyánál ~10 ms (4×: ~40 ms); a látható
 vödröket előre visszafejtjük. ⚠ jsdom-ban nincs elrendezés: a rács-tesztek mért méretet adnak,
 és fej nélküli Chrome-os ellenőrzés kell.
-- *Kompromisszum, az árával:* „továbbiak" (az első néhány száz kártya, görgetésre hozzáfűzve)
-  — egyszerűbb, de mélyre görgetve visszahozza a fenti költséget, és a dnd-kit minden
+- *Kompromisszum, az árával:* „továbbiak" (az első néhány száz kártya, görgetésre hozzáfűzve) -
+  egyszerűbb, de mélyre görgetve visszahozza a fenti költséget, és a dnd-kit minden
   kirajzolt kártyát végigmér.
 
-**✅ D5 — Átviteli formátum — ÚJRANÉZVE ÉS ELDÖNTVE 2026-10-05 (a 6.2 G mérés után).**
+**✅ D5 - Átviteli formátum - ÚJRANÉZVE ÉS ELDÖNTVE 2026-10-05 (a 6.2 G mérés után).**
 *A döntés: JSON + base64, tömörítés nélkül; a kliens a base64-et a böngésző NATÍV
 `Uint8Array.fromBase64`-ével dekódolja, tartalék úttal* (elkészült: a
 `frontend/src/e2ee/base64.ts` + `nativeBase64.d.ts`, teszttel és mutáció-próbával). A user
@@ -575,22 +575,22 @@ sebesség a második.
   visszafordítható: az átviteli formát semmi nem tárolja (az adatbázis szövegként őrzi a
   borítékot, a mentések nem függenek tőle), a szervert és a klienst együtt telepítjük.
 - *Az ára, kimondva:* a hibrid formához (JSON-fej + nyers bájtok) képest +32% bájt az első
-  teljes szinkronnál — 50 000 idézetnél 42,2 MB a 32,0 helyett; a lassú úton ez ~32%-kal
+  teljes szinkronnál - 50 000 idézetnél 42,2 MB a 32,0 helyett; a lassú úton ez ~32%-kal
   hosszabb letöltés (számolva). A napi delta-szinkronban nincs különbség.
 - *Szigorú boríték-ellenőrzés íráskor* (a D5 része, az F3a-ban): ma a szerver bármilyen nem
-  üres, legfeljebb 1 MB-os szöveget eltárol `ciphertext`-ként (`validateQuote.js`) — a
+  üres, legfeljebb 1 MB-os szöveget eltárol `ciphertext`-ként (`validateQuote.js`) - a
   CLAUDE.md 9. szabálya („az engedélyezett mezőnév nem ellenőrzött érték") szerint a
   formátumot is meg kell kötni (`e2ee1`, base64-ábécé, 12 bájtos IV, legalább 16 bájtos
   titkos rész).
 - *Elvetve, mérve:*
-  - **gzip** — annyi bájtot nyer, mint a bináris keret, de ~120 ms/MB Pi-CPU-ba kerül (egy
+  - **gzip** - annyi bájtot nyer, mint a bináris keret, de ~120 ms/MB Pi-CPU-ba kerül (egy
     kérés ára ~8×: egy belépett támadónak ennyivel olcsóbb leterhelni a gépet), gyors hálón
     háromszor lassít, és a tömörítés a válasz méretét a tartalomtól teszi függővé (CRIME/
     BREACH-család; itt nem kihasználható, de új, külön végiggondolandó felület);
-  - **teljesen bináris keret** (`bin`, −29%) — a hitelesítetlen szerkezeti mezőket saját,
+  - **teljesen bináris keret** (`bin`, −29%) - a hitelesítetlen szerkezeti mezőket saját,
     kézzel írt dekóder olvasná: egy elcsúszás ott NÉMA (rossz kurzor → kimaradt változás),
     és minden új mező formátumváltás;
-  - **hibrid** (`hyb`, −24%) — biztonságban egyenértékű lett volna (a szeletelés minden
+  - **hibrid** (`hyb`, −24%) - biztonságban egyenértékű lett volna (a szeletelés minden
     elcsúszását a GCM hangosan elkapja), de saját keretet és a szerveren boríték-
     értelmezést hoz; a user a legkisebb felületet választotta.
 - *Újranézni, ha* az első teljes szinkron a gyakorlatban lassúnak bizonyul (a hibrid kódolója
@@ -599,78 +599,78 @@ sebesség a második.
   újranézzük". A mobilnetes mérés elmaradt (6.7), mert a döntéshez nem kellett: az otthoni
   feltöltés felső korlátja alsó korlátot ad a letöltés idejére, és a lassú úton a bájt dönt.
 
-**✅ D6 — Az `_id` ma a létrehozás idejét hordozza (ÚJ lelet) — ELDÖNTVE 2026-10-01:
+**✅ D6 - Az `_id` ma a létrehozás idejét hordozza (ÚJ lelet) - ELDÖNTVE 2026-10-01:
 véletlen azonosító MINDEN szekcióban** (egy generátor, nincs szekciónkénti kivétel).
 A kliens ObjectId-alakú azonosítót gyárt (`objectId.ts`), aminek az első 4 bájtja a
-másodperc-időbélyeg — vagyis a szerver (és a DB-dump, a napi mentés) MINDEN elem létrehozási
+másodperc-időbélyeg - vagyis a szerver (és a DB-dump, a napi mentés) MINDEN elem létrehozási
 idejét látja, hiába került a `createdAt` a blobba (4. szakasz). *Ajánlás:* E2EE-szekciókban
 12 véletlen bájt (az alak ObjectId marad, a validátorok átengedik; a kulcs-lapozás `_id`-t
 csak holtverseny-feloldónak használ). Ára: egy függvény + teszt; a meglévő elemek az F4-
 migrációban úgyis újra születnek.
 
-**✅ D7 — Az `updatedAt` kivezetése (a `seq` után nem kell) — ELDÖNTVE 2026-10-01.**
+**✅ D7 - Az `updatedAt` kivezetése (a `seq` után nem kell) - ELDÖNTVE 2026-10-01.**
 A delta a `seq`-en áll, az `updatedAt` utolsó dolga a napi mentés „volt-e módosítás"
 döntése (`daily-export.js`). *Ajánlás:* a döntés a `seq`-re vált (a legutóbb mentett `seq`
-óta volt-e írás — a Pi óra nélküli, ez óra-független is), és az E2EE-szekciókból az
+óta volt-e írás - a Pi óra nélküli, ez óra-független is), és az E2EE-szekciókból az
 `updatedAt` kikerül: a DB-dumpból/mentésből eltűnik az elemenkénti szerkesztési idő (a futó
 szerver az írások idejét persze látja). A felhasználónkénti számláló és a mentés-döntés
 váltása ezért már az **F3-0-ban** jön, a ritka sorszámmal EGYÜTT (a dokumentumonkénti `seq`
 és a sírkő az F3a-ban). ⚠ A váltás KÖTELEZŐ, ha a D1 megvalósul: a mai
 `updatedAt`-alapú döntés nem lát olyan törlést, ami senkit nem tol el (kódból levezetve: ma a
-lista utolsó elemének törlése; ritka sorszámozással MINDEN törlés) — a mentés ilyenkor kimarad,
+lista utolsó elemének törlése; ritka sorszámozással MINDEN törlés) - a mentés ilyenkor kimarad,
 és a következő mentésig a törölt elemet őrzi.
 - **✅ AZ ELSŐ FELE KÉSZ (F3-0, 2026-10-02):** a számláló felhasználónként ÉS szekciónként él
   (`users.changes.<szekció>`, a user döntése 2026-10-01: így a mentés továbbra is szekciónként
-  dönt, a 30-as retenció szemantikája nem változik). Minden írás — a törlés és az újraosztás is
-  — az írás ELŐTT és UTÁN is léptet (előtte: a második léptetés bukása ellen; utána: a mentés
+  dönt, a 30-as retenció szemantikája nem változik). Minden írás - a törlés és az újraosztás is -
+  az írás ELŐTT és UTÁN is léptet (előtte: a második léptetés bukása ellen; utána: a mentés
   közben célba érő írás ellen). A mentés a számlálót a lementés ELŐTT olvassa, és a legutóbb
   mentett értéket a mentés-könyvtár `.export-state` fájljában őrzi (atomi csere, 0600).
 
-**✅ D8 — Kiürítés és `persist()` — ELDÖNTVE 2026-10-01.** A helyi tár gyorsítótár, nem
+**✅ D8 - Kiürítés és `persist()` - ELDÖNTVE 2026-10-01.** A helyi tár gyorsítótár, nem
 forrás (6.5). *A döntés:* a `navigator.storage.persist()` EGYSZER, az első teljes szinkron után (a Chrome nem kérdez,
 a heurisztikája dönt; a Firefox egyszer rákérdez); elutasításnál nem kérdezünk újra, és a
 működés nem függ tőle (kiürítés = folytatható újraszinkron). A claude.ai-keretben ez nem
-mérhető (partícionált tár) — hogy a Chrome megadja-e, az élő HTTPS-originen derül ki.
+mérhető (partícionált tár) - hogy a Chrome megadja-e, az élő HTTPS-originen derül ki.
 
-**✅ Kapcsolódó, F3-on KÍVÜL — az F4 (élesítés) ELŐFELTÉTELE (eldöntve 2026-10-01):
+**✅ Kapcsolódó, F3-on KÍVÜL - az F4 (élesítés) ELŐFELTÉTELE (eldöntve 2026-10-01):
 automatikus zárolás, a KIJELENTKEZÉSI IDŐHÖZ kötve** (a user javaslata): nincs külön szám,
-EGY óra marad — a 15 perces tétlenségi kijelentkezés (`IDLE_LOGOUT_MS`, ami a token
-élettartamával egyezik). A tétlenségi ág — az F3b-0 óta böngésző-szintű, és csak helyben zár
-(6.6) — a függő mentések lefutása után eldobja az MK-t; a helyi tár és az eszköz-titok ilyenkor
+EGY óra marad - a 15 perces tétlenségi kijelentkezés (`IDLE_LOGOUT_MS`, ami a token
+élettartamával egyezik). A tétlenségi ág - az F3b-0 óta böngésző-szintű, és csak helyben zár
+(6.6) - a függő mentések lefutása után eldobja az MK-t; a helyi tár és az eszköz-titok ilyenkor
 MARAD (életciklus: 6.5, O6). A rés a REJTETT lap: a háttérbe tett lapon a
 böngésző az időzítőket ritkítja, telefonon a lapot le is fagyaszthatja (dokumentált
-viselkedés) — a 15 perces ellenőrzés így nem fut le időben, az MK addig a memóriában ül.
+viselkedés) - a 15 perces ellenőrzés így nem fut le időben, az MK addig a memóriában ül.
 Ezért: (1) a lap visszatérésekor (`visibilitychange`/`resume`) a tartalom ELŐTT fut le
 ugyanaz a 15 perces szabály; (2) ⬜ a lefagyasztás pillanatában (Chrome `freeze` esemény) az
-MK eldobása — hogy ez telefonon elfogadható-e (milyen hamar fagyaszt az Android egy háttérbe
+MK eldobása - hogy ez telefonon elfogadható-e (milyen hamar fagyaszt az Android egy háttérbe
 tett lapot), az F4 előtt mérendő. A lopott, feloldott állapotú telefon memóriájában így nem
 marad kulcs (a 6.5 fenyegetésmodelljének egyetlen nyitott rése a helyi tárnál).
 
 ### 6.4 ✅ A delta-szinkron protokollja (eldöntve; a mérés diktálta részletek is jóváhagyva 2026-10-01)
 
-- **`seq`:** felhasználónkénti, SZEKCIÓNKÉNTI számláló (`users.changes.<szekció>` — az F3-0
+- **`seq`:** felhasználónkénti, SZEKCIÓNKÉNTI számláló (`users.changes.<szekció>` - az F3-0
   óta él, l. D7; a szinkron úgyis szekciónkénti), minden írás (create/update/delete,
   átsorolás, újraosztás) a per-user zár (`serializePerUser`) ALATT `$inc`-kel kap értéket,
   amit az érintett dokumentum(ok)ra ír (`writeItem` mellé, ugyanabba az invariáns-modulba).
-  Többdokumentumos írásnál (D1 újraosztás) minden dokumentum SAJÁT értéket kap (`$inc: K`) —
+  Többdokumentumos írásnál (D1 újraosztás) minden dokumentum SAJÁT értéket kap (`$inc: K`) -
   így a kurzor egyetlen szám, és a lapozás egyszerű marad. (Ez a D1 ritka sorszámozásával
   olcsó; sűrű sorszámmal egy eltolás N dokumentumot írna, egyenként.)
 - **Sírkő:** törléskor `{user, section, itemId, seq}`, tartalom nélkül, KÜLÖN gyűjteményben
   (`exportName = null`, indokkal; véletlen `_id`). A kliens a sírkövet csak akkor alkalmazza,
   ha újabb, mint a nála lévő elem `seq`-je; a késve érkező, már törölt azonosítójú create-
   ismétlést a szerver a sírkőből ismeri fel, és nem hozza létre újra (a létrehozás megtörtént,
-  a törlés is — különben a törölt elem „feltámadna").
+  a törlés is - különben a törölt elem „feltámadna").
   - **✅ Korlát (a user döntése, 2026-10-05: „elég max 1000”):** fiókonként és szekciónként
     legfeljebb 1000 sírkő; fölötte a legrégebbiek törlődnek 900-ig, és a legnagyobb törölt
     `seq` a **padló** (`users.syncFloors.<szekció>`, `$max`-szal, a vágás ELŐTT írva). A padló
-    alatti kurzor teljes újraszinkront kap — egy eszköz, ami 1000 törlésnél régebben járt
+    alatti kurzor teljes újraszinkront kap - egy eszköz, ami 1000 törlésnél régebben járt
     utoljára, nem tudhatja, mi tűnt el. MÉRVE (FerretDB, 1000 sírkőnél): a törlés medián 41 ms
     (sírkő nélkül 37), a vágás csúcsa 147 ms.
   - **✅ Két írás → szándék-napló:** a törlés két írás (elem el, sírkő be), a FerretDB v2.7
     pedig NEM ad tranzakciót (MÉRVE: a `commitTransaction` ismeretlen parancs, az írások
     azonnal beíródnak, az abort semmit nem vesz vissza). Ezért a törlés előbb a
     felhasználóra írja a szándékot (`pendingDeletes`, a számláló léptetésével EGY írásban),
-    és egy félbemaradt törlést a következő írás — vagy a szinkron, a lap építése ELŐTT —
+    és egy félbemaradt törlést a következő írás - vagy a szinkron, a lap építése ELŐTT -
     friss `seq`-kel befejez. Nélküle egy összeomlás után az elem eltűnne, sírkő nélkül: a
     többi eszköz örökre megtartaná.
 - **Olvasás a zár alatt**, KORLÁTOS `seq`-ablakokban (a mérés szerint a FerretDB a rendezett
@@ -678,49 +678,49 @@ marad kulcs (a 6.5 fenyegetésmodelljének egyetlen nyitott rése a helyi tárn�
   rekord vagy ~1 MB össze nem jön (de legalább egy rekord), és memóriában rendez. Az ablak
   alkalmazkodik (a talált sűrűséghez: üres ablaknál legfeljebb nyolcszorosára nő, sűrűben
   szűkül), mert a számláló az évek alatt jóval túlnő az elemszámon. **A memória korlátos:**
-  előbb csak a „fejek” jönnek (`seq` + a dokumentum mérete, `$bsonSize` — a FerretDB v2.7
+  előbb csak a „fejek” jönnek (`seq` + a dokumentum mérete, `$bsonSize` - a FerretDB v2.7
   támogatja, MÉRVE), ebből készül a lap terve, és csak a kiválasztott tartomány borítékai
-  töltődnek be — enélkül 1000 db 1 MB-os boríték egy gigabájtot húzna a memóriába.
+  töltődnek be - enélkül 1000 db 1 MB-os boríték egy gigabájtot húzna a memóriába.
   **A zár csak a lap ÉPÍTÉSÉIG tart**, a küldésig nem (különben a lap-átfedés elveszne); a
   záron belül a szerveren egyszerre legfeljebb 2 szinkron-olvasás fut (lent, e).
   **Válasz (megvalósítva, `controllers/sync.js`):** `{cursor, reset, items: [{_id, ciphertext,
-  order, seq}], deleted: [{_id, seq}], done, count?}` — a mezők KÉZZEL felsorolva, a tulajdonos
+  order, seq}], deleted: [{_id, seq}], done, count?}` - a mezők KÉZZEL felsorolva, a tulajdonos
   soha nem megy ki. ⚠ **JAVÍTVA (2026-10-05): a sírkövek LAPONKÉNT jönnek, ugyanabban a
-  `seq`-ablakban, mint az elemek** — az eredeti „a záró lap hozza a sírköveket” szabály egy
+  `seq`-ablakban, mint az elemek** - az eredeti „a záró lap hozza a sírköveket” szabály egy
   folytatott szinkronnál sírköveket veszített volna (a félbeszakadás előtti lapok tartományának
   törlései soha nem érkeztek volna meg). Minden lap a `(kurzor, új kurzor]` tartományt teljesen
   lefedi; a záró lap (`done`) hozza az elemszámot. A `reset` OKA nem megy ki (least
   disclosure), a naplóba igen.
 - **✅ Kurzor és generáció (a user döntése, 2026-10-05: „A”):** a kurzor átlátszatlan szöveg,
-  `<generáció>.<seq>` — a generáció felhasználónként ÉS szekciónként 16 véletlen bájt
+  `<generáció>.<seq>` - a generáció felhasználónként ÉS szekciónként 16 véletlen bájt
   (`users.syncGenerations`). Teljes újraszinkront (`reset`) kap a kurzor, ha (1) `null` (új
-  eszköz), (2) más generációjú, (3) a számláló FÖLÖTT áll — ez visszaesett adatbázis: a
-  generáció forog, a napló kap egy bejegyzést —, vagy (4) a sírkő-padló alatt áll. A
+  eszköz), (2) más generációjú, (3) a számláló FÖLÖTT áll - ez visszaesett adatbázis: a
+  generáció forog, a napló kap egy bejegyzést -, vagy (4) a sírkő-padló alatt áll. A
   visszaesést a **számláló-vízjel** is észleli (`counterWatermark.js`: a legnagyobb látott
   érték szekciónként, a `STATE_DIR` alatti, az adatbázistól FÜGGETLEN fájlban): ha egy írás
-  vagy egy szinkron a vízjel alatti számlálót lát, a generáció forog — akkor is, ha épp senki
+  vagy egy szinkron a vízjel alatti számlálót lát, a generáció forog - akkor is, ha épp senki
   nem küld túl nagy kurzort. A hiányzó vagy sérült vízjel-fájl minden szekciót egyszer
   forgat. A kézi út egy visszaállítás után: `scripts/rotate-sync-generations.js` (→ a
   visszaállítási runbookba, F4). A kurzort a `validateSync` csak PONTOS alakban engedi át,
   a hiányzó kulcs 400 (a `null`-t ki kell mondani).
 - **✅ Korlátok (a user döntése, 2026-10-05; mind tesztelve, mutáció-próbázva):**
-  a) fiókonként legfeljebb **4 úton lévő** szinkron-kérés, fölötte azonnal 429 (`Retry-After`)
-  — a zár előtti sort és vele a memóriát fogja; elöl áll, a túlcsorduló kérés a b) keretből
+  a) fiókonként legfeljebb **4 úton lévő** szinkron-kérés, fölötte azonnal 429 (`Retry-After`) -
+  a zár előtti sort és vele a memóriát fogja; elöl áll, a túlcsorduló kérés a b) keretből
   sem fogy (teszt bizonyítja); b) a lap ≤ 1000 rekord / ~1 MB; c) **600 kérés / 10 perc /
-  fiók** (egy lap medián 217–225 ms szerveridő — MÉRVE a kész végponton, 6.6 —, tehát tartósan
+  fiók** (egy lap medián 217-225 ms szerveridő - MÉRVE a kész végponton, 6.6 -, tehát tartósan
   legfeljebb egy olvasási sáv ~22%-a; a legnagyobb kvóta teljes szinkronja is belefér); e) a szerveren egyszerre legfeljebb **2**
   szinkron-olvasás, az összes fiókot együtt számolva, a fiók-záron BELÜL kérve (egy fiók
   legfeljebb egy helyet foglal), FIFO-sorban, a hely ÁTADÁSÁVAL (egy közben érkező kérés nem
   előzheti meg a várakozót). A d) (válasz-bájtkeret) az f) része: **kimenő bájt-keret minden
-  végponton / WireGuard-társonkénti sávkorlát + fiókonkénti bájt-kvóta** — ez nem egy
+  végponton / WireGuard-társonkénti sávkorlát + fiókonkénti bájt-kvóta** - ez nem egy
   végpont dolga, hanem külön, átfogó kör.
 - **Folytatható első szinkron:** a kliens minden átvett lap után a titkosított manifestbe írja
-  a kurzort — egy félbeszakadt szinkron onnan folytatódik.
+  a kurzort - egy félbeszakadt szinkron onnan folytatódik.
 - **✅ Lap-átfedés (eldöntve 2026-10-05, a 6.2 G mérés után; a szerver-oldal KÉSZ, F3a):** a
   szerver a következő lap kurzorát a válasz `Sync-Next` fejlécében küldi (a záró lapon nincs;
   a fejlesztői CORS kiteszi: `exposedHeaders`, `corsOptions.js`); a `fetch` már a fejléceknél visszatér, így a kliens
   a következő lapot azonnal kéri, és annak adatbázis-olvasása az előző lap letöltése alatt
-  fut. Egyszerre legfeljebb **2** kérés van úton — mélyebb átfedés nem hozna többet, mert a
+  fut. Egyszerre legfeljebb **2** kérés van úton - mélyebb átfedés nem hozna többet, mert a
   szerver egy felhasználó olvasásait úgyis a zár alatt sorosítja. A kliens a lapokat
   SORRENDBEN dolgozza fel és írja a manifestbe (a folytathatóság nem változik); hibánál a
   futó kérést megszakítja (`AbortController`). A fejléc a szerver válaszának része, tehát
@@ -728,9 +728,9 @@ marad kulcs (a 6.5 fenyegetésmodelljének egyetlen nyitott rése a helyi tárn�
   kliens ellenőrzi (kétoldali kötés). A kérés-korlátnak felhasználónként 2 egyidejű
   szinkron-kérést engednie kell. Versenyhelyzet-őr + teszt kell rá (CLAUDE.md, 3. pont).
   *Haszna (a mért részekből számolva):* gyors hálón az üres szünetek és a szünet-büntetés
-  tűnik el (telefon, Wi-Fi: ~15–16 s → ~11 s), lassú úton a ~10 s adatbázis-idő,
+  tűnik el (telefon, Wi-Fi: ~15-16 s → ~11 s), lassú úton a ~10 s adatbázis-idő,
   formától függetlenül. *Elvetve (a user döntése):* **szerver-oldali
-  előolvasó gyorsítótár** (állapotot tart, és minden írásnál érvényteleníteni kell — a néma
+  előolvasó gyorsítótár** (állapotot tart, és minden írásnál érvényteleníteni kell - a néma
   hibák forrása) és **egyetlen, hosszan folyó válasz** (a hibát a folyamon belül kellene
   jelezni, mert a 200-as állapot már kiment).
 - **Elemszám-riasztó:** ha a helyi tükör a delta után más elemszámot mutat, az protokoll-hiba
@@ -740,10 +740,10 @@ marad kulcs (a 6.5 fenyegetésmodelljének egyetlen nyitott rése a helyi tárn�
 - A régi `POST /quotes` lista-végpont ezzel fölöslegessé válik → UGYANABBAN a lépésben
   törlendő. A `readForEdit` marad (a szerkesztő friss, hiteles betöltése).
 
-### 6.5 Helyi tár — opciók a fenyegetésmodellen végigvezetve
+### 6.5 Helyi tár - opciók a fenyegetésmodellen végigvezetve
 
 Fenyegetések: **(T1)** ellopott eszköz (lemezkép; telefonon a „feloldás utáni" állapot is);
-**(T2)** forenzikus maradvány — a böngésző tárolója LevelDB (Chrome) / SQLite (Firefox,
+**(T2)** forenzikus maradvány - a böngésző tárolója LevelDB (Chrome) / SQLite (Firefox,
 Safari); **MÉRVE (Chrome 151):** egy IndexedDB-érték FELÜLÍRT és TÖRÖLT változata is szó
 szerint ott maradt a LevelDB-naplóban a böngésző bezárása után; a tömörítés után a
 felszabadított blokkokban él tovább, SSD-n a kopás-kiegyenlítés miatt a felülírás sem törlés;
@@ -756,13 +756,13 @@ OS-fiók ugyanazon a gépen (rendszergazda is).
 | **O1** a szerver borítékai tételesen | darabszám, méretek, `_id`-k (bennük a létrehozás ideje, D6), sorrend, `seq` | régi borítékok, az MK-val ÖRÖKKÉ nyithatók | mint O0 | = T1 | 3,9 s |
 | **O2** vödrök + manifest, HKDF(MK) | vödör-szám, összméret, írás ideje | régi vödrök, az MK-val örökké nyithatók | mint O0 | = T1 | 1,24 s |
 | **O3** = O2 + titkosított index | = O2 | = O2 | mint O0 | = T1 | 0,45 s |
-| **O4** eszközhöz kötött, nem kinyerhető `CryptoKey` az IndexedDB-ben (jelszó nélküli nyitás) | **minden** — MÉRVE: a JS-ből nem exportálható kulcs nyers bájtjai ott vannak a LevelDB-naplóban (a „nem kinyerhető" csak a JS-API-nak szól) | minden | XSS a ZÁROLT tárat is olvassa | rendszergazda mindent | jelszó nélkül nyit |
+| **O4** eszközhöz kötött, nem kinyerhető `CryptoKey` az IndexedDB-ben (jelszó nélküli nyitás) | **minden** - MÉRVE: a JS-ből nem exportálható kulcs nyers bájtjai ott vannak a LevelDB-naplóban (a „nem kinyerhető" csak a JS-API-nak szól) | minden | XSS a ZÁROLT tárat is olvassa | rendszergazda mindent | jelszó nélkül nyit |
 | **O5** passkey / WebAuthn PRF (későbbi feloldás) | = O3 | = O3 | = O3 | = O3 | = O3 (biometria a jelszó helyett) |
 | **O6** = O3 + szerver-oldali eszköz-titok a HKDF sójában | = O3 | **kijelentkezés után kriptográfiailag halott** | = O3 | = O3 | = O3 (a titkot a feloldás után egy külön végpont hozza, 6.6 F3b-1) |
-| **O7** tároló-csere (OPFS, Cache API, localStorage) | biztonságilag azonos a választott titkosítással | azonos | azonos | azonos | — |
+| **O7** tároló-csere (OPFS, Cache API, localStorage) | biztonságilag azonos a választott titkosítással | azonos | azonos | azonos | - |
 
 Ami MINDEN opcióra igaz: **a lemezen semmi nem teszi lehetővé az offline jelszó-
-próbálgatást** — a `wrappedMk` + só csak a szerveren él, a helyi kulcs pedig a 256 bites
+próbálgatást** - a `wrappedMk` + só csak a szerveren él, a helyi kulcs pedig a 256 bites
 MK-ból származik; ezt meg kell őrizni (helyi jelszó-ellenőrzőt SOHA). A T3/T4 ellen tároló-
 választás nem véd: a védelem a CSP + Trusted Types (él), és **üzemeltetési szabály
 (elfogadva 2026-10-01): a `notes` saját, bővítmények nélküli böngésző-profilban fusson.** A T1 telefonos „feloldás utáni"
@@ -770,7 +770,7 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
 
 **Az ajánlott O3 + O6 részletei:**
 - **Kulcs-származtatás:** HKDF-SHA-256 a natív WebCrypto-ból (auditált, nem saját):
-  IKM = MK, só = az eszköz-titok (O6), info = `notes/local/v1/<cél>` — célonként külön kulcs
+  IKM = MK, só = az eszköz-titok (O6), info = `notes/local/v1/<cél>` - célonként külön kulcs
   (vödrök, manifest, index, adatbázis-név). Az adatbázis NEVE is származtatott (hexa): a
   lemezen nem látszik a fióknév, két fiók egy böngészőben nem keveredik. (Fogalom: a *HKDF* egy
   erős kulcsból több, egymástól független alkulcsot csinál; nem lassú, mert a bemenete nem
@@ -784,35 +784,35 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
   borsozva tárolva, F3b-1). Ha a szerver törli, a lemezen
   maradt maradvány az MK ismeretében sem nyitható. A szervernek a titok önmagában nem ad
   semmit (MK nélkül értéktelen). Új metaadat: a szerver tudja, hány eszköz-gyorsítótára van
-  a felhasználónak, és — a 7 napos lejárathoz — eszközönként a titok lejárati NAPJÁT (nap
+  a felhasználónak, és - a 7 napos lejárathoz - eszközönként a titok lejárati NAPJÁT (nap
   pontossággal elég; a belépések pontos idejét nem kell tárolni), valamint egy bitet: használták-e
   az eszközt legalább két nappal az első napja után (a plafon ezzel választja szét a valódi
   eszközöket az egynapos privát lapoktól, 6.6 F3b-1).
-  **Életciklus — pontosítva 2026-10-05 (a user döntése):**
+  **Életciklus - pontosítva 2026-10-05 (a user döntése):**
 
   | esemény | MK (memória) | helyi tár + eszköz-titok | utána |
   |---|---|---|---|
   | 15 perc tétlenség | eldobva | **MARAD** | jelszó, majd csak a delta jön le |
   | kézi kijelentkezés = MINDENHONNAN | eldobva | minden eszközé törölve | teljes szinkron mindenhol |
-  | az eszköz 7 napig nem lép be | — | az eszköz-titok magától lejár | teljes szinkron |
+  | az eszköz 7 napig nem lép be | - | az eszköz-titok magától lejár | teljes szinkron |
 
   *Miért marad a tétlenségnél:* a helyi tár teljes egészében titkosított, a kulcs a 256 bites
-  MK-ból (+ az eszköz-titokból) származik, az MK pedig soha nincs a lemezen — kulcs nélkül
+  MK-ból (+ az eszköz-titokból) származik, az MK pedig soha nincs a lemezen - kulcs nélkül
   semmi nem nyitható, és offline jelszó-próbálgatásra sincs mód (a `wrappedMk` csak a
   szerveren él). A törlés EGY forgatókönyv ellen véd: a lemezt most lemásolják, a jelszót
-  KÉSŐBB megszerzik (pl. adathalászattal) — és mivel a böngésző a felülírt és a törölt
+  KÉSŐBB megszerzik (pl. adathalászattal) - és mivel a böngésző a felülírt és a törölt
   értékeket is a lemezen hagyja (T2, mérve), a régi másolatban a közben törölt elemek is ott
   lehetnek. Ez ellen elég a kézi kijelentkezéskor és a 7 napos lejáratkor törölni; minden
   tétlenségnél törölve a teljes szinkron minden visszatéréskor lefutna (VPN-en, formától
   függetlenül, percnyi várakozás). *Az ár, kimondva:* ha a telefont tétlen állapotban
   ellopják, a tolvaj a 7 nap letelte előtt a jelszót is megszerzi, és közben senki nem
-  jelentkezik ki, a régi másolat — a törölt elemek maradványaival — olvasható (a jelenlegi
+  jelentkezik ki, a régi másolat - a törölt elemek maradványaival - olvasható (a jelenlegi
   adatot a jelszóval a szerverről amúgy is megkapná).
   ✅ **A tétlenségi ág le van választva a globális kijelentkezésről (F3b-0, 6.6).** Korábban a
   tétlenség ugyanazt a `logout()`-ot hívta, mint a gomb (`contexts/auth.tsx`), az pedig a
   GLOBÁLIS `/logout`-ot (`tokenVersion`-növelés, `backend/src/controllers/Users/logout.js`).
   Hogy ez nem léptetett ki mindenhonnan, egy rejtett egybeesésen múlt (a token addigra
-  lejárt, és a szerver 401-et adott) — több nyitott lapnál pedig az sem állt (mérve, 6.6
+  lejárt, és a szerver 401-et adott) - több nyitott lapnál pedig az sem állt (mérve, 6.6
   F3b-0). Azóta a tétlenség csak helyben zár, így az eszköz-titkok törlése a `/logout`-ra
   kerülhet (F3b-1).
 - ⚠ **A piszkozat NEM kapja meg az eszköz-titkot** (ELTÉRÉS-jelölt döntés lesz): a
@@ -821,81 +821,81 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
 - **Kiürítés kezelése:** (1) hiányzó tár → teljes, folytatható újraszinkron; (2) integritás-
   hiba (GCM bukik, hiányzó vödör, elemszám-eltérés) → a helyi adatbázis törlése +
   újraszinkron + szerződés-hiba a naplóba; (3) írhatatlan tár (privát ablak, tele kvóta) →
-  memória-mód KAPU NÉLKÜL — csak egy extra réteg esik ki (`no-unprotected-states`); (4)
+  memória-mód KAPU NÉLKÜL - csak egy extra réteg esik ki (`no-unprotected-states`); (4)
   `persist()`: D8.
-- *Gyengébb opciók, ha valamiért kell:* O2 (index nélkül, a pásztázós D2-kompromisszummal) —
-  a hideg indítás és a memória az ára; O3 O6 nélkül — a maradvány a jelszó/MK későbbi
+- *Gyengébb opciók, ha valamiért kell:* O2 (index nélkül, a pásztázós D2-kompromisszummal) -
+  a hideg indítás és a memória az ára; O3 O6 nélkül - a maradvány a jelszó/MK későbbi
   kompromittálódásakor olvasható marad.
 
 ### 6.6 Fázisok (mindegyik teszttel + mutáció-próbával)
 
-- **M0c — telefonos mérés:** az alapkör kész; a maradék mérések időzítése: 6.7.
-- **✅ F3-0 — sorrend-modell (D1), MINDEN szekcióra — KÉSZ (2026-10-02),** három commitban
+- **M0c - telefonos mérés:** az alapkör kész; a maradék mérések időzítése: 6.7.
+- **✅ F3-0 - sorrend-modell (D1), MINDEN szekcióra - KÉSZ (2026-10-02),** három commitban
   (a részletek és a mérés: D1, D7). Minden kapu zöld volt commitonként; a mutáció-próbák
   (az 1. commitban 17, a 2.-ban 46, a 3.-ban 6) egy-egy ekvivalens mutánstól eltekintve mind
   a saját tesztjükön buktak. **ÉLESÍTÉSKOR (F4) a sorrend:** a `notes.service` leállítása →
   `check-ordering` → `spread-ordering` (száraz, majd `--write`) → `check-ordering` → az új kód
   indítása; utána a `/opt/backups/notes/daily/.export-state` törlése (az első futás így mindent
   lement) és annak ellenőrzése, hogy az írások léptetik a `users.changes`-t. ⚠ A napi mentés az
-  időzítőből a MUNKAFA kódját futtatja, az élő app viszont a régit (2026-09-18 óta) — a
+  időzítőből a MUNKAFA kódját futtatja, az élő app viszont a régit (2026-09-18 óta) - a
   számláló-alapú döntés mellett a régi app írásairól nem tud, tehát a napi mentés F4-ig
   gyakorlatilag szünetel (a heti `pg_dump` megy; a user döntése 2026-10-02: „élesítéstől
   működik”).
-- **✅ F3a — backend-szinkron — KÉSZ (2026-10-20), commitolva (2026-10-21), NEM élesítve.** Hat
+- **✅ F3a - backend-szinkron - KÉSZ (2026-10-20), commitolva (2026-10-21), NEM élesítve.** Hat
   lépés, mindegyik külön commitban, a teljes kapusorral és mutáció-próbával:
   (1) szigorú boríték íráskor, EGY értelmezővel (D5; `e2ee/envelope.js`); (2) véletlen `_id`
-  (D6); (3) `seq` minden íráson + `{user, seq}` index, az `updatedAt` ki (D7 második fele —
+  (D6); (3) `seq` minden íráson + `{user, seq}` index, az `updatedAt` ki (D7 második fele -
   ELTÉRÉS: a to-dóból is, mert ott sincs olvasója); (4) sírkő + szándék-napló + feltámadás-őr
   (6.4); (5) generáció + számláló-vízjel (6.4); (6) `POST /quotes/sync` a korlátokkal (6.4).
   A régi `POST /quotes` lista törlése átkerült az F3b-be, az átállás commitjába (a user
   döntése). **Mérve valódi FerretDB-n** (2026-10-21; Pi 4B, FerretDB v2.7, a VALÓDI handler
   helyi HTTP-n át, hálózat nélkül; eldobható adatbázisban; két futás;
   az eredmény és a mérőszkript a repón
-  kívül): 50 000 idézet teljes szinkronja **50 lap, 12,1–12,4 s, laponként medián 217–225 ms
-  szerveridő** (az első, hideg lap 550–605 ms; a lap ~445 kB, a rekord-korlát köt); ritkás
-  `seq`-térrel (számláló 500 000) 12,9–13,2 s — az ablak alkalmazkodik; 20 000 elem + 1000
-  sírkő 3,8–4,0 s; a napi delta (100 módosítás + 20 törlés) egy lap, 141–143 ms; a naprakész
-  kurzor 76–107 ms; 300 db ~200 kB-os boríték 75 lapon, a lap legfeljebb
+  kívül): 50 000 idézet teljes szinkronja **50 lap, 12,1-12,4 s, laponként medián 217-225 ms
+  szerveridő** (az első, hideg lap 550-605 ms; a lap ~445 kB, a rekord-korlát köt); ritkás
+  `seq`-térrel (számláló 500 000) 12,9-13,2 s - az ablak alkalmazkodik; 20 000 elem + 1000
+  sírkő 3,8-4,0 s; a napi delta (100 módosítás + 20 törlés) egy lap, 141-143 ms; a naprakész
+  kurzor 76-107 ms; 300 db ~200 kB-os boríték 75 lapon, a lap legfeljebb
   800 kB (a bájt-keret köt). A fej-, a boríték- és a sírkő-lekérdezés is indexet használ
   (`{user, seq}`, ill. `{user, section, seq}`; explain). Mind SZERVER-oldali szám: a kliens
   (dekódolás, helyi tár) az F3b-ben mérendő, telefonon és 4×-es fojtással; hálózaton a lap-
   átfedés a szerveridőt a letöltés mögé rejti, ott a bájt dönt (D5).
   **F4-teendők, amiket az F3a hozott:** a `spread-ordering` után `check-ordering --migrated`
   (a `seq` megléte és az `updatedAt` hiánya is ellenőrizve); a `notes.service` unitba
-  `StateDirectory=` + `STATE_DIR` — a vízjel nélküle CSENDBEN kimarad (extra réteg, l.
+  `StateDirectory=` + `STATE_DIR` - a vízjel nélküle CSENDBEN kimarad (extra réteg, l.
   `watermark.js`), tehát az élesítés ellenőrzőlistáján kell szerepelnie; a
   `rotate-sync-generations.js` a visszaállítási runbookba (egy mentésből visszaállított
   adatbázis után).
-- **🔶 F3b — kliens-szinkron + helyi tár — TERV EGYEZTETVE (2026-10-21); az F3b-0 és az F3b-1 kész.**
+- **🔶 F3b - kliens-szinkron + helyi tár - TERV EGYEZTETVE (2026-10-21); az F3b-0 és az F3b-1 kész.**
   Hat lépés, mindegyik külön commitra szánva, teszttel és mutáció-próbával. A motor és a tár
   SZEKCIÓ-FÜGGETLEN: egy szekció-leíró paraméterezi (végpont, tartalom-séma, AAD-név), és a
   tesztjei két szekcióval futnak, hogy egy rejtett, csak az idézetre szabott feltevés ne
-  csúszhasson be. Erre ül rá a to-do E2EE-je (9.), és minden további szekció — a user elve: ami
+  csúszhasson be. Erre ül rá a to-do E2EE-je (9.), és minden további szekció - a user elve: ami
   szekciótól független, az közös; ahol a jelentés tényleg eltér, ott `ELTÉRÉS`-komment.
-  - **✅ F3b-0 — a tétlenség BÖNGÉSZŐ-szintű, és csak helyben zár — KÉSZ (2026-10-22), NEM
-    élesítve.** A hiba MÉRVE: a tétlenség-figyelés laponként élt, a token viszont közös süti —
+  - **✅ F3b-0 - a tétlenség BÖNGÉSZŐ-szintű, és csak helyben zár - KÉSZ (2026-10-22), NEM
+    élesítve.** A hiba MÉRVE: a tétlenség-figyelés laponként élt, a token viszont közös süti -
     a reprodukáló teszt (`contexts/auth.test.tsx`, „Tétlenség több lappal": állapottartó
     pótlék-szerver 15 perces tokennel és fiók-verzióval) a régi kódon BUKOTT: a tétlen lap a
     másik lap által frissen tartott sütivel hívta a globális `/logout`-ot, és a telefon
-    munkamenete elveszett. A kontroll (egy lap) zöld volt — ott a lejárt token 401-je mentett.
-    A javítás két fele: (1) `browserActivity.ts` — a lapok `BroadcastChannel`-en szólnak a
+    munkamenete elveszett. A kontroll (egy lap) zöld volt - ott a lejárt token 401-je mentett.
+    A javítás két fele: (1) `browserActivity.ts` - a lapok `BroadcastChannel`-en szólnak a
     valódi bemenetről, legfeljebb 30 s-onként, két éllel (az első azonnal, a sorozat vége
-    legkésőbb 30 s múlva — így a 15 perces döntés pontos). A bejövő időpont `unknown`: véges
+    legkésőbb 30 s múlva - így a 15 perces döntés pontos). A bejövő időpont `unknown`: véges
     szám kell, és legfeljebb „most" számít (egy `NaN` különben végleg kikapcsolná a zárolást).
-    A munkamenet indulása csak helyben indítja az órát — egy betöltés nem bizonyít jelenlétet,
+    A munkamenet indulása csak helyben indítja az órát - egy betöltés nem bizonyít jelenlétet,
     és a saját, tétlenség utáni újratöltésünk különben a többi lap óráját is visszaállítaná.
     (2) A `contexts/auth.tsx` tétlenségi ága (`signOutAfterIdle`) a kézi kijelentkezés közös
     részéből épül: mentések → piszkozat-kulcs + MK → helyi munkamenet-vég → újratöltés,
     `/logout` és „kiléptem"-jelzés NÉLKÜL (minden lap a közös órából maga dönt, és a saját
     mentéseit maga várja meg). A felület a BELÉPŐ képernyőre kerül (a user döntése): a token
-    addigra lejárt — megújítás csak bemenetre jön —, a lock-képernyő tehát kétszer kérne
+    addigra lejárt - megújítás csak bemenetre jön -, a lock-képernyő tehát kétszer kérne
     jelszót, a be nem iratkozott fióknak pedig nincs is ilyen. A kézi kijelentkezés marad
     globális. A csatorna-nyitás (feature-detektálás + `unref`) harmadszor másolódott volna →
     `broadcastChannel.ts`. Mutáció-próba: 20 mutáns, 19 a saját tesztjén bukott, egy ekvivalens
-    (a `typeof` az időponton — futáskor a `Number.isFinite` is kiszűri a nem-számot); a
+    (a `typeof` az időponton - futáskor a `Number.isFinite` is kiszűri a nem-számot); a
     frontend-kapusor zöld (569 teszt). A háttérbe tett / lefagyasztott lap zárolása külön lépés
     (F4-előfeltétel, 11.).
-  - **✅ F3b-1 — eszköz-titok (backend, 6.5 O6) — KÉSZ (2026-10-22), NEM élesítve.**
+  - **✅ F3b-1 - eszköz-titok (backend, 6.5 O6) - KÉSZ (2026-10-22), NEM élesítve.**
     `POST /devices/secret {deviceId}` (`backend/src/deviceSecrets.js`), az auth mögött; a válasz
     a puszta titok (32 véletlen bájt base64-ben), új és meglévő titokra egyaránt 200. A titkok a
     felhasználó-dokumentum `deviceSecrets` térképén élnek (`{secret, expiresDay, returning}`; a
@@ -908,22 +908,22 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
     „mindenhonnan"-t. Ezért minden olvasás és írás a verzióra feltételes (nem illeszkedik → 401);
     (2) **a mező nélküli régi fiók:** MÉRVE (FerretDB) a sima `{tokenVersion: 0}` szűrő nem
     illeszkedik arra a fiókra, amelyen a mező fizikailag hiányzik (a Mongoose ilyenkor 0-t mutat,
-    az auth így látja), és ilyen fiók lehet — a naiv feltétel minden feloldáskor 401-et, azaz
+    az auth így látja), és ilyen fiók lehet - a naiv feltétel minden feloldáskor 401-et, azaz
     kiléptetést adott volna. A 0-s verzió feltétele ezért „0 vagy hiányzik";
     (3) **a plafonhoz zár kell:** fiókonként **8** eszköz (a user döntése); a döntés a teljes
     térképet olvassa, és csak utána ír, ezért a végpont a felhasználónkénti zár (`serializePerUser`)
-    mögött áll. MÉRVE: zár nélkül két párhuzamos új eszköz a plafon alatt eggyel 10 futásból 9–10-
+    mögött áll. MÉRVE: zár nélkül két párhuzamos új eszköz a plafon alatt eggyel 10 futásból 9-10-
     szer túllépte (három mérés), a végponton át egyszer sem. A saját bejegyzés írása is feltételes
-    (a látott titokra, illetve arra, hogy még nincs szöveges titok — ez a `draftKey`-minta atomi
+    (a látott titokra, illetve arra, hogy még nincs szöveges titok - ez a `draftKey`-minta atomi
     születése): MÉRVE, a feltétel nélküli belső `$set` egy közben törölt bejegyzést titok nélküli
     fél-bejegyzésként teremtene újra;
     (4) **a `deviceId` kanonikus alakja:** `^[A-Za-z0-9_-]{21}[AQgw]$`. A laza, csak 22
     karakteres alaknál MÉRVE 16 különböző szöveg dekódol ugyanarra a 16 bájtra, és map-kulcsként
     mind külön eszköz volna;
-    (5) **kit szorít ki a plafon — a „visszatérő" szabály** (a user kérése: a privát lapok menjenek
+    (5) **kit szorít ki a plafon - a „visszatérő" szabály** (a user kérése: a privát lapok menjenek
     előbb). A privát lapot a szerver nem ismerheti fel, a viselkedése viszont elárulja: a tárolója
     bezáráskor megszűnik, egy későbbi napon soha nem tér vissza. Visszatérő az a bejegyzés, amelyik
-    legalább 2 naptári nappal a születése után újra hív — ez több mint 24 órát garantál az első és
+    legalább 2 naptári nappal a születése után újra hív - ez több mint 24 órát garantál az első és
     a beszámított hívás között, óra tárolása nélkül (a szomszédos nap egy éjfélen átnyúló privát
     lapot is beszámítana). A plafon előbb az egynaposakat ejti (a legrégebben születettet), csak
     utánuk a visszatérőket (a legkorábban lejárót); egyenlő napnál a kisebb azonosító. Így a privát
@@ -952,9 +952,9 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
     F3b-2-ben jön: ott kerül a `frontendContract.test.js`-be az azonosító (16 bájt) és a titok
     (32 bájt) hossza; a végpont 401-e a munkamenet végét jelenti, a 429-e és a hálózati hibája
     memória-módot (6.5).
-  - **F3b-2 — a helyi tár (O3 + O6), React nélkül.** Kulcsok HKDF-fel (natív WebCrypto) az
+  - **F3b-2 - a helyi tár (O3 + O6), React nélkül.** Kulcsok HKDF-fel (natív WebCrypto) az
     MK-ból: *böngésző-só* (32 véletlen bájt a `localStorage`-ban, nem titok); *eszköz-azonosító*
-    = HKDF(MK, böngésző-só) — fiókonként más ugyanabban a böngészőben, tehát a szerver nem tudja
+    = HKDF(MK, böngésző-só) - fiókonként más ugyanabban a böngészőben, tehát a szerver nem tudja
     összekapcsolni a két fiókot, amelyik egy böngészőt használ (a böngészőnként egyetlen
     véletlen azonosító ezt elárulná); *adatbázis-név* ugyanígy (hexa, a fióknév nem látszik);
     *vödör- és manifest-kulcs* = HKDF(MK, só = eszköz-titok), célonként külön info. Egy nyílt
@@ -962,7 +962,7 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
     nézne ki: eltér = az eszköz-titok cserélődött (kijelentkezés máshol, 7 nap) → csendes
     törlés + újraszinkron; egyezik, de a GCM bukik = integritás-hiba → törlés + újraszinkron +
     jelentés. Az ujjlenyomat nem ad új próbakövet (bármelyik titkosított vödör ugyanannyit árul
-    el a kulcsról), és aki a lemezre ír, az átírásával csak egy jelentést nyelhet el —
+    el a kulcsról), és aki a lemezre ír, az átírásával csak egy jelentést nyelhet el -
     tartalmat nem csempészhet be. Tárolás: **vödrök** (a visszafejtett tartalom, darab- és
     bájt-korláttal; új elem a nyitott vödörbe), szekciónként egy **manifest** (kurzor,
     `complete`, `[_id, order, seq, vödör]`, a vödrök verziói), AAD a 6.5 szerint. **Egy lap =
@@ -972,11 +972,11 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
     helyben nem észlelhető, de ártalmatlan: a régebbi kurzorról a szerver többet küld.
     Írhatatlan tár → memória-mód, kapu nélkül. Teszt: `fake-indexeddb` (szabványkövető
     implementáció, dev-függőség) + memória-tár + fej nélküli Chrome.
-  - **F3b-3 — a szinkron-motor.** `fetch` — az axios csak a teljes törzs után tér vissza, a
+  - **F3b-3 - a szinkron-motor.** `fetch` - az axios csak a teljes törzs után tér vissza, a
     lap-átfedéshez viszont a fejléc kell előbb; a 401-, időtúllépés- és szerződés-hiba-szabályok
     közös segédből, hogy ne csússzanak el a `handleAxios`-tól. Legfeljebb 2 úton lévő kérés,
-    sorrendi feldolgozás, hibánál `AbortController`. Valibot-séma + a fejléc–törzs kötés
-    (`done` ⇔ van `count` és nincs `Sync-Next`; különben a fejléc pontosan a törzs `cursor`-a) —
+    sorrendi feldolgozás, hibánál `AbortController`. Valibot-séma + a fejléc-törzs kötés
+    (`done` ⇔ van `count` és nincs `Sync-Next`; különben a fejléc pontosan a törzs `cursor`-a) -
     eltérésnél a lap nem kerül be. A sírkő csak a nála régebbi helyi elemet törli; `reset`
     bármelyik lapon jöhet (a tükör törlődik, a lap egy friss teljes szinkron első lapja);
     elemszám-riasztó minden `done` lapnál. **Vészfék: legfeljebb EGY automatikus teljes
@@ -990,7 +990,7 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
     át). **Mikor:** induláskor/feloldáskor, minden saját írás (a törlés is) után,
     lap-visszatéréskor, másik lap jelzésére, és látható lapon percenként; rejtett lapon soha. A
     háttér-szinkron nem villan: üres deltánál a tár ugyanazt a pillanatképet adja (nincs
-    újrarajzolás — teszt render-számlálóval), változáskor csak az érintett kártya frissül; húzás
+    újrarajzolás - teszt render-számlálóval), változáskor csak az érintett kártya frissül; húzás
     és nyitott szerkesztő alatt a távoli változás vár. ⚠ A háttér-szinkron nem keltheti az
     AKTIVITÁS látszatát: az F3b-0 óta a tétlenség böngésző-szintű, tehát egy hamis
     bemenet-esemény MINDEN lapot nyitva tartana. A tétlenség órája ezért csak valódi bemenetre
@@ -1001,24 +1001,24 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
     `persist()` egyszer, az első teljes szinkron után (D8).
   - **Hibás boríték** (egy elem nem fejthető vissza, vagy a tartalma nem illik a sémára): a
     szinkron nem áll meg, és nem indul újraszinkron (ugyanazt kapnánk). A két eset szétválik: ha
-    a GCM bukik, a boríték nem a mi kulcsunkkal, nem ehhez a helyhez készült — sérülés, kliens-
+    a GCM bukik, a boríték nem a mi kulcsunkkal, nem ehhez a helyhez készült - sérülés, kliens-
     hiba, vagy aki az adatbázisba közvetlenül ír (az API a rossz alakot íráskor elutasítja); ha
     a GCM rendben, de a séma nem, azt a mi kódunk írta (verzió-eltérés). Az **utolsó ép helyi
     példány megmarad** (a hibás verzió nem írja felül, csak megjelöli). A kártya a saját helyén
-    áll; ha van ép példány, azt mutatja, jelölve („a szerveren sérült — ez az utolsó ép
+    áll; ha van ép példány, azt mutatja, jelölve („a szerveren sérült - ez az utolsó ép
     változata ezen az eszközön"), ha nincs, kimondja, hogy a tartalom senki számára nem
     olvasható. Törlés csak a szerkesztőből, kimondott szöveggel. Későbbi tétel (11.):
     visszaállítás a helyi ép példányból.
-  - **Jelentés — debugolható, a nyílt tartalom nélkül.** Külön, HITELESÍTETT végpont (a publikus
+  - **Jelentés - debugolható, a nyílt tartalom nélkül.** Külön, HITELESÍTETT végpont (a publikus
     `/client-error` szűk marad, mert bárki hívhatja), fiókonkénti korláttal, szigorú
     validátorral (CLAUDE.md 8.). Mezők: a hiba fajtája (GCM / JSON / séma / elemszám /
     fejléc≠törzs / vészfék / helyi integritás), szekció, elem `_id`, művelet (szinkron /
     szerkesztő), séma-hibánál a mező útja + az elvárt és a kapott TÍPUS, build-azonosító,
     eszköz-azonosító; a szerver hozzáteszi a felhasználót, az elem `seq`-jét, a boríték méretét
     és SHA-256-ját (a napi mentésekben visszakereshető, mikor volt még ép). SOHA: nyílt tartalom,
-    kulcs, és a valibot-hiba `received`/`input`/`message` mezője — azokban a NYÍLT érték áll.
+    kulcs, és a valibot-hiba `received`/`input`/`message` mezője - azokban a NYÍLT érték áll.
     Elemenként egyszer oldalbetöltésenként.
-  - **F3b-4 — átállás: a quotes a tükörből.** A lista teljes tükörnél azonnal rajzol (utána jön a
+  - **F3b-4 - átállás: a quotes a tükörből.** A lista teljes tükörnél azonnal rajzol (utána jön a
     delta); első szinkronnál karika, a letöltött elemszámmal; frissítési hibánál meglévő
     tükörrel a lista marad, alatta „A lista frissítése nem sikerült." + Újra, tükör nélkül a mai
     `LoadFailedNotice`. A kártya kész tartalmat kap. A szerkesztő sorszám-léptetője és a
@@ -1026,40 +1026,40 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
     Mentés és törlés után a felület MEGVÁRJA a deltát (időkorláttal), és csak utána navigál; ha
     a delta épp nem jön, a szerver által visszaigazolt törlés helyben rejtve marad a sírkőig. A
     húzás optimista, a deltáig tartva, bukásnál vissza (versenyhelyzet-őr + teszt). A
-    kijelentkezés a helyi adatbázist az MK eldobása ELŐTT törli (helyet szabadít — a biztonságot
+    kijelentkezés a helyi adatbázist az MK eldobása ELŐTT törli (helyet szabadít - a biztonságot
     az eszköz-titok törlése adja). TÖRLŐDIK: a `POST /quotes` lista és a `/quotes/order`
     (backend, `endpoints.ts`, tesztek). A kliens rendezése `(order, _id)` = a szerveré:
     szerződés-teszt. A „403 = már törölve" (a törölt elemre a tulajdon-ellenőrzés 403-at ad) a
-    `DeleteAndModal`-ban már megvan — ide teszt kerül.
-  - **F3b-5 — mérés + lezárás.** Telefonon és 4×-es fojtással: az első teljes szinkron 50 000
+    `DeleteAndModal`-ban már megvan - ide teszt kerül.
+  - **F3b-5 - mérés + lezárás.** Telefonon és 4×-es fojtással: az első teljes szinkron 50 000
     idézettel (idő, a leghosszabb főszál-feladat, IndexedDB-méret), hideg indítás, delta, és a
     `persist()` válasza éles HTTPS-originen. Mellé a függő mérések: 50 000 idézet + 10 000
     jegyzet a telefonon (6.7), és a szinkron globális olvasási plafonja (6.4 e).
   - **Biztonságos kontextus:** a WebCrypto, a Web Locks és a `persist()` csak HTTPS-en vagy
-    `localhost`-on él, ezért az E2EE-szekció biztonságos kontextust KÖVETEL (kapu — HTTP-n az
+    `localhost`-on él, ezért az E2EE-szekció biztonságos kontextust KÖVETEL (kapu - HTTP-n az
     E2EE úgyis díszlet, 2.). A fejlesztői ellenőrzés fej nélküli Chrome-mal, `localhost`-on megy.
-- **F3c — keresés:** szókincs-index Web Workerben (építés, delta-réteg, tömörítés), a mód-döntés
-  (`A ∧ ¬S`), szerző-szűrés és -javaslat — a törölt backend-tesztek eseteivel.
-- **F3d — felület:** ablakozott rács + húzás (D4), a 6.1 listája visszahozva; a betöltő
+- **F3c - keresés:** szókincs-index Web Workerben (építés, delta-réteg, tömörítés), a mód-döntés
+  (`A ∧ ¬S`), szerző-szűrés és -javaslat - a törölt backend-tesztek eseteivel.
+- **F3d - felület:** ablakozott rács + húzás (D4), a 6.1 listája visszahozva; a betöltő
   effektek versenyhelyzet-őrrel ÉS teszttel (CLAUDE.md 3. pont).
-- **F3e — lezárás:** a CLAUDE.md skálakövetelmény-pontjának MEGOLDÁSA átírva (szerveroldali
+- **F3e - lezárás:** a CLAUDE.md skálakövetelmény-pontjának MEGOLDÁSA átírva (szerveroldali
   lapozás/keresés → helyi index + ablakos szinkron), memóriák, ez a szakasz rövidítve.
 
 ### 6.7 Telefonos mérés (M0c)
 
 **Kész:** az alapkör a user telefonján (6.2 F) és a hálózati szakasz otthoni Wi-Fin, a
-telefonon és 4×-es fojtással (6.2 G, 2026-10-05) — ebből a D5 újranézve. **A mobilnet +
+telefonon és 4×-es fojtással (6.2 G, 2026-10-05) - ebből a D5 újranézve. **A mobilnet +
 WireGuard mérés elmaradt** (a user döntése: mobiladat, ~420 MB lett volna); a D5-höz nem
 kellett, mert az otthoni feltöltés felső korlátja alsó korlátot ad az időre. Ami így nem
 ismert: a valódi úton mért pontos idő, és hogy a lapok közti szünet mennyibe kerül mobilneten
 (a lap-átfedés ezt formától függetlenül elrejti). Ha egyszer adódik, idegen Wi-Fin (mobiladat
-nélkül) egy ~50 MB-os célzott futás pontosíthatja — nem feltétele semminek. **Hátra** (a
+nélkül) egy ~50 MB-os célzott futás pontosíthatja - nem feltétele semminek. **Hátra** (a
 user kérésére a projekt memóriája jegyzi, és a legalkalmasabb pillanatban kerül elő): 50 000
-idézet + 10 000 jegyzet a mérőlapon — legkésőbb az F3c (index) előtt, de bármikor futhat.
+idézet + 10 000 jegyzet a mérőlapon - legkésőbb az F3c (index) előtt, de bármikor futhat.
 Gyengébb eszközre utánzással mérünk, valódi gyengébb telefon nem kell.
 
 Privát mérőlap a claude.ai-on (a link a projekt memóriájában; HTTPS kell hozzá, mert a
-WebCrypto és a tárhely-API-k csak biztonságos kontextusban élnek — a Pi-n ez még nincs).
+WebCrypto és a tárhely-API-k csak biztonságos kontextusban élnek - a Pi-n ez még nincs).
 Ugyanazt méri, mint a C) és az E) tábla (kitalált adaton), és az eredményt a lap saját
 tárolójába menti. A hálózati szakaszt egy adatbázis nélküli mérő-szerver adja a Pi-n (saját
 lappal, a repón kívül; 6.2 G). ⚠ A mérőlap a claude.ai keretében fut: a tárhely ott
@@ -1070,7 +1070,7 @@ harmadik-féltől származó (partícionált), tehát a `persist()`/kvóta-vála
 
 E2EE mellett a szerver nem tud nyílt exportot adni (nincs kulcsa). Szállítandó
 (`offline-restorable-backups` memória):
-1. **Önálló `backend/scripts/decrypt-export.js`** — nyers Node; bemenet: mentés-fájl +
+1. **Önálló `backend/scripts/decrypt-export.js`** - nyers Node; bemenet: mentés-fájl +
    kulcs, kimenet: nyílt JSON/CSV. Se böngésző, se szerver, se app.
 2. A napi export a laptopon, a lehúzó szkriptben fejtődik vissza (ott a kulcs úgyis van)
    → a titkosított lemezen nyílt JSON fekszik, ahogy a követelmény kéri.
@@ -1080,7 +1080,7 @@ E2EE mellett a szerver nem tud nyílt exportot adni (nincs kulcsa). Szállítand
 ⚠ Feszültség a „nincs helyreállító kulcs" döntéssel: a `decrypt-export.js`-nek is kell
 kulcs. Mivel nincs külön helyreállító kulcs, ez a **jelszóból származtatott KEK →
 wrapped-MK → MK** úton megy (a szkript is Argon2id-t futtat a megadott jelszóval). Tehát a
-mentés visszafejtéséhez a jelszó kell — összhangban a „jelszó az egyetlen út" döntéssel.
+mentés visszafejtéséhez a jelszó kell - összhangban a „jelszó az egyetlen út" döntéssel.
 
 ## 8. A piszkozat-titkosítás beolvad
 
@@ -1090,25 +1090,25 @@ változik.
 
 ## 9. Fázisok és sorrend
 
-- **F1 — kriptó-mag** (most, élesítés nélkül): kulcs-hierarchia (MK/KEK/wrapped-MK),
+- **F1 - kriptó-mag** (most, élesítés nélkül): kulcs-hierarchia (MK/KEK/wrapped-MK),
   Argon2id-WASM a kliensen, regisztráció/belépés/feloldás átírása, lock-képernyő,
   boríték-séma a modelleken, AEAD + AAD + egyedi nonce. Mérés külön, loopback
   Express-példányon (a `notes.service`-hez nem nyúlunk).
-- **F2 — mentés-visszafejtő** (`decrypt-export.js`) + kör-teszt.
-- **F3 — kliens-index + keresés/szűrés + chunk/delta szinkron** (az élesítés előfeltétele;
-  terv és mérések a 6. szakaszban). Előtte **F3-0: a sorrend-modell** (6.3/D1) — ✅ KÉSZ
+- **F2 - mentés-visszafejtő** (`decrypt-export.js`) + kör-teszt.
+- **F3 - kliens-index + keresés/szűrés + chunk/delta szinkron** (az élesítés előfeltétele;
+  terv és mérések a 6. szakaszban). Előtte **F3-0: a sorrend-modell** (6.3/D1) - ✅ KÉSZ
   (2026-10-02), az E2EE-től függetlenül is kellett, mert a sűrű sorszámozás a skálán a
   létrehozást sem bírta.
-- **A to-do E2EE-je — az F4 ELŐTT** (a user döntése, 2026-10-21). Ugyanarra a motorra és tárra
+- **A to-do E2EE-je - az F4 ELŐTT** (a user döntése, 2026-10-21). Ugyanarra a motorra és tárra
   ül (6.6 F3b); a to-do szerver-oldali szűrései és számításai - a kategória- és a színszűrés
   (`/to-dos/category`, `/to-dos/color`), a kategória-lista (`/to-dos/categories`) és a
   `percentage` számítása - a kliensre, a tükörre költöznek. Indok: egy migráció és egy
   globális kiléptetés kettő helyett, a mentés formátuma egyszer változik, és az app csak akkor
   állít E2EE-t, amikor minden szekciója titkosítva áll. Ára: az élesítés később jön.
-- **HTTPS** — ingyenes aldomain + Let's Encrypt DNS-01 (eldöntve, 2.; bármikor,
+- **HTTPS** - ingyenes aldomain + Let's Encrypt DNS-01 (eldöntve, 2.; bármikor,
   párhuzamosan).
-- **F4 — élesítés:** F1 + F3 + a to-do E2EE + HTTPS + az **automatikus zárolás** TELJES alakja
-  (6.3 — a háttérbe tett és a lefagyasztott lapra is, l. 11.) megléte után;
+- **F4 - élesítés:** F1 + F3 + a to-do E2EE + HTTPS + az **automatikus zárolás** TELJES alakja
+  (6.3 - a háttérbe tett és a lefagyasztott lapra is, l. 11.) megléte után;
   globális kiléptetés + a saját (kicsi) adat migrációja: tiszta újraregisztráció VAGY egyszeri
   kliens-oldali migráció.
 
@@ -1119,35 +1119,35 @@ változik.
 - **AAD-swap elutasítás:** más `_id`/`user` alá tett blob dekódolása HIBÁT dob.
 - **Rossz jelszó:** a wrapped-MK kicsomagolása hibát dob, nem ad ki fél-adatot.
 - **A szerver-vakság szerződés-tesztje:** a `/login`/`/refresh`/lista-válaszokban NINCS
-  nyílt tartalmi mező (alakra illesztve, nem mezőnévre) — a mai `session.test.js` mintája.
+  nyílt tartalmi mező (alakra illesztve, nem mezőnévre) - a mai `session.test.js` mintája.
 - Minden új `if`/kapu MUTÁCIÓ-PRÓBÁVAL (a pontos tesztje bukjon a kivételére).
 
 ## 11. Nyitott / mérendő kérdések
 
-- ⬜ Argon2id-paraméterek a KLIENSEN (memória/iteráció) — a szerveroldalitól eltér, mert a
+- ⬜ Argon2id-paraméterek a KLIENSEN (memória/iteráció) - a szerveroldalitól eltér, mert a
   leggyengébb kliens-eszközön (régi telefon) is elviselhető kell legyen; MÉRENDŐ.
 - ⬜ Bundle-hatás: `hash-wasm` mérete (a valibot/@noble mérés-mintája szerint).
 - ⬜ Migráció F4-nél: újraregisztráció vs. kliens-oldali migráció.
 - ⬜ Termék előtt újranézni: helyreállító kulcs hiánya (jelszóvesztés = teljes adatvesztés).
-- ⬜ **F4-ELŐFELTÉTEL — a zárolás a háttérbe tett és a lefagyasztott lapon** (6.3; a
+- ⬜ **F4-ELŐFELTÉTEL - a zárolás a háttérbe tett és a lefagyasztott lapon** (6.3; a
   user kérése 2026-10-21: „majd megcsináljuk, ha ott tartunk"): (1) a lap visszatérésekor
   (`visibilitychange`/`resume`) a tartalom ELŐTT fut le a 15 perces szabály; (2) a
-  lefagyasztáskor (Chrome `freeze`) az MK eldobása — az Android háttér-viselkedésének mérése
+  lefagyasztáskor (Chrome `freeze`) az MK eldobása - az Android háttér-viselkedésének mérése
   után; (3) **a rejtett lap zárása** (a user döntése, 2026-10-23): ha a lap 15 percig
-  (`IDLE_LOGOUT_MS`) rejtve van, akkor is zár, ha közben egy másik lapon van aktivitás —
+  (`IDLE_LOGOUT_MS`) rejtve van, akkor is zár, ha közben egy másik lapon van aktivitás -
   jellemzően épp a háttérben álló lapot lapozza ki az operációs rendszer a swapre (1.). A
   tétlenségi ág helyi útját futtatja (mentések → piszkozat-kulcs + MK eldobása →
   újratöltés), a munkamenetet viszont nem zárja le, mert a többi lap él. Az újratöltés az
   egyetlen eszköz, amivel egy lap a teljes JS-memóriáját eldobja, a visszafejtett tartalmat
   is, amit felülírni nem lehet. Visszatéréskor egy feloldott másik lap jelszó nélkül adja
   vissza az MK-t (BroadcastChannel), különben jelszó kell. Az F3b-0 óta a szabály a lapok KÖZÖS órájával dolgozik: egy lefagyasztott lap a többiek
-  aktivitás-jelzéseit közben nem dolgozta fel, tehát visszatéréskor a nézete elavult lehet — a
+  aktivitás-jelzéseit közben nem dolgozta fel, tehát visszatéréskor a nézete elavult lehet - a
   döntés előtt a többi lap állását meg kell várni vagy kérdezni. Hogy a böngésző a lefagyasztás
   alatt érkezett csatorna-üzeneteket visszatéréskor kézbesíti-e, és a `resume` előtt vagy után:
   mérendő.
-- ⏳ F3: a maradék telefonos mérés (50 000 idézet + 10 000 jegyzet, 6.7) — az F3b-5-ben. A D5
+- ⏳ F3: a maradék telefonos mérés (50 000 idézet + 10 000 jegyzet, 6.7) - az F3b-5-ben. A D5
   újranézve (2026-10-05); a mobilnetes hálózati mérés opcionális (6.7).
-- ⏭ Később (a user kérése, 2026-10-21): **visszaállítás a helyi ép példányból** — ha egy elem
+- ⏭ Később (a user kérése, 2026-10-21): **visszaállítás a helyi ép példányból** - ha egy elem
   borítékja a szerveren sérült, az F3b tükre megőrzi az utolsó ép helyi példányt (6.6 F3b); egy
   gomb ezt mentené vissza friss borítékkal, ugyanazzal az `_id`-vel.
 - ⬜ **Aláírt, verziózott szinkron-manifest** (a szinkron frissességének és teljességének

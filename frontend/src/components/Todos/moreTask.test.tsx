@@ -8,9 +8,9 @@ import type {TodoDraft} from "./todoDraft";
 describe("MoreTask új listaelem", () => {
     it("az új listaelem a legnagyobb kulcs + 1 azonosítót kapja, és a taskOrder végére kerül", () => {
         /* A draft a VALÓDI alakjában (Todos/todoDraft.ts): a listaelemeknek van
-           `id`-jük (szövegként, a kulcs számként — öröklött kettősség), az oszlop
+           `id`-jük (szövegként, a kulcs számként - öröklött kettősség), az oszlop
            pedig `id`-t és `columnOrder`-t is visz. A fixtúra korábban ezt a három
-           mezőt elhagyta; nem tűnt fel, mert ez a teszt nem nyúl hozzájuk — de a
+           mezőt elhagyta; nem tűnt fel, mert ez a teszt nem nyúl hozzájuk - de a
            mért kód bármikor hozzájuk nyúlhatna, és akkor `undefined`-dal
            dolgozna, némán. */
         const todo: TodoDraft = {

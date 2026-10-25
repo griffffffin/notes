@@ -3,7 +3,7 @@ import {computePosition, flip, offset, shift} from "@floating-ui/dom";
 import type {Middleware} from "@floating-ui/dom";
 import {TOOLTIP_MIDDLEWARES, tooltipMiddlewares} from "./tooltipMiddlewares";
 
-/* A tooltip IRÁNYÁT teszteljük telefon-szélességen — vagyis pontosan azt, ami
+/* A tooltip IRÁNYÁT teszteljük telefon-szélességen - vagyis pontosan azt, ami
    élesben elromlott: a kötelező-mező hibabuborék a mező bal széléhez horgonyozva
    nem LEFELÉ, hanem OLDALRA nyílt ki, rá a mezőre.
 
@@ -18,7 +18,7 @@ import {TOOLTIP_MIDDLEWARES, tooltipMiddlewares} from "./tooltipMiddlewares";
        olvassa (jsdomban alapból 0);
      - a BUBORÉK mérete: a floating-ui az offsetWidth/offsetHeight-ra esik vissza,
        ha a computed style nem ad számot (jsdomban ez a helyzet);
-     - a HORGONY: ez amúgy is "virtuális elem" (puszta pont) a valódi kódban is —
+     - a HORGONY: ez amúgy is "virtuális elem" (puszta pont) a valódi kódban is -
        a hibabuborék a placeholder közepére horgonyzik, nem elemre. */
 
 // Egy tipikus telefon álló nézete CSS-pixelben (a hibát ekkora nézetben mértük).
@@ -27,14 +27,14 @@ const PHONE_HEIGHT = 856;
 
 /* A hibabuborék mért mérete ("Az idézet kitöltése kötelező.") és a horgony:
    a bal szélhez közeli pont, ahol a placeholder közepe van. A buborék fele
-   (102 px) SZÉLESEBB, mint amennyi hely balra van (78 px) — pont ez a kilógás
+   (102 px) SZÉLESEBB, mint amennyi hely balra van (78 px) - pont ez a kilógás
    indította el a régi kódban az oldalra billenést. */
 const BUBBLE_WIDTH = 204;
 const BUBBLE_HEIGHT = 36;
 const ANCHOR_X = 78;
 const ANCHOR_Y = 46;
 
-/* A react-tooltip 6.0.8 SAJÁT alapértelmezése (a könyvtár forrásából másolva) —
+/* A react-tooltip 6.0.8 SAJÁT alapértelmezése (a könyvtár forrásából másolva) -
    a tesztben azért szerepel, hogy lássuk: a hibát tényleg ez okozta, és a mi
    listánk tényleg mást csinál. Ha a könyvtár egyszer megjavítja magát, ez a
    teszt bukik, és tudni fogjuk, hogy a saját listánk elhagyható. */
@@ -52,7 +52,7 @@ let bubble: HTMLDivElement;
 
 beforeEach(() => {
     /* `as const`: enélkül a tömb-literál típusa `(string | number)[][]`, tehát a
-       kicsomagolt `prop` is `string | number | undefined` lenne — pedig a párok
+       kicsomagolt `prop` is `string | number | undefined` lenne - pedig a párok
        hossza FIX. A tuple-lel a `prop` string marad, a `value` szám. */
     for (const [prop, value] of [["clientWidth", PHONE_WIDTH], ["clientHeight", PHONE_HEIGHT]] as const) {
         Object.defineProperty(document.documentElement, prop, {value, configurable: true});
@@ -91,7 +91,7 @@ describe("tooltip-pozicionálás telefon-szélességen", () => {
     });
 
     /* A HIBA rögzítése: a react-tooltip alapértelmezésével ugyanez a helyzet
-       oldalra billen. Ez a teszt a "miért kellett saját lista" bizonyítéka —
+       oldalra billen. Ez a teszt a "miért kellett saját lista" bizonyítéka -
        enélkül a tooltipMiddlewares.ts egy indoklás nélküli extra fájlnak tűnne. */
     it("a react-tooltip alapértelmezésével ugyanez OLDALRA billenne (ez volt a hiba)", async () => {
         const {placement} = await place(REACT_TOOLTIP_DEFAULTS);
@@ -112,7 +112,7 @@ describe("a hibabuborék a szerkesztő kártyáján belül marad", () => {
     beforeEach(() => {
         card = document.createElement("div");
         /* A téglalapot a DOMRect.fromRect SZÁMOLJA ki a bal felső sarokból és a
-           méretből — a left/top/right/bottom nem kézzel írt, tehát nem lehet
+           méretből - a left/top/right/bottom nem kézzel írt, tehát nem lehet
            ellentmondásos, és a `toJSON` is megvan rajta (a DOMRect része, egy
            kézzel írt objektumból hiányzott volna). */
         const rect = DOMRect.fromRect({x: CARD_LEFT, y: 10, width: CARD_WIDTH, height: 300});
@@ -130,7 +130,7 @@ describe("a hibabuborék a szerkesztő kártyáján belül marad", () => {
         expect(x).toBeGreaterThanOrEqual(CARD_LEFT + 8);
     });
 
-    // Határ nélkül ugyanez a képernyő széléig csúszna — vagyis KI a kártya keretén.
+    // Határ nélkül ugyanez a képernyő széléig csúszna - vagyis KI a kártya keretén.
     it("határ nélkül a kártya keretén kívülre kerülne", async () => {
         const {x} = await place(TOOLTIP_MIDDLEWARES);
 

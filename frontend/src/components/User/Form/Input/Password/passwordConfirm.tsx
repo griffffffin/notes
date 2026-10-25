@@ -10,7 +10,7 @@ import {useTheme} from "../../../../../contexts/theme-context";
    be későn. A nyitott szem svgo-val 24 kB → 6,4 kB lett. */
 
 /* A jelszó-mezők propjai KÉT néven futnak (itt onChange/onClick, a párjában
-   handleChange/handleClick) — örökölt következetlenség, nem szándék. A típusok
+   handleChange/handleClick) - örökölt következetlenség, nem szándék. A típusok
    ezért nem oszthatók meg a kettő között; ha egyszer egységesítjük a neveket,
    akkor egy közös típus is elég lesz. */
 export type PasswordConfirmProps = {

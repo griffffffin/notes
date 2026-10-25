@@ -4,7 +4,7 @@ import type {TodoColor} from "../../todoColors";
 /* A `class` prop neve NEM elírás és nem is a React `className`-je: a projekt
    saját konvenciója, hogy a hívó a Bootstrap-osztályokat adja át, a komponens
    pedig hozzáfűzi a sajátjait. Mivel a `class` foglalt szó, típusban idézőjelek
-   nélkül is megáll, de destrukturálni csak átnevezéssel lehetne — ezért maradt a
+   nélkül is megáll, de destrukturálni csak átnevezéssel lehetne - ezért maradt a
    `props.` alak. */
 type ColorButtonProps = {
     color: TodoColor;

@@ -6,28 +6,28 @@ import {PATHS} from "./paths";
 
    1. A KÉSZ CÍMEK szó szerint azok, aminek lenniük kell. Ez NEM formaság: a
       `route()` a mintát és a buildert UGYANABBÓL az előtagból származtatja,
-      tehát egymással mindig egyeznek — akkor is, ha az előtag maga el van írva.
+      tehát egymással mindig egyeznek - akkor is, ha az előtag maga el van írva.
       Ez a becsületes határa a konstrukciónak: az elcsúszást kizárja, a hibás
       értéket nem. Az alábbi elvárt címek ezért kézzel, a route-fától FÜGGETLENÜL
       vannak ideírva; ők a második vélemény.
 
-   2. A MINTA ÉS AZ ÉPÍTETT CÍM ÖSSZEILLIK — és nem "szerintünk", hanem a
+   2. A MINTA ÉS AZ ÉPÍTETT CÍM ÖSSZEILLIK - és nem "szerintünk", hanem a
       react-router szerint: a `matchRoutes` ugyanaz a gépezet, ami élesben is
       eldönti, melyik route fogadja a címet. Ez fogja meg azt a fajta hibát, amit
       szemmel nézve senki: hogy a kódolt érték elbontja-e az útvonalat. Egy
       perjeles szerzőnév ("AC/DC") két szegmenssé esne szét, és a szűrt nézet
-      helyett a publikus egy-idézet nézet nyílna meg — hibaüzenet nélkül, rossz
+      helyett a publikus egy-idézet nézet nyílna meg - hibaüzenet nélkül, rossz
       tartalommal. A visszakapott paraméterek egyezése ezt zárja ki.
 
       MIÉRT a `matchRoutes`, és nem a kézre állóbb `matchPath`? Mert a `matchPath`
       a lánc KÖZEPE: nyers, kódolt címet vár, és a paramétereket kódoltan adja
       vissza. A dekódolást a `matchRoutes` végzi (előbb `decodePath`, aztán
-      illesztés) — ez az, ami élesben is lefut, mielőtt a nézet a `useParams()`-ot
+      illesztés) - ez az, ami élesben is lefut, mielőtt a nézet a `useParams()`-ot
       olvassa. Mérve: `matchPath`-tal a szerző "M%C3%A1rai%20S%C3%A1ndor"-ként jött
       vissza, `matchRoutes`-szal "Márai Sándor"-ként. A kettő közül csak az utóbbi
-      az, amit a komponens lát — a teszt annak a végét méri, ahol a valóság van. */
+      az, amit a komponens lát - a teszt annak a végét méri, ahol a valóság van. */
 
-describe("PATHS — a kész címek", () => {
+describe("PATHS - a kész címek", () => {
     it("a statikus utak", () => {
         expect(PATHS.root).toBe("/");
         expect(PATHS.signup).toBe("/signup");
@@ -51,7 +51,7 @@ describe("PATHS — a kész címek", () => {
         expect(PATHS.quoteUpdate.pattern).toBe("/quotes/update/:id");
     });
 
-    /* A kódolást a builder végzi — ez a teszt azt rögzíti. A szóköz %20, az "á" %C3%A1.
+    /* A kódolást a builder végzi - ez a teszt azt rögzíti. A szóköz %20, az "á" %C3%A1.
        (Korábban az idézet szerző-szűrt címén is mértük; az az E2EE-vel megszűnt, a
        to-do kategóriája ugyanazt a builder-kódolást bizonyítja.) */
     it("a szóközt és az ékezetet kódolja", () => {
@@ -64,7 +64,7 @@ describe("PATHS — a kész címek", () => {
    A típusa NEM az egyes builderek pontos alakja (azok más-más aritásúak), hanem a
    közös nevező: egy `pattern`-nel bíró függvény, ami stringeket vár. Egy szűkebb
    aritású függvény (mondjuk az egyparaméteres todoUpdate) EZ NÉLKÜL is
-   beleillik — a TypeScript megengedi, hogy kevesebb paramétert váró függvényt
+   beleillik - a TypeScript megengedi, hogy kevesebb paramétert váró függvényt
    adjunk oda többet elfogadó helyre. Így nem kell `as`-t írni: a lista típusos
    marad, és egy elgépelt név itt is fordítási hiba. */
 type PathBuilder = {(...values: string[]): string; pattern: string};
@@ -73,7 +73,7 @@ type PathBuilder = {(...values: string[]): string; pattern: string};
    router visszaad belőlük. A kettő szándékosan külön, a látszólagos ismétlés
    ellenére: a `params` a paraméter NEVEIT is rögzíti, azokat pedig a nézetek
    olvassák (`useParams().author`, `.name`, `.id`, `.term`). Egy átkeresztelt
-   route-paraméter némán `undefined`-ot adna a komponensben — a lista nem hibázna,
+   route-paraméter némán `undefined`-ot adna a komponensben - a lista nem hibázna,
    csak üresen maradna. */
 const DYNAMIC_PATHS: {name: string; build: PathBuilder; values: string[];
     params: Record<string, string>}[] = [
@@ -92,11 +92,11 @@ const DYNAMIC_PATHS: {name: string; build: PathBuilder; values: string[];
         values: ["AC/DC"], params: {name: "AC/DC"}},
 ];
 
-describe("PATHS — az épített cím illeszkedik a SAJÁT mintájára", () => {
+describe("PATHS - az épített cím illeszkedik a SAJÁT mintájára", () => {
     it.each(DYNAMIC_PATHS)("$name", ({build, values, params}) => {
         const path = build(...values);
         /* Egyelemű route-fa: csak a SAJÁT mintáját kínáljuk fel. Így az állítás
-           tisztán az, hogy a builder és a minta összeillik — nem keveredik bele,
+           tisztán az, hogy a builder és a minta összeillik - nem keveredik bele,
            hogy a valódi fában melyik route előzné meg a másikat (az a rangsor a
            routes.tsx dolga, l. az ottani kommenteket). */
         const matches = matchRoutes([{path: build.pattern}], path);

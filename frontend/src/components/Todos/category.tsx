@@ -7,7 +7,7 @@ import type {TodoColor} from "../../todoColors";
 /* A három setter SZŰKEBB típust kap, mint amilyenek valójában (React
    state-setterek): itt csak annyi kell, hogy egy értékkel meg lehessen hívni
    őket. Egy `Dispatch<SetStateAction<string>>` a frissítő-FÜGGVÉNYES alakot is
-   megengedné, amit ez a komponens sosem használ — a szűkebb típus pontosan a
+   megengedné, amit ez a komponens sosem használ - a szűkebb típus pontosan a
    tényleges igényt írja le, és egy state-setter simán megfelel neki. */
 export type CategoryProps = {
     setCategory: (category: string) => void;
@@ -17,7 +17,7 @@ export type CategoryProps = {
     color: TodoColor;
     handleAngleClick: () => void;
     isAngleClicked: boolean;
-    /* A felhasználó eddig HASZNÁLT kategóriái — a legördülő ezekből kínál. */
+    /* A felhasználó eddig HASZNÁLT kategóriái - a legördülő ezekből kínál. */
     categories: string[];
 };
 
@@ -26,7 +26,7 @@ export default function Category(props: CategoryProps) {
 
        Egyetlen kezelő KÉTFÉLE eseményt szolgál ki: a szövegmező gépelését és a
        kategória-gombok kattintását. Az érték ezért `currentTarget`-ből jön, nem
-       `target`-ből — a kettő nem ugyanaz: a `target` az az elem, amin az esemény
+       `target`-ből - a kettő nem ugyanaz: a `target` az az elem, amin az esemény
        KELETKEZETT (gombnál akár egy belső elem), a `currentTarget` az, amire a
        kezelő KÖTVE van. A gombokon ma csak szöveg van, tehát a kettő egybeesik;
        a currentTarget viszont a típusban is az elem (nem csupasz EventTarget),

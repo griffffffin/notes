@@ -16,7 +16,7 @@ module.exports = router.post("/", async (request, response) => {
         const placement = placementOf(request.body);
         const slot = placement ? await resolveSlot(Todos, request.userId, placement, request.item) : null;
         /* A változás-számláló léptetését, a hely értékét és a runValidators-t a
-           writeItem adja (itemWrite.js) — egy helyen minden elem-írásnak, hogy a napi
+           writeItem adja (itemWrite.js) - egy helyen minden elem-írásnak, hogy a napi
            mentés egyikről se maradjon le, és a módosítás ne kerülje meg a required-eket
            (a Mongoose a findByIdAndUpdate-nél alapból nem validál). */
         await writeItem(Todos, request.userId, request.body.id, {

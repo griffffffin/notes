@@ -1,5 +1,5 @@
 /* A JWT-őr tesztjei. Ez a projekt legfontosabb biztonsági rétege: a régi app
-   bárkit beengedett, aki mondott egy user-azonosítót — itt rögzítjük, hogy ez
+   bárkit beengedett, aki mondott egy user-azonosítót - itt rögzítjük, hogy ez
    soha többé ne fordulhasson elő.
 
    A tesztek NEM igényelnek adatbázist: a Users modellt kicseréljük egy
@@ -17,7 +17,7 @@ const newId = () => new mongoose.Types.ObjectId().toString();
 const OWNER = newId();
 const DELETED_USER = newId();
 
-// A require-gyorsítótár kulcsa a feloldott elérési út — azt írjuk felül az
+// A require-gyorsítótár kulcsa a feloldott elérési út - azt írjuk felül az
 // auth betöltése ELŐTT, így az a mi példányunkat kapja.
 const modelPath = require.resolve("../models/users");
 let databaseDown = false;
@@ -69,7 +69,7 @@ test("lejárt tokent elutasít (401)", async () => {
 
 test("MÁS NEVŰ sütiben érkező, egyébként érvényes tokent nem fogad el (401)", async () => {
     /* A süti nevét pontosan illesztjük (tokenCookie.js). Ez itt annak az
-       INTEGRÁCIÓS párja: nem elég, hogy a kiolvasó helyesen dönt — az őrnek is
+       INTEGRÁCIÓS párja: nem elég, hogy a kiolvasó helyesen dönt - az őrnek is
        ugyanazt kell látnia, amit a kiadó oldal beállít. (A Bearer-fejléc korábbi
        tesztje ezen a helyen állt; az az út megszűnt, l. middleware/auth.js.) */
     const response = await request(app).post("/")
@@ -93,7 +93,7 @@ test("a body-ban küldött hamis user-mezőt FIGYELMEN KÍVÜL hagyja", async ()
 });
 
 test("TÖRÖLT felhasználó érvényes tokenjét elutasítja (401)", async () => {
-    /* Az aláírás rendben van — a fiók nincs meg. Az aláírás csak azt bizonyítja,
+    /* Az aláírás rendben van - a fiók nincs meg. Az aláírás csak azt bizonyítja,
        hogy mi állítottuk ki a tokent, azt nem, hogy a fiók ma is létezik. */
     const response = await request(app).post("/").set("Cookie", "token=" + tokenFor(DELETED_USER)).send({});
     assert.strictEqual(response.status, 401);
@@ -104,17 +104,17 @@ test("formailag hibás azonosítójú tokent elutasít (401)", async () => {
     assert.strictEqual(response.status, 401);
 });
 
-test("adatbázis-hibánál 503, NEM 401 — a hibától senki ne essen ki", async () => {
+test("adatbázis-hibánál 503, NEM 401 - a hibától senki ne essen ki", async () => {
     databaseDown = true;
     const response = await request(app).post("/").set("Cookie", "token=" + tokenFor(OWNER)).send({});
     databaseDown = false;
     assert.strictEqual(response.status, 503,
-        "a 401-re a kliens kijelentkeztet — egy múló adatbázishiba ne tegye ezt");
+        "a 401-re a kliens kijelentkeztet - egy múló adatbázishiba ne tegye ezt");
 });
 
 /* ------------------------------------------------------------------------
    MUNKAMENET-VISSZAVONÁS. Eddig a token a lejáratáig élt, és a /refresh minden
-   érvényes tokenért frisset adott — vagyis egy ellopott tokent korlátlanul meg
+   érvényes tokenért frisset adott - vagyis egy ellopott tokent korlátlanul meg
    lehetett újítani, és semmivel nem lehetett kirúgni. Ezek a tesztek azt a
    kaput őrzik, ami ezt a láncot elvágja.
    ------------------------------------------------------------------------ */
@@ -156,13 +156,13 @@ test("KÉT HIÁNYZÓ ÉRTÉK NEM EGYEZÉS: ver nélküli token, verzió nélkül
     const response = await request(app).post("/").set("Cookie", "token=" + legacy).send({});
     storedVersion = 0;
     assert.strictEqual(response.status, 401,
-        "két hiányzó érték egyenlősége nem bizonyít semmit — ez nem beengedés-ok");
+        "két hiányzó érték egyenlősége nem bizonyít semmit - ez nem beengedés-ok");
 });
 
 test("a verziót TOVÁBBADJA a következő middleware-nek (a megújítás ebből dolgozik)", async () => {
     /* A /refresh ebből az értékből állítja ki a friss tokent. Ha nem kapná meg,
        a megújított token `ver` nélkül születne, és a KÖVETKEZŐ kérésnél léptetné
-       ki a felhasználót — munka közben, ok nélkül. */
+       ki a felhasználót - munka közben, ok nélkül. */
     storedVersion = 7;
     const response = await request(app).post("/").set("Cookie", "token=" + tokenFor(OWNER, 7)).send({});
     storedVersion = 0;

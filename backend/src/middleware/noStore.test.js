@@ -1,16 +1,16 @@
 /* A "ne tárold le" fejléc két tesztje, és a MÁSODIK a fontos.
 
-   Az első csak azt méri, hogy a middleware kiírja-e a fejlécet — ez magától
+   Az első csak azt méri, hogy a middleware kiírja-e a fejlécet - ez magától
    értetődő, egy sor kód. A védelem valódi feltétele viszont a SORREND az
    app.js-ben: a middleware-nek az `express.static` UTÁN és az `app.use(routes)`
    ELŐTT kell állnia. Fölécsúszva a teljes frontend-bundle gyorsítótárazhatatlan
-   lenne (lassú, de működő app — senki nem venné észre), alácsúszva pedig az
+   lenne (lassú, de működő app - senki nem venné észre), alácsúszva pedig az
    API-válaszok maradnának védtelenül (semmi nem változna, csak a védelem tűnne
    el). Mindkét irány NÉMA, ezért kell rá kapu.
 
    A forrás-vizsgálat csapdája (l. a projekt korábbi tanulságát): a nem
    illeszkedő minta ÜRES eredményt ad, és az üresség hamis zöldnek látszik.
-   Ezért itt mindhárom sor MEGTALÁLÁSÁT külön állítjuk — ha az app.js alakja
+   Ezért itt mindhárom sor MEGTALÁLÁSÁT külön állítjuk - ha az app.js alakja
    megváltozik, a teszt hangosan bukik, nem csendben átenged. */
 const test = require("node:test");
 const assert = require("node:assert");
@@ -36,7 +36,7 @@ test("a fejléc a HIBAVÁLASZOKON is ott van", async () => {
     /* Nem formaság: a 401-es válasz törzse is tartalmazhat üzenetet, és épp a
        hitelesítési hibák azok, amiket egy köztes gyorsítótár a legrosszabbkor
        játszana vissza. A middleware a válasz ELEJÉN állítja be a fejlécet, tehát
-       a státuszkódtól függetlenül érvényes — ezt mondjuk ki. */
+       a státuszkódtól függetlenül érvényes - ezt mondjuk ki. */
     const app = express();
     app.use(noStore);
     app.get("/probe", (request_, response) => response.status(401).json("Hiányzó token."));
@@ -53,7 +53,7 @@ test("az app.js-ben a statikus kiszolgálás UTÁN és a route-ok ELŐTT áll", 
         const index = source.findIndex((line) => pattern.test(line));
         assert.ok(index >= 0,
             `Nem találom az app.js-ben ezt a sort: ${what}. Ha az alakja megváltozott, ` +
-            "ezt a tesztet is vezesd át — enélkül a sorrendet SEMMI nem őrzi.");
+            "ezt a tesztet is vezesd át - enélkül a sorrendet SEMMI nem őrzi.");
         return index;
     };
 

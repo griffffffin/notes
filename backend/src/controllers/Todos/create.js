@@ -7,7 +7,7 @@ const {placementOf} = require("../../middleware/validators");
 
 /* Új to-do a kért helyre. A HELYET a kliens szomszédokkal kéri ({after, before}), a
    sorszámot a szerver számolja (ordering.js). A készültségi százalékot is a szerver
-   számolja a listaelemekből — a kliens nem küldheti, hogy ne hazudhasson.
+   számolja a listaelemekből - a kliens nem küldheti, hogy ne hazudhasson.
 
    A LÉTREHOZÁS IDEMPOTENS: az azonosítót a kliens adja, és ugyanaz a kérés
    másodszor sem hoz létre újabb elemet. A miértjét és a lépések sorrendjét a

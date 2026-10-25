@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# A GYAKORI-JELSZÓ-LISTA ÚJRAGENERÁLÁSA — dokumentált, megismételhető folyamat.
+# A GYAKORI-JELSZÓ-LISTA ÚJRAGENERÁLÁSA - dokumentált, megismételhető folyamat.
 #
 # MIÉRT LÉTEZIK. A backend/src/data/common-passwords.txt-t (a regisztráció
 # gyenge-jelszó szűrője, l. src/commonPasswords.js) eredetileg kézzel állítottuk
@@ -11,21 +11,21 @@
 #
 # MIKOR FUSSON. NEM automatikusan, nincs timer mögötte. Ez fejlesztői/karbantartói
 # eszköz: futtasd kézzel, ha frissíteni akarod a listát. A frissítés ritkán éri
-# meg — a legygyakoribb ~10 000 jelszó évről évre alig változik —, de ha egy új,
+# meg - a legygyakoribb ~10 000 jelszó évről évre alig változik -, de ha egy új,
 # jelentős szivárgás-korpusz elérhető, vagy évente egyszer, ez az eszköz elvégzi.
 # Internetet igényel (a forrás letöltése); futásidőben (az appban) SOHA nincs
-# külső hívás — ezért is HELYI a lista.
+# külső hívás - ezért is HELYI a lista.
 #
 # A FORRÁS. A SecLists xato-net listája, gyakoriság szerint rendezve (a
 # leggyakoribb elöl). A top-1M-ből szűrünk, és a leggyakoribb 10 000 SZŰRT
 # jelszót tartjuk meg.
 #
-# A SZŰRŐ — és miért pont ez (l. src/commonPasswords.js indoklását is). A lista
+# A SZŰRŐ - és miért pont ez (l. src/commonPasswords.js indoklását is). A lista
 # bejegyzéseit KISBETŰSÍTVE tároljuk, és a create.js a bemenetet is kisbetűsítve
 # keresi. Ezért csak azt tartjuk meg, amivé egy FORMAILAG ÉRVÉNYES jelszó
 # (PASSWORD_RULE: kis+nagy+szám, >=8) kisbetűsítve válhat: `[a-z0-9]`, legalább
 # 8 karakter, van benne betű ÉS szám. Ami a formai szabályt amúgy sem ütné meg
-# (pl. a csupa kisbetűs "password"), azt kihagyjuk — a create.js már a formánál
+# (pl. a csupa kisbetűs "password"), azt kihagyjuk - a create.js már a formánál
 # elutasítja, tárolni fölösleges súly.
 #
 # HASZNÁLAT:  bash backend/scripts/build-common-passwords.sh
@@ -54,7 +54,7 @@ echo "Forrás sorok: $(wc -l < "$tmp_source")"
 #   awk   → sorrendtartó deduplikálás (a gyakorisági sorrend megmarad)
 #
 # A HEAD KÜLÖN LÉPÉS, FÁJLBÓL. Ha a `head -n N` közvetlenül a csőben lenne, korán
-# lezárná azt, és az upstream (tr/grep) SIGPIPE-ot kapna — amit a `set -o pipefail`
+# lezárná azt, és az upstream (tr/grep) SIGPIPE-ot kapna - amit a `set -o pipefail`
 # HIBÁNAK vesz (exit 141), pedig a kimenet helyes. Ezért a szűrt listát előbb egy
 # fájlba írjuk, és a `head` onnan (nem csőből) olvas: így nincs korai csőzárás.
 tr 'A-Z' 'a-z' < "$tmp_source" \
@@ -71,7 +71,7 @@ fi
 
 mv "$tmp_output" "$OUTPUT"
 
-# JOGOSULTSÁG — ez nem formaság, MÉRVE (2026-09-06) egy éles leállással.
+# JOGOSULTSÁG - ez nem formaság, MÉRVE (2026-09-06) egy éles leállással.
 # A `mktemp` 600-as (csak a tulaj olvashatja) fájlt ad, és a `mv` ezt a jogot
 # viszi tovább. Az appot viszont egy KÜLÖN, jogosulatlan user futtatja (l. deploy/),
 # ami így NEM tudná elolvasni a listát: a commonPasswords.js induláskor EACCES-szel

@@ -4,10 +4,10 @@ const Users = require("../models/users");
 const {readTokenCookie} = require("../tokenCookie");
 const {projectEnrollment, ENROLLMENT_FIELDS} = require("../e2ee/enrollment");
 
-/* AZ AUTH CSAK AZT OLVASSA, AMIT HASZNÁL — beengedő lista (vetítés), nem a teljes dokumentum.
+/* AZ AUTH CSAK AZT OLVASSA, AMIT HASZNÁL - beengedő lista (vetítés), nem a teljes dokumentum.
 
    MIÉRT. Az auth MINDEN védett kérésnél lefut, és korábban a teljes felhasználó-dokumentumot olvasta: a
-   jelszó-hasht, a piszkozat-kulcsot, a számlálókat és az eszköz-titkok térképét is (deviceSecrets.js) —
+   jelszó-hasht, a piszkozat-kulcsot, a számlálókat és az eszköz-titkok térképét is (deviceSecrets.js) -
    egyiket sem használja. MÉRVE (2026-10-22, Pi, FerretDB, a valódi modell, 2000 olvasás): egy teli,
    16 bejegyzéses térkép a mediánt 4,11 ms-ról 4,93 ms-ra emelte; ezzel a listával 4,14 ms, a térkép
    méretétől függetlenül. Mellékhaszna a legkisebb jogosultság: a jelszó-hash és a titkok be sem kerülnek
@@ -21,15 +21,15 @@ const {projectEnrollment, ENROLLMENT_FIELDS} = require("../e2ee/enrollment");
 
    NEM ELLENTMONDÁS a draftKey.js „vetítést szándékosan nem kérünk" döntésével: ott a vetítés VÉDELMET
    ígérne (a kimenetet a controller whitelistje szűri, egy elgépelt mezőnév pedig némán hatástalan volna).
-   Itt a vetítés nem védelem, hanem költség és legkisebb jogosultság — és az elcsúszását a teszt hangosan
+   Itt a vetítés nem védelem, hanem költség és legkisebb jogosultság - és az elcsúszását a teszt hangosan
    jelzi.
 
    A tokenVersion alapértéke (0) a vetítéssel is érvényes: a Mongoose a KIVÁLASZTOTT mezőkre alkalmazza a
-   séma alapértékét — MÉRVE a mező nélküli régi fiókon is (2026-10-22). */
+   séma alapértékét - MÉRVE a mező nélküli régi fiókon is (2026-10-22). */
 const AUTH_FIELDS = Object.fromEntries(["name", "tokenVersion", ...ENROLLMENT_FIELDS].map((field) => [field, 1]));
 
 /* Minden védett végpont előtt fut: a HttpOnly SÜTIBŐL veszi az aláírt JWT-t,
-   ellenőrzi, és a benne igazolt user-azonosítót teszi a request.userId-ba — a
+   ellenőrzi, és a benne igazolt user-azonosítót teszi a request.userId-ba - a
    kliens által a body-ban küldött user-értéknek a védett végpontokon nincs
    többé szerepe.
 
@@ -41,11 +41,11 @@ const AUTH_FIELDS = Object.fromEntries(["name", "tokenVersion", ...ENROLLMENT_FI
 
    FONTOS: az érvényes aláírás CSAK azt bizonyítja, hogy a tokent mi állítottuk
    ki, és azóta nem hamisították meg. Azt NEM, hogy a benne szereplő fiók ma is
-   létezik — a JWT magában hordozza az állítást, nem kérdez rá senkire. Ezért a
+   létezik - a JWT magában hordozza az állítást, nem kérdez rá senkire. Ezért a
    törölt fiók tokenje a lejáratáig (7 nap) tovább élt: a szerver beengedte, sőt
    a nevében létre lehetett hozni és törölni is to-dót. A lenti létezés-
    ellenőrzés ezt zárja le. Ára: minden védett kérés egy adatbázis-olvasással
-   jár — elsődleges kulcson, tehát ezen a méreten elhanyagolható. */
+   jár - elsődleges kulcson, tehát ezen a méreten elhanyagolható. */
 module.exports = async (request, response, next) => {
     const token = readTokenCookie(request);
     if (!token) return response.status(401).json("Hiányzó token.");
@@ -79,13 +79,13 @@ module.exports = async (request, response, next) => {
 
        MINDKÉT IRÁNYBA ZÁR, és ez a lényeg. A `typeof` vizsgálat nem formaság: a
        puszta `payload.ver !== user.tokenVersion` összehasonlítás akkor is IGAZAT
-       adna, ha MINDKÉT oldal `undefined` — vagyis egy `ver` nélküli régi token
+       adna, ha MINDKÉT oldal `undefined` - vagyis egy `ver` nélküli régi token
        egy `tokenVersion` nélküli felhasználóhoz átcsúszna, némán. Így viszont a
        tokenből jövő értéknek SZÁMNAK kell lennie, és egyeznie kell.
 
        Ez egyben azt is jelenti, hogy a bevezetés előtt kiadott tokenek (nincs
        bennük `ver`) érvénytelenek: az élesítés egyszer mindenkit kiléptet. Ez
-       szándékos — egy visszavonhatatlan munkamenetet nem hagyunk életben azért,
+       szándékos - egy visszavonhatatlan munkamenetet nem hagyunk életben azért,
        hogy a bevezetés kényelmesebb legyen. */
     if (typeof payload.ver !== "number" || payload.ver !== user.tokenVersion)
         return response.status(401).json("A munkamenet visszavonva.");
@@ -93,7 +93,7 @@ module.exports = async (request, response, next) => {
     request.userId = payload.id;
     /* A NÉV a /me válaszához kell (controllers/Users/me.js). Azért innen adjuk
        tovább, mert az auth már kiolvasta: külön lekérdezés nélkül megvan. A
-       jelszó-hash és a piszkozat-kulcs SZÁNDÉKOSAN nem kerül a request-re — sőt,
+       jelszó-hash és a piszkozat-kulcs SZÁNDÉKOSAN nem kerül a request-re - sőt,
        be sem töltjük őket (AUTH_FIELDS): amit nem kapunk kézhez, azt nem is lehet
        véletlenül kiküldeni. */
     request.userName = user.name;

@@ -1,31 +1,31 @@
-/* A SZINKRON-VÉGPONT — „mi változott X óta?" (E2EE.md 6.4). Szekciótól független: a modell
+/* A SZINKRON-VÉGPONT - „mi változott X óta?" (E2EE.md 6.4). Szekciótól független: a modell
    paraméter, a mai bekötés a quotes-é (routes.js), a to-do szinkronja később ugyanezt kapja.
 
    A PROTOKOLL, RÖVIDEN. A kliens a legutóbb kapott, átlátszatlan kurzort küldi (`{cursor}`, új
    eszköznél `null`). A szerver a felhasználó szekciójának változás-jelein (seq, changes.js)
    lépked: a kurzortól a számlálóig a változott elemeket ÉS a sírköveket (deletions.js) adja,
-   seq-sorrendben, lapokban. Minden lap a (kurzor, következő] tartományt TELJESEN lefedi — így egy
+   seq-sorrendben, lapokban. Minden lap a (kurzor, következő] tartományt TELJESEN lefedi - így egy
    megszakadt szinkron a mentett kurzorról pontosan folytatható. A sírkövek ugyanabban a seq-
    ablakban jönnek, mint az elemek (a 6.4 eredeti „a záró lap hozza" szabálya folytatáskor
-   sírköveket veszített volna — javítva 2026-10-05). A záró lap (`done`) az elemszámot is hozza:
+   sírköveket veszített volna - javítva 2026-10-05). A záró lap (`done`) az elemszámot is hozza:
    a kliens a tükrét ehhez méri (elemszám-riasztó, F3b).
 
    A VÁLASZ: {cursor, reset, items: [{_id, ciphertext, order, seq}], deleted: [{_id, seq}], done,
    count?}. A mezőket KÉZZEL soroljuk fel (CLAUDE.md 7.): a `.lean()` olvasáson nem fut a modell
-   toJSON-whitelistje, tehát semmi más nem hagyhatja el a szervert, mint ami itt áll — a
+   toJSON-whitelistje, tehát semmi más nem hagyhatja el a szervert, mint ami itt áll - a
    tulajdonos azonosítója soha. A `reset` OKÁT a válasz nem mondja meg (least disclosure); a
    visszaesés a naplóba kerül. A következő lap kurzora a `Sync-Next` fejlécben is (lap-átfedés).
 
    A ZÁR CSAK A LAP ÉPÍTÉSÉIG tart, a küldésig nem: a felhasználónkénti zár (userLock.js) alatt
-   olvasunk — így egy írás sosem esik a lap közepébe —, de a kész lapot már a záron kívül küldjük.
+   olvasunk - így egy írás sosem esik a lap közepébe -, de a kész lapot már a záron kívül küldjük.
    Ha a zár a válasz végéig tartana (mint az írásoknál a serializePerUser), egy lassú hálózaton a
    következő lap olvasása az előző letöltését várná, és a lap-átfedés elveszne. A záron BELÜL
    közös olvasási helyet is kérünk (readSlots.js): a szerveren egyszerre legfeljebb kettő fut.
 
-   A LAP MEMÓRIÁJA KORLÁTOS: előbb a „fejeket" olvassuk (seq + méret — a borítékok nélkül), ezekből
+   A LAP MEMÓRIÁJA KORLÁTOS: előbb a „fejeket" olvassuk (seq + méret - a borítékok nélkül), ezekből
    tervezzük meg a lapot (legfeljebb PAGE_RECORDS rekord és PAGE_BYTES bájt, de legalább egy), és
    csak a kiválasztott seq-tartomány borítékait töltjük be. Egy boríték legfeljebb 1 MB
-   (validateQuote.js) — enélkül egy 1000 nagy elemből álló ablak gigabájtokat húzhatna a
+   (validateQuote.js) - enélkül egy 1000 nagy elemből álló ablak gigabájtokat húzhatna a
    memóriába, és a teljes szolgáltatást vinné le. A méretet az adatbázis számolja (`$bsonSize`;
    MÉRVE 2026-10-20: a FerretDB v2.7 támogatja).
 
@@ -47,10 +47,10 @@ const {parseCursor, formatCursor, resolveCursor, SYNC_NEXT_HEADER} = require("..
 const watermark = require("../watermark");
 const {createSlots} = require("../readSlots");
 
-// Egy lap legfeljebb ennyi rekord (elem + sírkő) és nagyjából ennyi bájt — de legalább egy rekord.
+// Egy lap legfeljebb ennyi rekord (elem + sírkő) és nagyjából ennyi bájt - de legalább egy rekord.
 const PAGE_RECORDS = 1000;
 const PAGE_BYTES = 1000000;
-// Egy sírkő a válaszban (`{_id, seq}`) — a lap bájt-keretéhez elég a felső becslés.
+// Egy sírkő a válaszban (`{_id, seq}`) - a lap bájt-keretéhez elég a felső becslés.
 const TOMBSTONE_BYTES = 64;
 // A seq-ablak szélessége: indulás, alsó és felső határ, és a legnagyobb növekedés egy lépésben.
 const FIRST_WIDTH = 1000;
@@ -61,7 +61,7 @@ const MAX_GROWTH = 8;
 // Egyszerre legfeljebb ennyi szinkron-olvasás a szerveren, az összes fiókot együtt számolva.
 const readSlots = createSlots(2);
 
-/* A (lo, hi] seq-ablak FEJEI — elemek és sírkövek, seq szerint rendezve, a borítékok nélkül. */
+/* A (lo, hi] seq-ablak FEJEI - elemek és sírkövek, seq szerint rendezve, a borítékok nélkül. */
 async function headsBetween(Model, section, userId, lo, hi) {
     const range = {$gt: lo, $lte: hi};
     const [items, tombstones] = await Promise.all([
@@ -105,7 +105,7 @@ async function planPage(Model, section, userId, from, counter) {
         }
     }
     /* Ha a lap NEM telt be, a ciklus csak a számlálónál állhatott meg (end = hi = counter, vagy a
-       kurzor eleve a számlálón állt) — tehát a „nem telt be" maga a „kész". */
+       kurzor eleve a számlálón állt) - tehát a „nem telt be" maga a „kész". */
     return {picked, end, done: !full};
 }
 
@@ -117,7 +117,7 @@ async function syncStateOf(userId) {
 }
 
 /**
- * Egy szinkron-lap — a felhasználónkénti zár ALATT hívandó.
+ * Egy szinkron-lap - a felhasználónkénti zár ALATT hívandó.
  *
  * @param cursor  a kliens kurzora (parseCursor eredménye) vagy null
  */
@@ -125,7 +125,7 @@ async function buildPage(Model, userId, cursor) {
     const section = sectionKey(Model);
     let user = await syncStateOf(userId);
     /* A FÉLBEMARADT TÖRLÉSEK ELŐBB (szándék-napló, deletions.js): különben a lap olyan állapotot
-       mutatna, ahol az elem már nincs, a sírköve még nincs — a kliens megtartaná a törölt elemet,
+       mutatna, ahol az elem már nincs, a sírköve még nincs - a kliens megtartaná a törölt elemet,
        és az elemszám eltérne. A countChanges a munkája előtt befejezi őket. */
     if (Object.keys(user.pendingDeletes ?? {}).some((entry) => entry.startsWith(section + ":"))) {
         await countChanges(Model, userId, async () => undefined);

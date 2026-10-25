@@ -14,11 +14,11 @@
      elve: ne menjen ki adat harmadik félnek). Mindhárom attribútum öröklődik, tehát a lap
      minden mai és jövőbeli mezőjére érvényes (valódi Chromiumban ellenőrizve:
      src/indexHtml.browser.test.ts):
-       spellcheck="false"         — helyesírás-ellenőrzés: a bővített változata a beírt
+       spellcheck="false"         - helyesírás-ellenőrzés: a bővített változata a beírt
                                     szöveget a Google-nak küldi (a Google súgója szerint);
-       translate="no"             — a szabványos jelzés, hogy a tartalom nem fordítandó (a
+       translate="no"             - a szabványos jelzés, hogy a tartalom nem fordítandó (a
                                     fordítás FELAJÁNLÁSÁT a lenti notranslate-meta tiltja);
-       writingsuggestions="false" — a böngésző írássegéd-javaslatai (Chrome 124 óta).
+       writingsuggestions="false" - a böngésző írássegéd-javaslatai (Chrome 124 óta).
      Az űrlapok és mezők saját beállításai (munkamenet-mentés, billentyűzet) nem öröklődnek,
      azok a szerkesztőkben állnak: src/privateFields.ts. -->
 <html lang="hu" translate="no" spellcheck="false" writingsuggestions="false" style="background:#000">
@@ -39,7 +39,7 @@
 
       A színt NEM hardkódoljuk: a ThemeProvider a "themeBackground" sütibe írja a
       téma tényleges hátterét, mi pedig innen olvassuk. Így bármilyen új téma
-      (szekciónkénti színek) automatikusan működik — nem kell két helyen
+      (szekciónkénti színek) automatikusan működik - nem kell két helyen
       karbantartani. A lenti #000 csak a legelső látogatás alapértéke (amikor
       még nincs süti).
     -->
@@ -47,7 +47,7 @@
       A fontokat előre betöltetjük: a böngésző már a HTML olvasásakor elindítja
       a letöltésüket, így készen vannak az első kirajzoláskor. Enélkül a szöveg
       tartalék betűvel jelenik meg, majd a valódi font érkezésekor
-      átméreteződik — ettől ugrálnak a navbar feliratai és az ikonok.
+      átméreteződik - ettől ugrálnak a navbar feliratai és az ikonok.
     -->
     <link rel="preload" href="/fonts/Caveat-SemiBold.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="preload" href="/fonts/Caveat-VariableFont_wght.ttf" as="font" type="font/ttf" crossorigin />

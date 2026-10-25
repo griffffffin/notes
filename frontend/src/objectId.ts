@@ -1,22 +1,22 @@
-/* AZ ÚJ ELEM AZONOSÍTÓJA — a kliens gyártja, még a mentés előtt.
+/* AZ ÚJ ELEM AZONOSÍTÓJA - a kliens gyártja, még a mentés előtt.
 
    MIÉRT A KLIENS. Mert csak így lehet a létrehozás IDEMPOTENS. Ha az azonosítót a
-   szerver adná, akkor egy megismételt kérés — az elbukott mentés utáni újranyomás,
-   vagy a háttérmentés újrapróbálása (saveRetry.ts) — megkülönböztethetetlen volna
+   szerver adná, akkor egy megismételt kérés - az elbukott mentés utáni újranyomás,
+   vagy a háttérmentés újrapróbálása (saveRetry.ts) - megkülönböztethetetlen volna
    egy új elemtől, és másodpéldányt hozna létre. A kliens adta azonosítóval a
    szerver az `_id` EGYEDI INDEXÉBŐL látja, hogy ezt a létrehozást már elvégezte
    (l. backend/src/controllers/createOnce.js).
 
    MIÉRT CSUPA VÉLETLEN (E2EE.md 6.3/D6). Egy szabványos ObjectId első NÉGY bájtja a
    létrehozás másodperce. A végpontok közötti titkosítás óta a létrehozás ideje
-   (`createdAt`) a titkosított tartalmi blobban utazik — de amíg az azonosító is
+   (`createdAt`) a titkosított tartalmi blobban utazik - de amíg az azonosító is
    hordozza, a szerver (és minden adatbázis-dump, napi mentés) mégis minden elem
    születési idejét látja: az elrejtés csak látszólagos volna. Ezért mind a tizenkét
    bájt véletlen, időbélyeg nélkül. Az ALAK ObjectId marad (24 hexa karakter): a szerver
    validátora (backend/src/middleware/validators.js) ezt várja, és a lista holtverseny-
-   feloldása (`order`, majd `_id` szerint) is működik vele — a sorrend véletlen, de
+   feloldása (`order`, majd `_id` szerint) is működik vele - a sorrend véletlen, de
    determinisztikus. Az ára: egy hibakeresés közben kiadott `_id.getTimestamp()`
-   mostantól értelmetlen időt mutat — tudatosan.
+   mostantól értelmetlen időt mutat - tudatosan.
 
    A VÉLETLEN FORRÁSA a `crypto.getRandomValues`, nem a `Math.random`: az utóbbi nem
    kriptográfiai minőségű, és bár itt nem titkot gyártunk, a kiszámíthatóan ütköző

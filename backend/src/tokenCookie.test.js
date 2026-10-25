@@ -2,7 +2,7 @@
 
    Miért kap saját tesztet egy tízsoros függvény: mert a hibája NEM hangos. Egy
    laza névillesztés nem összeomlik, hanem egy MÁSIK süti tartalmát adja vissza
-   tokenként — a `jwt.verify` elutasítja, a szerver 401-et küld, a felhasználót
+   tokenként - a `jwt.verify` elutasítja, a szerver 401-et küld, a felhasználót
    pedig kilépteti a rendszer, miközben érvényesen be van jelentkezve. A tünet
    ("néha kidob") teljesen elszakad az októl. */
 const test = require("node:test");
@@ -26,7 +26,7 @@ test("a szóközöket lenyeli a nevek és az értékek körül", () => {
 
 test("HASONLÓ NEVŰ sütit NEM fogad el", () => {
     /* Ez a teszt lényege. Mindhárom fejléc tartalmazza a "token=" szöveget, és egy
-       `includes`-alapú kiolvasás mindhármat elfogadná — a szerver pedig egy
+       `includes`-alapú kiolvasás mindhármat elfogadná - a szerver pedig egy
        téma-beállítást vagy egy idegen értéket próbálna JWT-ként ellenőrizni. */
     assert.strictEqual(readTokenCookie(withCookies("theme_token=hamis")), null);
     assert.strictEqual(readTokenCookie(withCookies("token_backup=hamis")), null);
@@ -34,7 +34,7 @@ test("HASONLÓ NEVŰ sütit NEM fogad el", () => {
 });
 
 test("hiányzó fejléc és üres érték: nincs token (nem üres string)", () => {
-    /* Az üres string HAMIS értékű, de nem `null` — ha átcsúszna, a hívó
+    /* Az üres string HAMIS értékű, de nem `null` - ha átcsúszna, a hívó
        "van tokenem" ágra futna, és a `jwt.verify` dobna. A `null` egyértelmű. */
     assert.strictEqual(readTokenCookie(withCookies(null)), null);
     assert.strictEqual(readTokenCookie(withCookies("token=")), null);
@@ -72,7 +72,7 @@ test("a kiadás és a törlés jelzői EGYEZNEK, és httpOnly + strict van rajtu
 test("a secure jelző a KÉRÉS protokolljához igazodik", () => {
     /* Ma HTTP-n szolgálunk ki: `secure: true` esetén a böngésző a sütit ki sem
        írná, és a bejelentkezés némán működésképtelen lenne. HTTPS-re váltva
-       viszont magától bekapcsol — nincs kapcsoló, amit el lehetne felejteni. */
+       viszont magától bekapcsol - nincs kapcsoló, amit el lehetne felejteni. */
     const captured = [];
     const response = {cookie: (name, value, options) => captured.push(options)};
 

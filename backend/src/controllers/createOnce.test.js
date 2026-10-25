@@ -1,10 +1,10 @@
-/* AZ IDEMPOTENS LÉTREHOZÁS tesztjei — adatbázis nélkül, egy végrehajtó memóriamodellen
+/* AZ IDEMPOTENS LÉTREHOZÁS tesztjei - adatbázis nélkül, egy végrehajtó memóriamodellen
    (test/memoryModel.js), a léptetéseket és az írásokat EGY lépés-listába jegyezve.
 
    Amit itt számon kérünk, az a LÉPÉSEK SORRENDJE és az ütközés kétágú kezelése:
    tranzakció nincs (mérve: a FerretDB v2 `commitTransaction` parancsot sem ismer), tehát
    az egyedi `_id`-index az EGYETLEN atomi kapunk arra, hogy egy megismételt kérés ne
-   hozzon létre másodpéldányt — az előzetes kérdés csak arra jó, hogy az ismétlés
+   hozzon létre másodpéldányt - az előzetes kérdés csak arra jó, hogy az ismétlés
    SEMMIT ne írjon. Ha a sorrend megfordul, a hiba néma: minden zöld marad, csak épp
    duplikálódnak az elemek, vagy egy ismétlés újraosztást és mentést indít. */
 const test = require("node:test");
@@ -15,10 +15,10 @@ const {GAP} = require("../ordering");
 
 /* A változás-számláló (changes.js) a felhasználó dokumentumán él: a Users modellt egy
    pótlékra cseréljük, ami a léptetést ugyanabba a lépés-listába jegyzi, mint a modell
-   az írásait — így a léptetések helye is a vizsgált sorrend része. */
+   az írásait - így a léptetések helye is a vizsgált sorrend része. */
 const steps = [];
 const counter = userCounterStub({onBump: () => steps.push("léptetés")});
-// A feltámadás-őr a sírköveket kérdezi (src/deletions.js) — memóriában.
+// A feltámadás-őr a sírköveket kérdezi (src/deletions.js) - memóriában.
 stubTombstones();
 const userModelPath = require.resolve("../models/users");
 require.cache[userModelPath] = {
@@ -73,7 +73,7 @@ test("az új elem a számláló ELSŐ léptetésének értékét kapja változá
 });
 
 test("ha nincs hely, az ÚJRAOSZTÁS is a számláló zárójelén BELÜL fut", async () => {
-    /* Az újraosztás más elemeket ír — az is változás, amiről a mentésnek tudnia kell —, és
+    /* Az újraosztás más elemeket ír - az is változás, amiről a mentésnek tudnia kell -, és
        előtte a saját seq-blokkját is lefoglalja (a második léptetés): minden átírt elemnek
        saját változás-jel jár. */
     const Model = trackedModel([{_id: id(1), user: USER, order: GAP}, {_id: id(2), user: USER, order: GAP + 1}]);
@@ -84,7 +84,7 @@ test("ha nincs hely, az ÚJRAOSZTÁS is a számláló zárójelén BELÜL fut", 
     assert.deepStrictEqual(listOf(Model, USER), [id(1), NEW_ID, id(2)]);
 });
 
-test("a MEGISMÉTELT kérés nem hoz létre újat — és SEMMIT nem ír (se hely, se számláló)", async () => {
+test("a MEGISMÉTELT kérés nem hoz létre újat - és SEMMIT nem ír (se hely, se számláló)", async () => {
     /* A válasz veszett el, a létrehozás megtörtént. Az ismétlésnek nincs dolga: egy
        újraosztás vagy egy léptetés fölösleges mentést és írást okozna. */
     const Model = trackedModel([{_id: NEW_ID, user: USER, order: GAP}]);
@@ -96,7 +96,7 @@ test("a MEGISMÉTELT kérés nem hoz létre újat — és SEMMIT nem ír (se hel
     assert.deepStrictEqual(listOf(Model, USER), [NEW_ID]);
 });
 
-test("IDEGEN elemmel ütköző azonosító NEM számít sikernek — és nem árulja el, hogy létezik", async () => {
+test("IDEGEN elemmel ütköző azonosító NEM számít sikernek - és nem árulja el, hogy létezik", async () => {
     /* Az azonosítót a kliens adja, tehát kitalálhat olyat is, ami már valaki másé. A
        hívó általános szerverhibát kap; a napló megkapja az esetet. */
     const Model = trackedModel([{_id: NEW_ID, user: OTHER_USER, order: GAP}]);

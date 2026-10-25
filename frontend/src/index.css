@@ -1,7 +1,7 @@
-/* A fontok a public/ mappából jönnek, stabil (nem hash-elt) útvonalon — így az
+/* A fontok a public/ mappából jönnek, stabil (nem hash-elt) útvonalon - így az
    index.html előre be tudja tölteni őket (<link rel="preload">). Enélkül a
    böngésző csak a CSS feldolgozása után kezdi letölteni őket: a szöveg előbb
-   tartalék betűvel jelenik meg, majd a valódi font érkezésekor átméreteződik —
+   tartalék betűvel jelenik meg, majd a valódi font érkezésekor átméreteződik -
    ettől "ugrálnak" a navbar feliratai és a mellettük lévő ikonok. */
 @font-face {
     font-family: "EncodeSansSemiExpanded";
@@ -19,7 +19,7 @@
 }
 
 /* A logó (To-dos + Quotes közös) kézírás-fontja. Variable font (wght-tengely),
-   mint a Caveat — a .logo súlyát a font-weight állítja. */
+   mint a Caveat - a .logo súlyát a font-weight állítja. */
 @font-face {
     font-family: "DancingScript";
     src: url("/fonts/DancingScript-VariableFont_wght.ttf") format("truetype");
@@ -40,18 +40,18 @@ html body {
 }
 
 /* A tartalom töltse ki a képernyőt: rövid oldalnál (bejelentkezés, egy-két
-   to-do) egyébként a tartalom alatt a html háttere látszana — témaváltáskor ez
+   to-do) egyébként a tartalom alatt a html háttere látszana - témaváltáskor ez
    egy fekete/fehér sávként maradt ott a lap alján. */
 html, body, #root {
     min-height: 100vh;
 }
 
 /* A Bootstrap 5.3 a placeholder színét a --bs-secondary-color-ra (majdnem
-   fekete) cserélte — a fekete témán olvashatatlan. Az 5.1-es fix szürke
+   fekete) cserélte - a fekete témán olvashatatlan. Az 5.1-es fix szürke
    mindkét témán működik, ezért azt rögzítjük.
    A szelektor szándékosan "input.form-control" (nem sima ".form-control"):
    azonos szelektor esetén a CSS-minifier összevonja a Bootstrap szabályával
-   és kidobja a miénket — így viszont nem tudja. */
+   és kidobja a miénket - így viszont nem tudja. */
 input.form-control::placeholder,
 textarea.form-control::placeholder {
     color: #6c757d !important;
@@ -70,7 +70,7 @@ textarea.form-control::placeholder {
    alapból width: 100%, amitől a bal (logó + "+") és a jobb blokk (szín,
    Kategória, kijelentkezés, kapcsoló) is az EGÉSZ szélességet kéri, ezért
    egymás alá törnek. A fő soron ehelyett a tartalmuk szélességét kérjük tőlük,
-   és a sort nowrap-re állítjuk — így egymás mellé férnek. A szűkítés csak a
+   és a sort nowrap-re állítjuk - így egymás mellé férnek. A szűkítés csak a
    container-fluidon BELÜLI input-groupokra hat: a legördülő
    (CategoryAndColorGroup) a nav közvetlen gyereke, az továbbra is külön sorban
    nyílik. */
@@ -84,7 +84,7 @@ textarea.form-control::placeholder {
     flex-wrap: nowrap;
 }
 
-/* Keskeny mobilon a fölös vízszintes közök viszik a helyet — ezeket szűkítjük,
+/* Keskeny mobilon a fölös vízszintes közök viszik a helyet - ezeket szűkítjük,
    hogy a teljes navbar egy sorba férjen a Kategória felirat zsugorítása NÉLKÜL.
    A .navbar prefix + !important legyőzi a Bootstrap utility-osztályokat (ps-3,
    pe-2), amik különben a fix közöket adják. */
@@ -94,12 +94,12 @@ textarea.form-control::placeholder {
         margin-right: 0.25rem !important;
     }
     /* A To-dos felirat↔"+" (ps-3) és a kijelentkezés↔kapcsoló (a signout az egy
-       svg, nem button — ezt itt NEM szűkítjük) gépihez hasonló távolságú marad.
+       svg, nem button - ezt itt NEM szűkítjük) gépihez hasonló távolságú marad.
        A helyet a color-gomb és a Kategória közti köz (button.pe-2) + a container
        margói adják. */
     /* A logó↔"+" köz (bal) egyezzen a kijelentkezés↔kapcsoló közével (jobb): a
        jobb oldali a signout pe-2-je (0.5rem, mérve ~7,5px), ezért a "+" bal
-       padding-ját is 0.5rem-re vesszük — telefonon szimmetrikus így a két szél. */
+       padding-ját is 0.5rem-re vesszük - telefonon szimmetrikus így a két szél. */
     .navbar .ps-3 {
         padding-left: 0.5rem !important;
     }
@@ -110,7 +110,7 @@ textarea.form-control::placeholder {
 
 /* A "+" ikon mérete a képernyő szélességéhez igazodik, mert a size prop nem tud
    töréspontot: egy oszlopos (mobil, <576px) nézetben xl (ezt a size="xl" adja),
-   a köztes sávban (sm–lg, 576–991px) 1.7em, a lg töréspont (≥992px) fölött a
+   a köztes sávban (sm-lg, 576-991px) 1.7em, a lg töréspont (≥992px) fölött a
    tágasabb elrendezésen 2em. */
 @media (min-width: 576px) {
     .create-plus {
@@ -123,14 +123,14 @@ textarea.form-control::placeholder {
     }
 }
 
-/* (A Quotes-navbar keresőjének CSS-e — .quote-search / .quote-search-focused — az
+/* (A Quotes-navbar keresőjének CSS-e - .quote-search / .quote-search-focused - az
    E2EE-átállással kikerült a keresővel együtt; a kliens-oldali keresés F3-ban jön.) */
 
 .logo {
     font-family: "CaveatSemiBold", sans-serif !important;
 }
 
-/* A Quotes logó — és KIZÁRÓLAG az — Dancing Scriptet visel (a To-dos logó marad
+/* A Quotes logó - és KIZÁRÓLAG az - Dancing Scriptet visel (a To-dos logó marad
    CaveatSemiBold; a Dancing Script sehol máshol nem szerepel). Variable font, a
    súlyt a font-weight adja: a Regular a CaveatSemiBold-hoz képest vékony.
 
@@ -138,12 +138,12 @@ textarea.form-control::placeholder {
    CaveatSemiBold-ja (canvas-méréssel a cap-magasság 72 vs 65). Hogy a felirat
    MAGASSÁGA egyezzen a To-doséval (az a mérvadó), a Quotes logót annak display-5
    méretének 0.9-szeresére skálázzuk. A képlet a Bootstrap .display-5 reszponzív
-   méretét tükrözi (calc + 1200px töréspont), szorozva az aránnyal — ha a Bootstrap
+   méretét tükrözi (calc + 1200px töréspont), szorozva az aránnyal - ha a Bootstrap
    ezt egyszer megváltoztatja, ez a két érték is állítandó. */
 .logo-quotes {
     font-family: "DancingScript", cursive !important;
-    /* A DancingScript variable font wght-tengelye 400–700; 700-on visszük, hogy
-       a súlya a To-dos CaveatSemiBold-jához közelítsen — 600-on vékonyabbnak
+    /* A DancingScript variable font wght-tengelye 400-700; 700-on visszük, hogy
+       a súlya a To-dos CaveatSemiBold-jához közelítsen - 600-on vékonyabbnak
        hatott nála. (SemiBold static vágat nincs a fájlból, de a variable font a
        900-at is adja, mint a Caveatnál a .caveat strong.) */
     font-weight: 900 !important;
@@ -162,7 +162,7 @@ textarea.form-control::placeholder {
 }
 
 /* A MEGJELENÍTETT idézet/to-dos szöveg (az idézet-kártyák törzse és a to-do
-   task-sorai) mind <div> — ezekre a lenti `div.caveat:not(.form-control)` szabály
+   task-sorai) mind <div> - ezekre a lenti `div.caveat:not(.form-control)` szabály
    illik, ami engedi a per-idézet betűméretet (--quote-fs). A beviteli mezők
    (Szerző-input, "új task", a to-do kategória-mező) <input>-ek: rájuk a `div.caveat`
    NEM illik, ezért a .caveat alap 155%-ánál maradnak. A card-header/modal-title
@@ -174,7 +174,7 @@ textarea.form-control::placeholder {
    form-control osztályú <div> (az input MÖGÖTT, azonos betűvel/paddinggel, hogy a
    kiegészítés a beírt szöveg folytatásaként illeszkedjen). A form-control kizárása
    nélkül EZT a divet is a --quote-fs-es szabály vinné, azaz egy per-idézet mérethez
-   igazodhatna — a mögötte lévő <input> viszont a lapos .caveat 155%-on marad, és a
+   igazodhatna - a mögötte lévő <input> viszont a lapos .caveat 155%-on marad, és a
    ghost-text elcsúszna. A kizárással az overlay is a 155%-os <input>-hez tapad. */
 div.caveat:not(.form-control) {
     /* A méret a --quote-fs CSS-változóból jön (idézet-kártya, publikus nézet, a
@@ -188,7 +188,7 @@ div.caveat:not(.form-control) {
 
 /*entry.tsx*/
 /* --- Téma-színek: az értékeket a ThemeProvider tölti CSS-változókba a THEMES
-   táblából (src/contexts/theme.tsx) — itt csak hivatkozunk rájuk. A .btn
+   táblából (src/contexts/theme.tsx) - itt csak hivatkozunk rájuk. A .btn
    alaposztály (méret, lekerekítés, disabled-átlátszóság) a Bootstrapé marad,
    ezek az osztályok csak a színeket adják. --- */
 /* A szelektor SZÁNDÉKOSAN kétszer szerepel (.text-theme.text-theme): ettől
@@ -196,7 +196,7 @@ div.caveat:not(.form-control) {
    "color: transparent !important"-ot állít. Azonos erősségnél a később jövő
    nyerne, és a .no-focus-os elemek (pl. a jelszó-tooltip (i) ikonja)
    láthatatlanná válnának. Régen ezt a Bootstrap .text-warning oldotta meg, mert
-   az az egész index.css UTÁN töltődik — a saját osztályunknál ez nem áll fenn,
+   az az egész index.css UTÁN töltődik - a saját osztályunknál ez nem áll fenn,
    ezért a specificitással tesszük sorrend-függetlenné. */
 .text-theme.text-theme {
     color: var(--theme-accent) !important;
@@ -209,7 +209,7 @@ div.caveat:not(.form-control) {
 /* Duplázott szelektor (0,2,0 specificitás) SZÁNDÉKOSAN: az index.css a Bootstrap
    ELŐTT tölt, így a Bootstrap `.border` utility rövidítése (border: … !important,
    benne a border-color) EGYENLŐ specificitáson, KÉSŐBBI szabályként felülírná az
-   egyszeres `.border-theme` border-color-ját — a téma-keret helyett a Bootstrap
+   egyszeres `.border-theme` border-color-ját - a téma-keret helyett a Bootstrap
    szürke alapkerete jönne (ez okozta az idézet törlés-modaljának "fehér" keretét,
    ahol a `border border-3 border-theme` közül a border-theme veszített). A
    duplázás specificitásban veri a `.border`-t, sorrendtől függetlenül. */
@@ -220,7 +220,7 @@ div.caveat:not(.form-control) {
 /* A szövegkijelölés is a témát viseli, a böngésző kékje helyett.
 
    A betű a kiemelőszín KONTRASZT-párját kapja (ugyanaz, ami a színes gombokon a
-   feliraté) — enélkül a sötét téma sárga kijelölésén a fehér szöveg
+   feliraté) - enélkül a sötét téma sárga kijelölésén a fehér szöveg
    olvashatatlan lenne. A két érték együtt jön a THEMES táblából, tehát a
    szekciónkénti témák is magukkal hozzák majd. */
 ::selection {
@@ -232,7 +232,7 @@ div.caveat:not(.form-control) {
 
        @media (prefers-reduced-motion: no-preference) { :root { scroll-behavior: smooth } }
 
-   Ez horgony-linkeknél kellemes — nálunk viszont NINCS ilyen link, cserébe
+   Ez horgony-linkeknél kellemes - nálunk viszont NINCS ilyen link, cserébe
    megbénítja a kártya-húzás automatikus görgetését.
 
    Miért: a scroll-behavior: smooth hatására MINDEN scrollBy hívás egy
@@ -241,18 +241,18 @@ div.caveat:not(.form-control) {
    csak pár ezredmásodpercnyit halad, mielőtt a következő elölről kezdi.
 
    Mérés telefonon (2026-07-16): a dnd-kit 3 másodperc alatt 761 hívásban
-   28 210 pixelnyi görgetést kért — a lap ebből ~300-at mozdult. Kétszázszoros
+   28 210 pixelnyi görgetést kért - a lap ebből ~300-at mozdult. Kétszázszoros
    veszteség; a görgetés "vánszorgott", pedig a kért sebesség végig helyes volt.
 
    Az auto: azonnali görgetés, animáció nélkül. A böngésző saját, ujjal húzott
-   görgetését ez NEM érinti — az sosem volt animált. */
+   görgetését ez NEM érinti - az sosem volt animált. */
 :root {
     scroll-behavior: auto !important;
 
     /* A két ikon rajza EGYSZER, alakként. Színt nem tartalmaznak: maszkként
        használjuk őket, a színt a felhasználási hely adja (currentColor). */
     /* A bejelölt jelölőnégyzet rajza: a KERET és a pipa EGYÜTT. Azért együtt,
-       mert a maszk az egész elemre hat — a saját keretét is levágná —, így azt is
+       mert a maszk az egész elemre hat - a saját keretét is levágná -, így azt is
        nekünk kell megrajzolnunk. Bejelöletlen állapotban marad a rendes border.
 
        A keret geometriája SZÁNDÉKOSAN a Bootstrapét másolja, hogy bejelölésre ne
@@ -264,7 +264,7 @@ div.caveat:not(.form-control) {
     /* Az X NEM külön rajz: a kártyán lévő + ikon (Bootstrap Icons plus-circle)
        SAJÁT két path-a, a keresztje 45 fokkal elforgatva a kör közepe körül. Így
        a kör mérete, a vonalvastagság és az arányok egy az egyben egyeznek a
-       plusszal — nincs mit külön karbantartani, és nem is csúszhat el tőle. */
+       plusszal - nincs mit külön karbantartani, és nem is csúszhat el tőle. */
     --icon-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z'/%3E%3Cpath transform='rotate(45 8 8)' d='M8 4a.5.5 0 0 1 .5.5v3h3a.5.5 0 0 1 0 1h-3v3a.5.5 0 0 1-1 0v-3h-3a.5.5 0 0 1 0-1h3v-3A.5.5 0 0 1 8 4z'/%3E%3C/svg%3E");
 }
 
@@ -278,7 +278,7 @@ div.caveat:not(.form-control) {
    Miért KÉT külön szabály? Mert a kettő kizárja egymást: ha a szabványos
    scrollbar-width/-color meg van adva, a Chromium FIGYELMEN KÍVÜL hagyja a
    ::-webkit-scrollbar pszeudoelemeket. A szabványos viszont csak "thin"-t tud,
-   pontos méretet nem — ezért ahol lehet, a pszeudoelemekkel adjuk meg, és a
+   pontos méretet nem - ezért ahol lehet, a pszeudoelemekkel adjuk meg, és a
    szabványosat csak oda engedjük, ahol azok nem léteznek.
 
    A feature-lekérdezés ezt választja szét: a Firefox nem ismeri a
@@ -286,10 +286,10 @@ div.caveat:not(.form-control) {
    ismeri, tehát nála a pszeudoelemek maradnak érvényben.
 
    A színt a téma tölti (--theme-accent); amíg nincs a helyén, az érték
-   érvénytelen, és a böngésző alapértelmezettje marad — ez jó tartalék, nem
+   érvénytelen, és a böngésző alapértelmezettje marad - ez jó tartalék, nem
    hiba. A pálya átlátszó, hogy a téma háttere látsszon alatta. */
 /* A sáv 6 px-et foglal, a hüvelyk viszont csak 2-t: a hüvelyk átlátszó KERETET
-   kap, és a festés a kereten belülre szorul (background-clip: content-box) — a
+   kap, és a festés a kereten belülre szorul (background-clip: content-box) - a
    keret üres helyet tart mellette, anélkül hogy maga a sáv szélesedne.
 
    A 6 px a nyilak alsó határa: kirenderelve 5 px-en is látszanak még, de ott a
@@ -300,11 +300,11 @@ div.caveat:not(.form-control) {
 }
 
 /* A hüvelyk HOSSZÁHOZ szándékosan nem nyúlunk. Az a böngészőé: azt mutatja,
-   mekkora része látszik a lapnak — vagyis információ, nem díszítés.
+   mekkora része látszik a lapnak - vagyis információ, nem díszítés.
 
    Kipróbálva és elvetve (2026-07-17): a max-height-et a WebKit itt figyelmen
    kívül hagyja; a fix levágás (átlátszó keret + background-clip) ma szép lenne,
-   de sok elemnél — ahol a hüvelyk magától rövid — egyszerűen eltüntetné. Csak a
+   de sok elemnél - ahol a hüvelyk magától rövid - egyszerűen eltüntetné. Csak a
    szélességet állítjuk, azt a keret adja. */
 ::-webkit-scrollbar-thumb {
     background-color: var(--theme-accent);
@@ -318,7 +318,7 @@ div.caveat:not(.form-control) {
 }
 
 /* A nyilak fent és lent. A ::-webkit-scrollbar-button NEM rajzol nyílformát,
-   csak egy üres dobozt ad — a nyilat nekünk kell megrajzolnunk.
+   csak egy üres dobozt ad - a nyilat nekünk kell megrajzolnunk.
 
    A forma a felhasználó által adott kép (right-arrow.png) alapján készült: nem
    sima háromszög, a hátulja bemetszett. Keretekből ez már nem rajzolható meg,
@@ -327,12 +327,12 @@ div.caveat:not(.form-control) {
    A képet a ThemeProvider állítja össze és adja át változóban (contexts/theme.tsx):
    a beágyazott SVG ugyanis szöveg, nem lát CSS-változót, tehát a téma színét
    magától nem venné fel. Maszkolással a szín megoldható lenne, de azt ez a
-   pszeudoelem NEM fogadja el (kipróbálva: a nyíl helyén tömör négyzet maradt) —
+   pszeudoelem NEM fogadja el (kipróbálva: a nyíl helyén tömör négyzet maradt) -
    háttérképként viszont működik.
 
    A :decrement/:increment megkötés NEM elhagyható: a WebKit MINDKÉT véghez két
    gombot ismer (egy felfelé és egy lefelé léptetőt), és a puszta :start
-   mindkettőre illeszkedne — ettől két nyíl került egymás alá a sáv tetején.
+   mindkettőre illeszkedne - ettől két nyíl került egymás alá a sáv tetején.
    Ezért nevezzük meg pontosan, melyik kell, a másik kettőt pedig elrejtjük. */
 ::-webkit-scrollbar-button:vertical:start:increment,
 ::-webkit-scrollbar-button:vertical:end:decrement {
@@ -366,7 +366,7 @@ div.caveat:not(.form-control) {
 }
 
 
-/*save.tsx – a szerkesztő első sora (cím + sorszám-toolbar)*/
+/*save.tsx - a szerkesztő első sora (cím + sorszám-toolbar)*/
 /* A card 27px-re lekerekített, de a card-header alapból NEM kap lekerekítést:
    a .card border-radius-át !important-tal írtuk felül (27px), amitől a Bootstrap
    --bs-card-inner-border-radius nem frissül, és a header szögletes marad. Amíg a
@@ -384,7 +384,7 @@ form.card > .input-group:first-child > :last-child {
 /* …és ugyanez EGGYEL BELJEBB. Az idézet-szerkesztőben a sor jobb szélén már nem
    közvetlenül a sorszám-toolbar áll, hanem egy ÁTLÁTSZÓ oszlop (.editor-side-column:
    felül a sorszám-toolbar, alul a megosztás-gomb, l. Quotes/save.tsx). A fenti szabály
-   így az átlátszó oszlopot kerekítené le — azon nem látszik semmi —, a fekete/fehér
+   így az átlátszó oszlopot kerekítené le - azon nem látszik semmi -, a fekete/fehér
    hátterű toolbar viszont szögletes sarokkal takarná ki a card ívét. Ezért az oszlop
    ELSŐ elemét (a toolbart) igazítjuk a card sarkához.
 
@@ -396,10 +396,10 @@ form.card > .input-group:first-child > .editor-side-column > :first-child {
 /* Az idézet-szerkesztő szövegmezője (Quotes/save.tsx). A szöveg és a placeholder is
    felül, balra zárt. A magasság a tartalomhoz nő (autoGrow a save.tsx-ben a
    scrollHeight-re állítja), ezért a görgetősávot elrejtjük és a kézi átméretezőt is
-   levesszük — így SOSEM jelenik meg scrollbar. */
+   levesszük - így SOSEM jelenik meg scrollbar. */
 /* A sorszám-választó (order div) a quote-editorban vízszintesen SZIMMETRIKUS: a
    bal paddingja PONTOSAN annyi, mint a jobb (pe-2 = 0.5rem). A card-header alapból
-   1rem bal paddingot adna — ezt írjuk felül 0.5rem-re, hogy a mínusz és a plusz
+   1rem bal paddingot adna - ezt írjuk felül 0.5rem-re, hogy a mínusz és a plusz
    egyforma messze legyen az oszlop két szélétől. A textarea jobb paddingja 0 (l.
    lent), így a szöveg a sorszám-oszlop bal széléig érhet. :has() a quote-editorra
    szűkít, a to-do egysoros címéhez nem nyúl. */
@@ -409,7 +409,7 @@ form.card > .input-group:first-child > .editor-side-column > :first-child {
 
 #quoteField {
     /* Sorkizárt: a sorok bal ÉS jobb széle is egyenesbe áll (az utolsó sor marad
-       balra zárt — ez a justify természete). A card-header középre igazítását veri. */
+       balra zárt - ez a justify természete). A card-header középre igazítását veri. */
     text-align: justify;
     overflow: hidden;
     resize: none;
@@ -417,12 +417,12 @@ form.card > .input-group:first-child > .editor-side-column > :first-child {
     /* A szerkesztő idézet-mezője a per-idézet betűmérettel rajzol (--quote-fs, a
        Betűméret-stepper állítja), így WYSIWYG: amit gépelsz, akkora, amekkorának a
        listában is látszik. Hiányában 155%. A mező a card-header osztályt is viseli
-       (a form-lekerekítés miatt), ami 200%-ot adna — az id-szelektor (1,0,0) veri. */
+       (a form-lekerekítés miatt), ami 200%-ot adna - az id-szelektor (1,0,0) veri. */
     font-size: var(--quote-fs, 155%) !important;
 }
 
 /* A félkövér idézet-részek (renderBold → <strong>) JÓVAL vastagabbak. A Caveat
-   variable font wght-tengelye 700-nál megáll — ez viszont a sima <strong>
+   variable font wght-tengelye 700-nál megáll - ez viszont a sima <strong>
    alapértéke, tehát önmagában nem lenne feltűnő. Ezért a súly mellé a betű SAJÁT
    színével húzott kontúrt is teszünk (-webkit-text-stroke), ami tovább hízlalja a
    glifeket: így a félkövér erősen elüt a sima szövegtől. */
@@ -442,11 +442,11 @@ form.card > .input-group:first-child > .editor-side-column > :first-child {
    helyük bal szélének KÜLÖNBSÉGÉT adja eltolásként. Ezek a szélek törtpixelesek
    (páratlan ablakszélesség két oszlopra osztva: 985 / 2 = 492,5), így az eltolás
    is az. A böngésző a rácsot magától pontosan rakja ki, a törtpixeles eltolás
-   viszont fél pixellel arrébb csúsztat egy kártyát — a lap szélességét pedig
+   viszont fél pixellel arrébb csúsztat egy kártyát - a lap szélességét pedig
    FELFELÉ kerekíti, és kirakja a vízszintes gördítősávot.
 
    Mérés (2026-07-16, 1000x600 ablak): húzás közben a 2-es kártya jobb széle
-   985,5 px lett a 985 px-es hasznos szélességnél. Fél pixel — de sáv lett belőle.
+   985,5 px lett a 985 px-es hasznos szélességnél. Fél pixel - de sáv lett belőle.
    Nem a húzott kártya volt (azt a restrictToList a rácson belül tartja), hanem a
    helyet cserélő szomszéd, ezért nem a húzás korlátozása a javítás helye.
 
@@ -455,22 +455,22 @@ form.card > .input-group:first-child > .editor-side-column > :first-child {
    átbillenjen. Rövid, nem görgethető lapon a hiba nem jelentkezik.
 
    A clip és NEM a hidden: a hidden görgethető dobozt csinálna a rácsból, és a
-   másik tengelyt is auto-ra kényszerítené — a felfelé húzott kártya ettől a
+   másik tengelyt is auto-ra kényszerítené - a felfelé húzott kártya ettől a
    rácson BELÜL kapna görgetést, és a húzás automatikus görgetése is ezt a dobozt
    mozgatná az ablak helyett. A clip csak vág, dobozt nem csinál, és hagyja a
    függőleges irányt láthatónak. */
-/* A kártyasorok közötti térköz — SZÁNDÉKOSAN row-gap, nem a kártyák margója.
+/* A kártyasorok közötti térköz - SZÁNDÉKOSAN row-gap, nem a kártyák margója.
 
    Miért nem margó: a `.row` flex-konténer, ott a szomszédos margók NEM omlanak
    össze, tehát egy my-* két sor közé DUPLA térközt tenne; egy csak-alsó margó
    (mb-*) viszont az UTOLSÓ sor alá is kitesz egy térközt, amit onnan nem lehet
-   levenni (nincs "utolsó sor" CSS-szelektor — a sorokat a flex-wrap alakítja ki,
+   levenni (nincs "utolsó sor" CSS-szelektor - a sorokat a flex-wrap alakítja ki,
    nem elemhatár). A row-gap pontosan a sorok KÖZÉ tesz helyet: se az első fölé,
    se az utolsó alá.
 
    Az érték a Bootstrap 4-es lépcsője (1.5rem), hogy a kártyák közti köz a
    szerkesztő-lapok térközeivel egy skálán legyen. A rács FELETTI levegőt külön a
-   SortableCardGrid mt-3-a adja — az szándékosan kisebb (1rem). */
+   SortableCardGrid mt-3-a adja - az szándékosan kisebb (1rem). */
 .todo-grid {
     overflow-x: clip;
     row-gap: 1.5rem;
@@ -480,10 +480,10 @@ form.card > .input-group:first-child > .editor-side-column > :first-child {
 
    Miért: a "Fiók létrehozása" gomb egy <Link>-en (<a>) belül van. Ha a
    --theme-accent még hiányzik, a rá épülő --bs-btn-color érvénytelen, és a
-   böngésző az ÖRÖKÖLT színre esik vissza — az <a>-tól a Bootstrap link-kékjére
+   böngésző az ÖRÖKÖLT színre esik vissza - az <a>-tól a Bootstrap link-kékjére
    (#0d6efd). Ez önmagában egy képkocka lenne, észrevehetetlen. Csakhogy a
    Bootstrap .btn-jén 150 ms-os szín-ÁTMENET van, ezért a javítás nem pattan a
-   helyére, hanem LÁTHATÓAN átúszik kékből a téma színébe — ez volt a villanás.
+   helyére, hanem LÁTHATÓAN átúszik kékből a téma színébe - ez volt a villanás.
 
    A .theme-ready osztályt a ThemeProvider teszi ki, a változók beállítása UTÁN
    egy renderrel (contexts/theme.tsx). Így a változók érvényesülése biztosan
@@ -494,7 +494,7 @@ html:not(.theme-ready) *::after {
     transition: none !important;
 }
 
-/* CSAK a háttérszín — magasság szándékosan nincs benne. A teljes képernyőt a
+/* CSAK a háttérszín - magasság szándékosan nincs benne. A teljes képernyőt a
    lapváz külön kéri (app.tsx: min-vh-100), mert ennek az osztálynak van egy
    másik fogyasztója is: a törlés-modal ebből veszi a hátterét. Amikor a
    min-height itt volt, a modal is 100vh magas lett, és a gombok alatt hatalmas
@@ -509,7 +509,7 @@ html:not(.theme-ready) *::after {
    A szelektor SZÁNDÉKOSAN ".btn.btn-theme" (két osztály), nem sima
    ".btn-theme": a Bootstrap .btn maga is definiálja ezeket a változókat
    (--bs-btn-bg:transparent, --bs-btn-color:var(--bs-body-color)), és mivel az
-   index.css a Bootstrap ELŐTT töltődik, azonos erősségnél a Bootstrap nyerne —
+   index.css a Bootstrap ELŐTT töltődik, azonos erősségnél a Bootstrap nyerne -
    a gomb elveszítené a keretét és a betűszínét. A két osztályos szelektor
    erősebb, így a betöltési sorrendtől függetlenül a miénk érvényesül. */
 .btn.btn-theme {
@@ -548,7 +548,7 @@ html:not(.theme-ready) *::after {
 }
 
 /* A .btn-close SZÁNDÉKOSAN kimarad innen: a rajta lévő X-et maszkkal rajzoljuk,
-   és a maszk a currentColorból fest — átlátszó színnel láthatatlan lenne. */
+   és a maszk a currentColorból fest - átlátszó színnel láthatatlan lenne. */
 .no-focus {
     color: transparent !important;
     border-color: transparent !important;
@@ -556,7 +556,7 @@ html:not(.theme-ready) *::after {
     box-shadow: none !important;
 }
 
-/* A Bootstrap 5.3 a fókuszált .input-group-inputot z-index: 5-re emeli —
+/* A Bootstrap 5.3 a fókuszált .input-group-inputot z-index: 5-re emeli -
    a jelszó-mező szem-gombjának e fölött kell maradnia. */
 .z-index-6 {
     z-index: 6 !important;
@@ -581,11 +581,11 @@ html:not(.theme-ready) *::after {
     box-shadow: none !important;
 }
 
-/* A pipa EGY rajzból, a kártya színével — hat kép helyett.
+/* A pipa EGY rajzból, a kártya színével - hat kép helyett.
 
    Eddig hat PNG állt itt, színenként egy (done_danger.png, done_info.png, ...),
    pedig ugyanaz az alak volt mind. Most a rajz maszk: csak a FORMÁT adja, a
-   színt a background-color, az pedig a currentColor — vagyis az elem color-ja,
+   színt a background-color, az pedig a currentColor - vagyis az elem color-ja,
    amit a to-do színe állít be (task.tsx: text-<szín>).
 
    A -webkit- előtagos pár a régebbi Chromiumnak kell; a szabványos alak
@@ -606,14 +606,14 @@ html:not(.theme-ready) *::after {
     font-size: 150% !important;
 }
 
-/* Az X ugyanígy: egy rajz, a színt a currentColor adja — a .btn-close a to-do
+/* Az X ugyanígy: egy rajz, a színt a currentColor adja - a .btn-close a to-do
    színének text-<szín> osztályát viseli (modal.tsx), abból jön a szín. Itt nincs
    keret, amit a maszk levághatna, tehát nem kell a rajzba tenni. */
 /* Az X mérete és helye a kártyán lévő + ikonhoz igazodik: 28 px (körrel együtt),
    és a modal két szélétől ugyanannyira áll.
 
-   Három dolgot kell kimondani hozzá. A bal margó AUTO marad — az tolja a jobb
-   szélre —, de a Bootstrap negatív margói mennek: azok húznák be a padding alá,
+   Három dolgot kell kimondani hozzá. A bal margó AUTO marad - az tolja a jobb
+   szélre -, de a Bootstrap negatív margói mennek: azok húznák be a padding alá,
    aszimmetrikusan. Az align-self a fejléc függőleges közepéről a TETEJÉRE viszi,
    mert a fejléc a nála magasabb címhez igazodik, és középen az X lejjebb csúszna,
    mint amennyire az oldalától áll. A fejléc paddingját pedig duplázott
@@ -635,7 +635,7 @@ html:not(.theme-ready) *::after {
    ad, amitől az X közelebb ül a tetejéhez, mint az oldalához.
 
    A szelektor SZÁNDÉKOSAN kétszer szerepel: az index.css a Bootstrap ELŐTT
-   töltődik, tehát azonos erősségnél az ő szabálya nyerne — az !important-unk sem
+   töltődik, tehát azonos erősségnél az ő szabálya nyerne - az !important-unk sem
    segítene. Két osztálynyi specificitás viszont sorrendtől függetlenül visz.
    (Mérve: enélkül a padding félig hatott, 8px 12px lett belőle.) */
 .modal-header.modal-header {
@@ -643,7 +643,7 @@ html:not(.theme-ready) *::after {
 }
 
 
-/*modal.tsx – a törlés-modal natív <dialog> kerete*/
+/*modal.tsx - a törlés-modal natív <dialog> kerete*/
 /* A <dialog> csak a pozíció és a backdrop hordozója; a látható dobozt a belső
    .modal-content viseli (a fenti modal-szabályok mind arra hatnak). A natív
    UA-keretet és -paddinget levesszük, a szélesség a Bootstrap modal-dialoggal
@@ -654,7 +654,7 @@ html:not(.theme-ready) *::after {
 dialog.todo-modal {
     /* A <dialog> NEM .modal, ezért a Bootstrap --bs-modal-* változói (amiket a
        react-bootstrap .modal gyökere definiált) itt hiányoznának, és a
-       .modal-body padding: var(--bs-modal-padding) 0-ra esne — a felirat és a
+       .modal-body padding: var(--bs-modal-padding) 0-ra esne - a felirat és a
        gombok a keretig érnének. A body-padingot itt pótoljuk. */
     --bs-modal-padding: 1rem;
     /* A Bootstrap modal-dialog méretezését követi, breakpointonként (l. a lenti
@@ -670,26 +670,26 @@ dialog.todo-modal {
     border: none;
     background: transparent;
     /* A modal ÁTMENET NÉLKÜL, azonnal jelenik meg (a user kérése): nincs opacity-
-       fade, nincs display/overlay allow-discrete, nincs @starting-style — a natív
+       fade, nincs display/overlay allow-discrete, nincs @starting-style - a natív
        <dialog> a showModal()-ra rögtön látszik, a close()-ra rögtön eltűnik. */
 }
 
-/* MENTÉS KÖZBEN A NAVBAR LINKJEI NEM VISZNEK SEHOVA — és ezt az egérmutató
+/* MENTÉS KÖZBEN A NAVBAR LINKJEI NEM VISZNEK SEHOVA - és ezt az egérmutató
    előre megmondja.
 
    Amíg a szerkesztő mentése úton van, a useBlocker elnyeli a navigációt (logó,
    "+", szekció-váltó, szűrő-linkek): a kattintás nem hibázik, egyszerűen nem
    történik semmi. Ez épp az a "néma, normálisnak látszó" állapot, amit ez az app
-   máshol is kerül, ezért a mutató kéz helyett a sima nyilat adjuk — a felület így
+   máshol is kerül, ezért a mutató kéz helyett a sima nyilat adjuk - a felület így
    a kattintás ELŐTT árulja el, hogy most nincs hova menni.
 
    CSAK a linkekre (`a`) hat, szándékosan. A téma-kapcsoló és a kijelentkezés
    gomb, nem link, és mentés közben is MŰKÖDIK (a kijelentkezés megvárja a
-   mentést, l. pendingSave.ts) — rájuk tehetetlenséget mutatni hazugság volna.
+   mentést, l. pendingSave.ts) - rájuk tehetetlenséget mutatni hazugság volna.
 
    Az osztályt a Navbar teszi ki (components/Navbar/navbar.tsx), és MA CSAK A
    KIJELENTKEZÉS teszi fel. Korábban a mentés is: akkor a linkek a normál
-   egérmutatót kapták, mert a blocker elnyelte a navigációt. Ezt visszavontuk —
+   egérmutatót kapták, mert a blocker elnyelte a navigációt. Ezt visszavontuk -
    a blocker a mentés végeztével FOLYTATJA is a navigációt, tehát a kattintás
    elér a céljához, csak később; ott a kéz-kurzor igazat mond. A név (`blocked`,
    nem `saving`) azért maradt a hatásra utaló, mert a kiváltó ok bővülhet. */
@@ -697,11 +697,11 @@ dialog.todo-modal {
     /* NEM CSAK a kurzort veszi el: a linkek KATTINTHATATLANOK is. Kijelentkezés
        közben a navigációnak nincs értelme (a lap megy el), és nem is ártalmatlan:
        egy kattintás leválasztaná a szerkesztőt, ami elindítaná a leváláskori
-       mentését — miközben a kijelentkezés mentése már fut.
+       mentését - miközben a kijelentkezés mentése már fut.
 
        A `pointer-events: none` az EGÉRRE hat; a billentyűzetes aktiválás (Tab +
        Enter) elvben megmarad. Az a 300 ms-os résben elméleti, és a hatása is csak
-       egy felesleges navigáció, amit a lap eltűnése úgyis elmos — a linkek
+       egy felesleges navigáció, amit a lap eltűnése úgyis elmos - a linkek
        tabindexét ezért nem bolygatjuk. */
     pointer-events: none;
     cursor: default;
@@ -712,19 +712,19 @@ dialog.todo-modal {
    Törlés közben ("Törlés…") a dialógusban NINCS egyetlen fókuszálható elem sem: a
    törzs (a kérdés és a gombok) nincs kirajzolva, és a bezáró X is eltűnik. A
    böngésző ilyenkor magára a <dialog>-ra teszi a fókuszt, és kirajzolja köré az
-   alapértelmezett fókuszgyűrűt — egy fehér, szögletes keretet a lekerekített doboz
+   alapértelmezett fókuszgyűrűt - egy fehér, szögletes keretet a lekerekített doboz
    körül. Headless renderrel mérve, 2026-08-20.
 
    Kioltani biztonságos: ez a fókusz nem a felhasználó billentyűs navigációjából
    származik (nincs hova lépni), tehát nincs mit láthatóvá tenni. A dialóguson
-   BELÜLI gombok saját fókuszgyűrűje érintetlen marad — a szelektor csak magára a
+   BELÜLI gombok saját fókuszgyűrűje érintetlen marad - a szelektor csak magára a
    <dialog> elemre hat. */
 dialog.todo-modal:focus {
     outline: none;
 }
 
 /* 576px fölött a Bootstrap a margót 1.75rem-re növeli (--bs-modal-margin), a
-   modal a max 500px-en, középen — a mobil 0.5rem helyett több levegő nagy
+   modal a max 500px-en, középen - a mobil 0.5rem helyett több levegő nagy
    képernyőn. (A width: calc(100% - 1rem) marad, de a max-width 500px korlátoz.) */
 @media (min-width: 576px) {
     dialog.todo-modal {
@@ -732,7 +732,7 @@ dialog.todo-modal:focus {
     }
 }
 
-/* A háttér elsötétítése — a react-bootstrap backdrop-ja is ~félig áttetsző fekete.
+/* A háttér elsötétítése - a react-bootstrap backdrop-ja is ~félig áttetsző fekete.
    Átmenet NÉLKÜL (mint a modal doboz): a sötét háttér a modallal együtt, azonnal
    megjelenik. NINCS backdrop-filter blur (a Pi-n akadozott). */
 dialog.todo-modal::backdrop {
@@ -741,13 +741,13 @@ dialog.todo-modal::backdrop {
 
 /* EGYETLEN PIROS AZ EGÉSZ APPBAN.
 
-   Két piros élt egymás mellett: a Bootstrapé (#dc3545 — a törlés-gomb, a
-   `text-danger`, és a to-do paletta "danger" színe) és az appé (#db1937 — a
+   Két piros élt egymás mellett: a Bootstrapé (#dc3545 - a törlés-gomb, a
+   `text-danger`, és a to-do paletta "danger" színe) és az appé (#db1937 - a
    szerző-szűrt idézet-nézet akcentusa, a betöltési hiba egész lapos színe, a
    hibabuborék). Fekete háttéren a kettő szemmel is elválik, és egy felületen két
    "piros" nem stílus, hanem következetlenség.
 
-   Itt a BOOTSTRAP pirosát húzzuk át a mienkre — így minden érintett elem együtt
+   Itt a BOOTSTRAP pirosát húzzuk át a mienkre - így minden érintett elem együtt
    vált: a gombok (`btn-danger`), a szövegek (`text-danger`), a keretek
    (`border-danger`) és a to-do kártyák piros színe is.
 
@@ -756,7 +756,7 @@ dialog.todo-modal::backdrop {
    hex önmagában nem elég.
 
    A `.btn-danger` a Bootstrapben NEM a `--bs-danger`-ből dolgozik, hanem beégetett
-   értékekből — ezért a gomb saját változóit külön kell átírni. A `filter:
+   értékekből - ezért a gomb saját változóit külön kell átírni. A `filter:
    brightness()` a hover/aktív árnyalatokra: így egyetlen szám határozza meg az
    egész családot, nem kell három kézzel kevert hexát karbantartani.
 
@@ -794,13 +794,13 @@ dialog.todo-modal::backdrop {
 /* A HIBAJELZÉS KIÚT-GOMBJA a MEGOLDÁS színét viseli, nem a hibáét.
 
    A betöltési hiba az egész lapot pirosra váltja (--theme-accent), és ez így
-   helyes: a baj látszódjon. A gomb viszont nem a baj, hanem a kiút belőle —
+   helyes: a baj látszódjon. A gomb viszont nem a baj, hanem a kiút belőle -
    ezért a hiba ELŐTTI akcentust kapja (--theme-accent-base, a ThemeProvider
    írja). Így a piros mezőben az egyetlen NEM piros elem pontosan az, amit a
    felhasználónak meg kell nyomnia.
 
    Külön osztály (és nem inline stílus), mert a Bootstrap gomb-változóiból hetet
-   kell átírni — az inline alak itt olvashatatlan lenne. */
+   kell átírni - az inline alak itt olvashatatlan lenne. */
 .btn.btn-outline-accent-base {
     --bs-btn-color: var(--theme-accent-base);
     --bs-btn-border-color: var(--theme-accent-base);
@@ -816,7 +816,7 @@ dialog.todo-modal::backdrop {
 
    Az EGÉSZ SOR gomb (üzenet + ikon), nem csak az ikon: a hibajelzés és a kiút
    belőle egy dolog, tehát egy találati felület. Telefonon ez a döntés súlyosabb,
-   mint asztali gépen — egy ikonnyi (14 px) cél ott alig eltalálható.
+   mint asztali gépen - egy ikonnyi (14 px) cél ott alig eltalálható.
 
    A gomb NEM Bootstrap-gomb: a .btn a saját szín-, keret- és padding-változóit
    hozná, amiket egyesével kellene visszabontani. Egy csupasz <button> alapból
@@ -825,7 +825,7 @@ dialog.todo-modal::backdrop {
    A PÖRGÉS SEBESSÉGE a Bootstrap betöltő-karikájáé (.spinner-border:
    --bs-spinner-animation-speed), hogy a felületen EGYFÉLE "dolgozom" ütem
    legyen. A FontAwesome alapértelmezése ennél lassabb (2 s), ezért írjuk felül.
-   A szám itt MÁSOLAT — a Bootstrap CSS-e a node_modules-ban él, változóval nem
+   A szám itt MÁSOLAT - a Bootstrap CSS-e a node_modules-ban él, változóval nem
    érhető el innen (a --bs-spinner-animation-speed csak magukon a spinner-
    elemeken van definiálva, tehát a var() itt mindig a fallbackre esne, és a
    kötés csak LÁTSZANA élőnek). Az elcsúszást ezért teszt őrzi:
@@ -838,13 +838,13 @@ dialog.todo-modal::backdrop {
 }
 
 /* AZ IKON VASTAGSÁGA. A FontAwesome ingyenes készletében a `rotate` CSAK tömör
-   (solid) alakban létezik — nincs vékonyabb (regular) változata, amire váltani
+   (solid) alakban létezik - nincs vékonyabb (regular) változata, amire váltani
    lehetne, és egy tömör glyph vonalvastagsága CSS-ből nem állítható. Ami marad:
    a MÉRET, mert a vonalak vele arányosan vékonyodnak.
 
    A 0.72em mérés eredménye, nem érzés: a szöveg mellé rendereltük 0.85 / 0.78 /
    0.72em-mel, háromszoros nagyításban összehasonlítva a betűszárak vastagságával
-   — 0.85-nél az ikon láthatóan nehezebb, 0.72-nél olvasódik azonos súlyúnak.
+   - 0.85-nél az ikon láthatóan nehezebb, 0.72-nél olvasódik azonos súlyúnak.
    Lejjebb menni már a felismerhetőség rovására menne.
 
    A kisebb ikon nem rontja a találati felületet: az EGÉSZ SOR a gomb. */

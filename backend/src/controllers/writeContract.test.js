@@ -1,22 +1,22 @@
-/* AZ ÍRÁS-VÉGPONTOK SZERZŐDÉSE — három szabály, amit MINDEN szekciónak be kell
+/* AZ ÍRÁS-VÉGPONTOK SZERZŐDÉSE - három szabály, amit MINDEN szekciónak be kell
    tartania, és amelyek megszegése NÉMA: a végpont nem hibázik, a felület
    működni látszik, csak az eredmény rossz.
 
      (1) A tulajdonos a TOKENBŐL jön. A kérés törzsében küldött `user` mezőt a
          szerver figyelmen kívül hagyja. Ez a régi alkalmazás fő gyengesége
          volt: hitt a kliensnek. Ha valaha visszaszivárogna a body-ból olvasás,
-         semmi nem jelezné — a saját böngészőnk sosem küld hamis user-t.
+         semmi nem jelezné - a saját böngészőnk sosem küld hamis user-t.
      (2) A módosítás FUTTATJA a séma-validátorokat. A Mongoose a
          findByIdAndUpdate-nél alapból NEM teszi (nem tölti be a dokumentumot,
          csak parancsot küld), tehát a `runValidators: true` elhagyásával a
          módosítás megkerülné a required-eket, amiket a létrehozás betart.
-     (3) MINDEN írás — a TÖRLÉS is — lépteti a felhasználó szekciónkénti
+     (3) MINDEN írás - a TÖRLÉS is - lépteti a felhasználó szekciónkénti
          változás-számlálóját (changes.js). A napi mentés ebből dönti el, kell-e új
          fájl; egy kimaradt léptetés az írást hagyná ki a mentésből. (Korábban itt
          az updatedAt-bump állt: a mentés abból döntött, és a törlést nem látta.)
 
    A modelleket végrehajtó memóriamodellre cseréljük (test/memoryModel.js), és a
-   mentett dokumentumot, illetve a findByIdAndUpdate argumentumait rögzítjük —
+   mentett dokumentumot, illetve a findByIdAndUpdate argumentumait rögzítjük -
    adatbázis nem kell. A két szekció ugyanazokat az állításokat kapja: egy
    jövőbeli szekció felvételekor a SECTIONS-be írt egyetlen sor elég. */
 const test = require("node:test");
@@ -35,13 +35,13 @@ const newId = () => new mongoose.Types.ObjectId().toString();
 const OWNER = newId();
 const STRANGER = newId();
 
-// Amit a controllerek mentettek, illetve módosítottak — a tesztek ezt vizsgálják.
+// Amit a controllerek mentettek, illetve módosítottak - a tesztek ezt vizsgálják.
 const saved = [];
 const updates = [];
 // A változás-számláló léptetései: melyik felhasználó melyik szekció-kulcsa.
 const bumps = [];
 
-/* Egy szekció modellje: VÉGREHAJTÓ memóriamodell (test/memoryModel.js) — a hely
+/* Egy szekció modellje: VÉGREHAJTÓ memóriamodell (test/memoryModel.js) - a hely
    kiszámítása tényleges szomszéd-lekérdezéseket futtat, egy kézzel írt válasz-mock ezt
    nem szolgálná ki hűen. A mentést és a módosítást kémfüggvény jegyzi: a módosítás
    OPCIÓIT (runValidators) is, amit a memóriamodell maga nem néz. */
@@ -59,7 +59,7 @@ function trackedModel(exportName) {
 
 /* A két szekció: a mockolt modell útvonala, egy meglévő elem, és a KÉT kérés-törzs
    (létrehozás/módosítás), amit a controllerek várnak. A törzsekben SZÁNDÉKOSAN
-   ott a hamis `user` — épp azt vizsgáljuk, hogy a szerver eldobja-e. */
+   ott a hamis `user` - épp azt vizsgáljuk, hogy a szerver eldobja-e. */
 const SECTIONS = [
     {
         name: "to-do",
@@ -83,7 +83,7 @@ const SECTIONS = [
 ];
 
 const userModelPath = require.resolve("../models/users");
-// A létrehozás a sírköveket is kérdezi, a törlés írja (src/deletions.js) — memóriában.
+// A létrehozás a sírköveket is kérdezi, a törlés írja (src/deletions.js) - memóriában.
 stubTombstones();
 require.cache[userModelPath] = {
     id: userModelPath, filename: userModelPath, loaded: true,
@@ -101,7 +101,7 @@ for (const section of SECTIONS) {
     };
 }
 
-// A controllereket a mockok BEÁLLÍTÁSA UTÁN töltjük be — így a mockolt modellt látják.
+// A controllereket a mockok BEÁLLÍTÁSA UTÁN töltjük be - így a mockolt modellt látják.
 const auth = require("../middleware/auth");
 const requireOwnership = require("../middleware/requireOwnership");
 const controllers = {
@@ -139,7 +139,7 @@ const token = sessionCookieFor(OWNER);
 const post = (section, path, body) =>
     request(apps[section.name]).post(path).set("Cookie", token).send(body);
 
-/* Minden teszt előtt a lista: a meglévő elem, és MÖGÖTTE egy második — így az
+/* Minden teszt előtt a lista: a meglévő elem, és MÖGÖTTE egy második - így az
    átsorolás valódi helyváltást kérhet (a második UTÁN), nem „ugyanoda" (az nem írna). */
 const SECOND = Object.fromEntries(SECTIONS.map((section) => [section.name, newId()]));
 test.beforeEach(() => {
@@ -155,7 +155,7 @@ for (const section of SECTIONS) {
     // A módosítás törzse: a létrehozáséval azonos mezők + a szerkesztett elem id-ja.
     const updateBody = () => ({...section.createBody, id: section.existing._id});
 
-    test(`${section.name} — létrehozás: a törzsben küldött user-t ELDOBJA, a tokenét menti`, async () => {
+    test(`${section.name} - létrehozás: a törzsben küldött user-t ELDOBJA, a tokenét menti`, async () => {
         await post(section, "/create", section.createBody);
 
         assert.strictEqual(saved.length, 1);
@@ -163,7 +163,7 @@ for (const section of SECTIONS) {
         assert.notStrictEqual(saved[0].user, STRANGER);
     });
 
-    test(`${section.name} — módosítás: a törzsben küldött user NEM írja át a tulajdonost`, async () => {
+    test(`${section.name} - módosítás: a törzsben küldött user NEM írja át a tulajdonost`, async () => {
         await post(section, "/update", updateBody());
 
         assert.strictEqual(updates.length, 1);
@@ -171,22 +171,22 @@ for (const section of SECTIONS) {
         assert.strictEqual(updates[0].payload.user, undefined);
     });
 
-    test(`${section.name} — módosítás: futtatja a séma-validátorokat`, async () => {
+    test(`${section.name} - módosítás: futtatja a séma-validátorokat`, async () => {
         await post(section, "/update", updateBody());
 
         assert.strictEqual(updates[0].options?.runValidators, true);
     });
 
-    /* Az átsorolás (húzás) is módosítás: a sorszámot írja — enélkül egy húzás
+    /* Az átsorolás (húzás) is módosítás: a sorszámot írja - enélkül egy húzás
        érvénytelen sorszámot rögzíthetne. */
-    test(`${section.name} — átsorolás: futtatja a séma-validátorokat`, async () => {
+    test(`${section.name} - átsorolás: futtatja a séma-validátorokat`, async () => {
         await post(section, "/reorder", {id: section.existing._id, after: SECOND[section.name], before: null});
 
         assert.strictEqual(updates.length, 1);
         assert.strictEqual(updates[0].options?.runValidators, true);
     });
 
-    /* (3) A VÁLTOZÁS-SZÁMLÁLÓ — mind a négy írás-végponton, a TOKEN tulajdonosáéra
+    /* (3) A VÁLTOZÁS-SZÁMLÁLÓ - mind a négy írás-végponton, a TOKEN tulajdonosáéra
        és a SZEKCIÓ kulcsára. A törlés a lényeg: azt a régi, időbélyeg-alapú
        mentés-döntés nem látta, ha senkit nem tolt el. */
     for (const [operation, body] of [
@@ -195,7 +195,7 @@ for (const section of SECTIONS) {
         ["átsorolás", () => ["/reorder", {id: section.existing._id, after: SECOND[section.name], before: null}]],
         ["törlés", () => ["/delete", {id: section.existing._id}]],
     ]) {
-        test(`${section.name} — ${operation}: lépteti a szekció változás-számlálóját`, async () => {
+        test(`${section.name} - ${operation}: lépteti a szekció változás-számlálóját`, async () => {
             const [path, payload] = body();
 
             const response = await post(section, path, payload);
@@ -204,7 +204,7 @@ for (const section of SECTIONS) {
             assert.ok(bumps.length >= 2, `előtte ÉS utána is léptet (léptetések: ${bumps.length})`);
             for (const bump of bumps) {
                 assert.deepStrictEqual(bump, {user: OWNER, key: "changes." + section.exportName},
-                    "a token tulajdonosáét és a saját szekcióét — nem a törzsben küldött idegenét");
+                    "a token tulajdonosáét és a saját szekcióét - nem a törzsben küldött idegenét");
             }
         });
     }

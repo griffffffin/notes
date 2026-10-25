@@ -1,9 +1,9 @@
-/* A SZINKRON-VÉGPONT tesztjei (controllers/sync.js) — a VALÓDI router-láncon (auth, egyidejűségi
+/* A SZINKRON-VÉGPONT tesztjei (controllers/sync.js) - a VALÓDI router-láncon (auth, egyidejűségi
    plafon, kérés-keret, kurzor-validátor), memóriamodellekkel: az idézet és a sírkő a végrehajtó
    memóriamodell (test/memoryModel.js), a felhasználó a közös számláló-pótlék.
 
    A LÉNYEG: egy kliens-TÜKÖR, amit csak a lapokból építünk (reset → ürítés; elemek → felvétel;
-   sírkövek → törlés), a szerver ÁLLAPOTÁVAL kell egyeznie — akárhogy szórjuk a szinkron lapjait
+   sírkövek → törlés), a szerver ÁLLAPOTÁVAL kell egyeznie - akárhogy szórjuk a szinkron lapjait
    az írások közé, akárhol szakítjuk meg és folytatjuk. Ugyanez valódi FerretDB-n is lefut (a
    repón kívüli mérő-szkripttel, 50 000 elemen). */
 const test = require("node:test");
@@ -55,7 +55,7 @@ async function syncPage(user, client) {
         const have = client.mirror.get(gone._id);
         if (!have || have.seq < gone.seq) client.mirror.delete(gone._id);
     }
-    // A fejléc a következő lap kurzora — pontosan a törzsé; a záró lapon nincs.
+    // A fejléc a következő lap kurzora - pontosan a törzsé; a záró lapon nincs.
     assert.strictEqual(response.headers["sync-next"], page.done ? undefined : page.cursor);
     client.cursor = page.cursor;
     client.pages.push(page);
@@ -70,11 +70,11 @@ async function syncAll(user, client) {
 }
 const newClient = () => ({cursor: null, mirror: new Map(), pages: []});
 
-/* A szerver állapota a felhasználóra — ugyanabban az alakban, ahogy a tükör tárolja. */
+/* A szerver állapota a felhasználóra - ugyanabban az alakban, ahogy a tükör tárolja. */
 const serverView = (user) => new Map(Quotes.state.filter((item) => item.user === user)
     .map((item) => [String(item._id), {_id: String(item._id), ciphertext: item.ciphertext, order: item.order, seq: item.seq}]));
 /* A lapon belül az elemek és a sírkövek is seq-sorrendben jönnek, és minden rekord a lap által
-   lefedett (előző kurzor, kurzor] tartományban van — a lapok nem fedik át egymást. */
+   lefedett (előző kurzor, kurzor] tartományban van - a lapok nem fedik át egymást. */
 function assertPagesOrdered(client) {
     let previous = 0;
     for (const page of client.pages) {
@@ -93,20 +93,20 @@ function assertMirrors(user, client, page) {
     assert.strictEqual(page.count, serverView(user).size, "a záró lap elemszáma");
 }
 
-// Írás-segédek a VALÓDI írási utakon (createOnce, writeItem, deleteItem) — mint a végpontok.
+// Írás-segédek a VALÓDI írási utakon (createOnce, writeItem, deleteItem) - mint a végpontok.
 const create = (user, itemId = newItemId(), after = null) => createOnce({
     Model: Quotes, userId: user, document: {_id: itemId, user, ciphertext: "e2ee1.c" + itemId}, placement: {after, before: null},
 }).then(() => itemId);
 const update = (user, itemId) => writeItem(Quotes, user, itemId, {ciphertext: "e2ee1.u" + nextItem++});
 async function move(user, itemId, after) {
-    if (itemId === after) return;   // önmaga mögé — a valódi validátor elutasítaná
+    if (itemId === after) return;   // önmaga mögé - a valódi validátor elutasítaná
     const moving = Quotes.state.find((item) => String(item._id) === itemId);
     const slot = await resolveSlot(Quotes, user, {after, before: null}, moving);
     if (!slot.unchanged) await writeItem(Quotes, user, itemId, {}, slot);
 }
 const remove = (user, itemId) => deleteItem(Quotes, user, itemId);
 
-test("üres fiók: egyetlen záró lap, reset, 0 elem — és a kurzor a számlálón", async () => {
+test("üres fiók: egyetlen záró lap, reset, 0 elem - és a kurzor a számlálón", async () => {
     const user = freshUser();
     const client = newClient();
     const page = await syncAll(user, client);
@@ -130,7 +130,7 @@ test("teljes szinkron: a tükör a szerver állapota, és a lapok seq-sorrendben
     assertPagesOrdered(client);
 });
 
-test("a DELTA csak a kurzor óta változottat hozza — a nem változott elem nem jön újra", async () => {
+test("a DELTA csak a kurzor óta változottat hozza - a nem változott elem nem jön újra", async () => {
     const user = freshUser();
     const ids = [await create(user), await create(user), await create(user)];
     const client = newClient();
@@ -159,13 +159,13 @@ test("véletlen írások közé szórt, részleges szinkron-lapok után is a tü
         else if (roll < 0.7) await move(user, live[Math.floor(random() * live.length)], live[Math.floor(random() * live.length)]);
         else if (roll < 0.8) await create(user, newItemId(), live[0]).then((itemId) => live.push(itemId));   // ugyanoda: újraosztás
         else if (roll < 0.9) await remove(user, live.splice(Math.floor(random() * live.length), 1)[0]);
-        else await syncPage(user, client);   // egyetlen lap — a szinkron „megszakad", később folytatódik
+        else await syncPage(user, client);   // egyetlen lap - a szinkron „megszakad", később folytatódik
     }
     const page = await syncAll(user, client);
     assertMirrors(user, client, page);
 });
 
-test(`a lap legfeljebb ${PAGE_RECORDS} rekord — több lapon át is teljes`, async () => {
+test(`a lap legfeljebb ${PAGE_RECORDS} rekord - több lapon át is teljes`, async () => {
     const user = freshUser();
     for (let index = 0; index < PAGE_RECORDS + 300; index++) await create(user);
     const client = newClient();
@@ -175,7 +175,7 @@ test(`a lap legfeljebb ${PAGE_RECORDS} rekord — több lapon át is teljes`, as
     assertMirrors(user, client, page);
 });
 
-test(`a lap bájt-kerete (~${PAGE_BYTES}) tart: nagy borítékokból kevés fér egy lapra — de legalább egy`, async () => {
+test(`a lap bájt-kerete (~${PAGE_BYTES}) tart: nagy borítékokból kevés fér egy lapra - de legalább egy`, async () => {
     const user = freshUser();
     const big = "e2ee1." + "A".repeat(400000);
     for (let index = 0; index < 6; index++) {
@@ -197,7 +197,7 @@ test(`a lap bájt-kerete (~${PAGE_BYTES}) tart: nagy borítékokból kevés fér
 
 test("elemek és sírkövek VEGYESEN, betelő lapokon át: semmi nem marad ki, és a lapok seq-sorrendben fednek", async () => {
     /* DELTA kell, nem friss szinkron: egy elveszett sírkő csak annál a kliensnél látszik, akinél az
-       elem MÁR megvan — friss szinkronban a törölt elem el sem jut a tükörbe (a mutáció-próba így
+       elem MÁR megvan - friss szinkronban a törölt elem el sem jut a tükörbe (a mutáció-próba így
        találta meg, hogy az első változat nem fogta az elem- és sírkő-fejek összefésülését). */
     const user = freshUser();
     const old = [];
@@ -237,11 +237,11 @@ test("ritkás seq-tér (sok módosítás után): az ablak alkalmazkodik, és sem
         Quotes.aggregate = original;
     }
     /* Az ablak a ritkás tartományban NŐ: az első (1000 széles) ablak üres, a következő már
-       nyolcszoros, és lefedi a maradékot — két kör. Rögzített szélességgel négy kellene. */
+       nyolcszoros, és lefedi a maradékot - két kör. Rögzített szélességgel négy kellene. */
     assert.strictEqual(windows, 2, `${windows} ablak`);
 });
 
-test("a válasz mezői pontosan a whitelist: elem {_id, ciphertext, order, seq}, sírkő {_id, seq} — tulajdonos soha", async () => {
+test("a válasz mezői pontosan a whitelist: elem {_id, ciphertext, order, seq}, sírkő {_id, seq} - tulajdonos soha", async () => {
     const user = freshUser();
     const kept = await create(user);
     await remove(user, await create(user));
@@ -253,9 +253,9 @@ test("a válasz mezői pontosan a whitelist: elem {_id, ciphertext, order, seq},
     assert.ok(!JSON.stringify(page).includes(user), "a tulajdonos azonosítója nem mehet ki");
 });
 
-test("MÁS felhasználó elemei és sírkövei SOHA nem jönnek — és a lapok határait sem befolyásolják (több-bérlős szigetelés)", async () => {
+test("MÁS felhasználó elemei és sírkövei SOHA nem jönnek - és a lapok határait sem befolyásolják (több-bérlős szigetelés)", async () => {
     /* A két fiók seq-jei ugyanabban a tartományban járnak (mindkét számláló 1-ről indul): ha a lap
-       tervezése nem a kérőre szűkítene, az idegen elemek a saját lapjait töltenék ki — a válasz
+       tervezése nem a kérőre szűkítene, az idegen elemek a saját lapjait töltenék ki - a válasz
        tartalma még helyes volna, a lapok mérete viszont egy idegen fiókról beszélne (oldalcsatorna). */
     const owner = freshUser(), stranger = freshUser();
     for (let index = 0; index < PAGE_RECORDS + 500; index++) await create(stranger);
@@ -301,7 +301,7 @@ test("MÁS generációjú kurzor: teljes újraszinkron (reset), az elejéről", 
     assert.strictEqual(page.items.length, 1);
 });
 
-test("a számlálónál NAGYOBB kurzor (visszaesett adatbázis): reset, és a generáció forog — a régi kurzorok érvénytelenek", async () => {
+test("a számlálónál NAGYOBB kurzor (visszaesett adatbázis): reset, és a generáció forog - a régi kurzorok érvénytelenek", async () => {
     const user = freshUser();
     await create(user);
     const client = newClient();
@@ -319,7 +319,7 @@ test("a számlálónál NAGYOBB kurzor (visszaesett adatbázis): reset, és a ge
     assert.strictEqual(otherPage.reset, true, "a másik eszköz is újraszinkronizál");
 });
 
-test("a sírkő-padló alatti kurzor: reset — a padlón álló még folytat", async () => {
+test("a sírkő-padló alatti kurzor: reset - a padlón álló még folytat", async () => {
     const user = freshUser();
     await create(user);
     const client = newClient();
@@ -388,7 +388,7 @@ test("token nélkül 401 (az auth mögött áll)", async () => {
     assert.strictEqual((await request(app).post("/quotes/sync").send({cursor: null})).status, 401);
 });
 
-test("a kérés-keret: 600 kérés / 10 perc fiókonként — a 601. 429, Retry-After-rel", async () => {
+test("a kérés-keret: 600 kérés / 10 perc fiókonként - a 601. 429, Retry-After-rel", async () => {
     const user = freshUser();
     for (let index = 0; index < 600; index++) assert.strictEqual((await sync(user, null)).status, 200, `${index + 1}.`);
     const blocked = await sync(user, null);
@@ -397,7 +397,7 @@ test("a kérés-keret: 600 kérés / 10 perc fiókonként — a 601. 429, Retry-
     assert.strictEqual((await sync(freshUser(), null)).status, 200, "más fiók érintetlen");
 });
 
-test("fiókonként 4 szinkron-kérés lehet úton: a többi azonnal 429 — és a túlcsorduló kérés a kérés-keretből sem fogy", async () => {
+test("fiókonként 4 szinkron-kérés lehet úton: a többi azonnal 429 - és a túlcsorduló kérés a kérés-keretből sem fogy", async () => {
     const user = freshUser();
     await create(user);
     let release;
@@ -409,9 +409,9 @@ test("fiókonként 4 szinkron-kérés lehet úton: a többi azonnal 429 — és 
         const held = [1, 2, 3, 4].map(() => sync(user, null).then((response) => response));
         await new Promise((resolve) => setTimeout(resolve, 100));
         /* Időkorláttal: ha a plafon nem fog, az 5. kérés a zár előtt sorba áll, és a kapu
-           elengedéséig (lent) nem jön válasz — a teszt ne fagyjon le, hanem nevesítve bukjon. */
+           elengedéséig (lent) nem jön válasz - a teszt ne fagyjon le, hanem nevesítve bukjon. */
         const fifth = await Promise.race([sync(user, null), new Promise((resolve) => setTimeout(() => resolve(null), 2000))]);
-        assert.ok(fifth, "az 5. kérésre azonnal válasz jön — nem áll sorba");
+        assert.ok(fifth, "az 5. kérésre azonnal válasz jön - nem áll sorba");
         assert.strictEqual(fifth.status, 429);
         assert.strictEqual(fifth.headers["retry-after"], "1");
         /* A plafon a kérés-keret ELŐTT áll: a túlcsorduló kérés el sem jut a keretig. Ha fordítva
@@ -428,7 +428,7 @@ test("fiókonként 4 szinkron-kérés lehet úton: a többi azonnal 429 — és 
     }
 });
 
-test("az egyidejűségi plafon a /sync láncában áll (a /create-ében nem — a felismerő diszkriminál)", () => {
+test("az egyidejűségi plafon a /sync láncában áll (a /create-ében nem - a felismerő diszkriminál)", () => {
     const quotes = sectionRouter(routes, "quotes");
     const isConcurrencyLimit = (handle) => typeof handle.activeCallers === "function";
     assert.ok(chainHas(quotes, "sync", isConcurrencyLimit));

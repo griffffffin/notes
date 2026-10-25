@@ -1,17 +1,17 @@
-/* A SORSZÁMOZÁS ÉPSÉGÉNEK ELLENŐRZÉSE — a MEGLÉVŐ adaton.
+/* A SORSZÁMOZÁS ÉPSÉGÉNEK ELLENŐRZÉSE - a MEGLÉVŐ adaton.
 
    A RITKA sorszámozás (src/ordering.js) szabálya: minden elem sorszáma BIZTONSÁGOS
    EGÉSZ a ±2^52 határon belül, és a lista sorrendje az (order, _id) kulcs. Az
    azonosító egyedi, tehát ha minden sorszám érvényes, a kulcs SZIGORÚAN rendezi a
-   listát — ez az invariáns. A hézag nem hiba (az a tartalék hely), és a régi, sűrű
+   listát - ez az invariáns. A hézag nem hiba (az a tartalék hely), és a régi, sűrű
    1..N sorozat sem kell már.
 
    KÉT KÜLÖNBÖZŐ SÚLYÚ LELET:
      - HIBÁS sorszám (hiányzó, nem szám, nem egész, határon kívüli): a rendezés
        kiszámíthatatlan, a hely-számítás rossz eredményt adhat → HIBA;
-     - HOLTVERSENY (két elem ugyanazon a sorszámon): NEM hiba — a kulcs az
+     - HOLTVERSENY (két elem ugyanazon a sorszámon): NEM hiba - a kulcs az
        azonosítóval feloldja, és a következő odaillő beszúrás újraosztással szét is
-       választja őket —, de TÁJÉKOZTATÁS: a szerver a valódi szomszédok közé számol,
+       választja őket -, de TÁJÉKOZTATÁS: a szerver a valódi szomszédok közé számol,
        tehát maga nem hoz létre ilyet. Ha mégis van, egy régi sérülés vagy egy kézi
        beavatkozás nyoma, amiről tudni érdemes.
 
@@ -21,7 +21,7 @@
        az egyik írást;
      - a felhasználó SZÁMLÁLÓJÁNÁL NAGYOBB seq → HIBA: azt a szinkron sosem éri el (és egy
        visszaállítás nyoma lehet);
-     - HIÁNYZÓ (vagy érvénytelen) seq, és a régi `updatedAt` (E2EE.md 6.3/D7) — az átállás
+     - HIÁNYZÓ (vagy érvénytelen) seq, és a régi `updatedAt` (E2EE.md 6.3/D7) - az átállás
        ELŐTT várható (a spread-ordering pótolja, illetve törli), ezért ott TÁJÉKOZTATÁS; az
        átállás UTÁN (`--migrated`) HIBA: seq nélkül az elem a szinkron számára láthatatlan.
 
@@ -39,7 +39,7 @@
 
 /* Az env-et a Node tölti a `--env-file`-lal (l. a Futtatás-sort és src/app.js
    indoklását); korábban itt `dotenv` állt. A TESZT (check-ordering.test.js) csak a
-   tiszta `problemsFor`-t importálja, DB nélkül — annak nem kell env-fájl. */
+   tiszta `problemsFor`-t importálja, DB nélkül - annak nem kell env-fájl. */
 const mongoose = require("mongoose");
 const {discoverSections} = require("./exportSections");
 const {isValidOrder} = require("../src/ordering");
@@ -48,7 +48,7 @@ const Users = require("../src/models/users");
 
 /* Egy felhasználó egy szekción belüli elemei ({_id, order}). A két lelet külön, mert a
    súlyuk más (l. fent): a HIBÁS sorszámú elemek azonosítói, és a HOLTVERSENYBEN álló
-   (érvényes) sorszámok. A sorrend nem számít — a find() sorrendje nem garantált. */
+   (érvényes) sorszámok. A sorrend nem számít - a find() sorrendje nem garantált. */
 function problemsFor(items) {
     const invalid = items.filter((item) => !isValidOrder(item.order)).map((item) => String(item._id));
     const seen = new Map();
@@ -59,7 +59,7 @@ function problemsFor(items) {
     return {invalid, ties};
 }
 
-/* A változás-jel leletei egy felhasználó egy szekción belüli elemeire ({_id, seq, updatedAt}) —
+/* A változás-jel leletei egy felhasználó egy szekción belüli elemeire ({_id, seq, updatedAt}) -
    TISZTA függvény. A `counter` a felhasználó szekció-számlálója (a mező nélküli fiók 0). A
    súlyuk a fájl elején: az ismétlődés és a számláló fölötti érték mindig hiba, a hiányzó seq
    és a régi updatedAt az átállás előtt várható. */
@@ -75,7 +75,7 @@ function seqProblemsFor(items, counter) {
 
 async function main() {
     const migrated = process.argv.includes("--migrated");
-    /* A szekciókat a MODELLEK mondják meg, nincs kézi lista — ugyanaz a felderítés,
+    /* A szekciókat a MODELLEK mondják meg, nincs kézi lista - ugyanaz a felderítés,
        amit a napi export használ. A `errors` a nyilatkozat nélküli modelleké: azokat
        kiírjuk és a végén bukunk, de a nyilatkozó szekciókat attól még megnézzük
        (a hangos hiba ne vigye magával a működő ellenőrzést). */
@@ -88,7 +88,7 @@ async function main() {
 
     let broken = 0;
     for (const section of sections) {
-        // Csak a mezők kellenek, amiből a szabály áll — a tartalom nem tartozik ránk.
+        // Csak a mezők kellenek, amiből a szabály áll - a tartalom nem tartozik ránk.
         const items = await section.model.find({}, {user: 1, order: 1, seq: 1, updatedAt: 1}).lean();
         const byUser = new Map();
         for (const item of items) {
@@ -145,7 +145,7 @@ async function main() {
         (migrated ? "; minden elemnek egyedi, a számlálón belüli változás-jele van, régi updatedAt nélkül." : "."));
 }
 
-/* A tiszta szabály KÜLÖN is kimondva — a tesztje adatbázis nélkül futtatható,
+/* A tiszta szabály KÜLÖN is kimondva - a tesztje adatbázis nélkül futtatható,
    és az `require.main` vizsgálat miatt a szkript importáláskor nem indul el. */
 module.exports = {problemsFor, seqProblemsFor};
 

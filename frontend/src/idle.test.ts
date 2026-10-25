@@ -1,11 +1,11 @@
 import {describe, expect, it} from "vitest";
 import {ACTIVITY_EVENTS, AUTOSAVE_IDLE_MS, IDLE_LOGOUT_MS} from "./idle";
 
-/* A két tétlenségi határidő VISZONYA — ez a fájl egyetlen néma hibát őriz.
+/* A két tétlenségi határidő VISZONYA - ez a fájl egyetlen néma hibát őriz.
 
    Ha az autosave a kijelentkezés UTÁNRA csúszna, a mentés lejárt tokennel indulna:
    401-et kapna, és a felhasználó otthagyott munkája nyom nélkül elveszne. A
-   felület közben pontosan ugyanúgy viselkedne — sem hibaüzenet, sem naplóbejegyzés
+   felület közben pontosan ugyanúgy viselkedne - sem hibaüzenet, sem naplóbejegyzés
    nem árulná el. Kézzel ez a hiba csak úgy derülne ki, ha valaki tényleg
    elsétál egy megkezdett szerkesztéstől, és negyed óra múlva visszajön. */
 describe("tétlenségi határidők", () => {
@@ -25,7 +25,7 @@ describe("tétlenségi határidők", () => {
         expect(IDLE_LOGOUT_MS).toBeGreaterThan(0);
     });
 
-    /* A két órát UGYANAZ az eseményhalmaz hajtja — enélkül az autosave elsülhetne
+    /* A két órát UGYANAZ az eseményhalmaz hajtja - enélkül az autosave elsülhetne
        olyankor, amikor a felhasználó valójában aktív (vagy elmaradhatna, amikor
        tényleg elsétált). A lista nem lehet üres: akkor semmi nem számítana
        aktivitásnak, és mindkét óra azonnal lejárna. */

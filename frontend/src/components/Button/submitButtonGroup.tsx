@@ -20,7 +20,7 @@ export default function SubmitButtonGroup(props: SubmitButtonGroupProps) {
             <hr className="w-90 mx-auto"/>
             {/* A tabIndex SZÁM, nem szöveg. Eddig `tabIndex="-1"` állt itt: a React
                 mindkettőt ugyanarra a "-1" attribútumra fordítja, tehát a hiba néma
-                volt — a típusellenőrzés hozta elő. A -1 értelme: a link maga ne
+                volt - a típusellenőrzés hozta elő. A -1 értelme: a link maga ne
                 legyen Tab-bal elérhető, mert a fókuszt a benne ülő gomb viszi. */}
             <Link to={props.isLogin ? PATHS.signup : PATHS.root} tabIndex={-1}>
                 <SubmitButton isDisabled={false} isOutline={true} color={color}

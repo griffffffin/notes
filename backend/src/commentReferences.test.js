@@ -6,21 +6,21 @@
 
    CSAKHOGY EGY FÁJLNÉV A KOMMENTBEN KÉZZEL SZINKRONIZÁLT MÁSOLAT. Semmi nem
    mozdítja együtt a fájllal: átnevezéskor, mappa-váltáskor vagy egy
-   nyelv-átálláskor csendben elavul. Nem hibázik semmi — csak a hivatkozás visz
+   nyelv-átálláskor csendben elavul. Nem hibázik semmi - csak a hivatkozás visz
    sehova, és épp azt a felderíthetőséget rontja el, amit a szabály ígér.
 
    MÉRVE (2026-08-16), a TypeScript-átállás után: 55 komment hivatkozott `.jsx`
    fájlra, miközben a repóban NULLA `.jsx` fájl volt. Rajtuk kívül 8 további
-   hivatkozás mutatott `.js` néven olyan modulra, ami már `.ts` — és négy elavult
+   hivatkozás mutatott `.js` néven olyan modulra, ami már `.ts` - és négy elavult
    név magában a CLAUDE.md-ben állt, abban a fájlban, ami a szabályt kimondja.
    Egyik sem okozott hibát; mind csak félrevezetett.
 
    EZ AZ ŐR ÉPP A KÖVETKEZŐ ÁTÁLLÁSRA KÉSZÜL. Amikor a backend `.js`-ről `.ts`-re
-   vált, egy csapásra elavul minden `.js`-re mutató komment — az `ELTÉRÉS`-eké is.
+   vált, egy csapásra elavul minden `.js`-re mutató komment - az `ELTÉRÉS`-eké is.
    Akkor ez a teszt HANGOSAN felsorolja őket, ahelyett hogy évekig maradnának.
 
    MIÉRT CSAK A KOMMENTEKET NÉZI. Az `import`-okban álló útvonalakat már a fordító
-   és a bundler ellenőrzi — ott a hibás hivatkozás úgyis hangos. A komment az
+   és a bundler ellenőrzi - ott a hibás hivatkozás úgyis hangos. A komment az
    egyetlen hely, ahol egy fájlnév ellenőrizetlenül elavulhat. (Mérve: a teljes
    forrásra engedve 12 fel nem oldható találat jött, abból 8 csak a
    node_modules-beli CSS-importok és regex-törmelék volt; csak a kommentekre
@@ -37,11 +37,11 @@ const REPO_ROOT = path.join(__dirname, "../..");
    - a `(?<![.\w/-])` visszatekintés megakadályozza, hogy egy hosszabb név KÖZEPÉN
      kezdjünk illeszteni. Enélkül minden `.d.ts` említés és minden olyan hely, ahol
      két kiterjesztést perjellel sorolunk fel, egy-egy nem létező "fájlnevet"
-     termelt volna (a vezető pont után maradt csonkot) — örök hamis riasztás.
+     termelt volna (a vezető pont után maradt csonkot) - örök hamis riasztás.
      MÉRVE: pontosan három ilyen törmelék tűnt el a visszatekintéstől;
    - a névet a saját LEZÁRÓJÁIG olvassuk (`\b` a kiterjesztés után), nem egy
      megengedett-karakter lista határáig. A karakterlista csonkítana, és a csonk
-     ütközhetne egy valódi névvel — az néma hamis ZÖLD volna. */
+     ütközhetne egy valódi névvel - az néma hamis ZÖLD volna. */
 const FILE_REFERENCE = /(?<![.\w/-])([A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:jsx?|tsx?|css|html|sh))\b/g;
 
 /* Blokk- és sor-kommentek. A markdownban (CLAUDE.md) az EGÉSZ fájl "komment",
@@ -49,7 +49,7 @@ const FILE_REFERENCE = /(?<![.\w/-])([A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:jsx?|tsx?|
 const COMMENTS = /\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
 
 /* Az URL-eket előbb kivágjuk. Egy `http://localhost:3000/index.html` alakú cím
-   különben a port-számmal együtt akadna fenn egy fájlnévnek látszó darabként —
+   különben a port-számmal együtt akadna fenn egy fájlnévnek látszó darabként -
    holott az nem fájl, hanem port + útvonal.
 
    (Ez a sor egyben MEGMUTATJA, hogy a kivágás működik: a fenti cím itt áll a
@@ -58,7 +58,7 @@ const COMMENTS = /\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
    szükségképpen tartalmazza a tiltott alakot.) */
 const stripUrls = (text) => text.replace(/https?:\/\/\S+/g, "");
 
-/* AMI SZÁNDÉKOSAN NEM A REPO FÁJLJA — és miért. Ez a lista a teszt lelke, mint az
+/* AMI SZÁNDÉKOSAN NEM A REPO FÁJLJA - és miért. Ez a lista a teszt lelke, mint az
    authBoundary PUBLIC_ROUTES-a: bővíteni csak indokkal szabad. */
 const NOT_OUR_FILES = {
     "lib.dom.d.ts": "a TypeScript saját típuskönyvtára, nem a repóé",
@@ -79,7 +79,7 @@ function walk(dir, out = []) {
     return out;
 }
 
-/* A repo MINDEN fájlja a feloldáshoz — nem csak a vizsgált gyökerek: egy komment
+/* A repo MINDEN fájlja a feloldáshoz - nem csak a vizsgált gyökerek: egy komment
    hivatkozhat a deploy/ mappára vagy az index.html-re is. */
 function repoFiles(dir, out = []) {
     for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
@@ -116,12 +116,12 @@ const {found, known} = collectReferences();
 
 /* KONTROLL. Ez a teszt GYŰJTŐ alakú: a nem illeszkedő sor egyszerűen kimarad, a
    lista nem nő, és a lenti állítás zölden átmegy. Egy elnémult minta így semmit
-   nem őrizne — a darabszám-elvárás ez ellen véd. (A mai érték ~380; a 100-as
+   nem őrizne - a darabszám-elvárás ez ellen véd. (A mai érték ~380; a 100-as
    küszöb bőven a zaj alatt van, de a "semmit nem talált" esetet elkapja.) */
 test("a hivatkozás-kereső maga működik (különben a teszt némán semmit sem őrizne)", () => {
     assert.ok(found.length > 100,
         `Csak ${found.length} fájl-hivatkozást találtam a kommentekben. A minta vagy a ` +
-        "bejárás elromlott — enélkül ez a teszt zölden futna, és semmit nem ellenőrizne.");
+        "bejárás elromlott - enélkül ez a teszt zölden futna, és semmit nem ellenőrizne.");
 });
 
 test("minden kommentben említett fájl LÉTEZIK", () => {
@@ -133,7 +133,7 @@ test("minden kommentben említett fájl LÉTEZIK", () => {
 
     assert.deepStrictEqual([...new Set(broken)].sort(), [],
         "Ezek a kommentek nem létező fájlra hivatkoznak. Vagy elavult a név (átnevezés, " +
-        "mappa-váltás, nyelv-átállás), vagy elgépelés — mindkettő elrontja azt a " +
+        "mappa-váltás, nyelv-átállás), vagy elgépelés - mindkettő elrontja azt a " +
         "grep-es felderíthetőséget, amit a CLAUDE.md az ELTÉRÉS-kommentektől megkövetel. " +
         "Ha a hivatkozás SZÁNDÉKOSAN nem repo-fájl, vedd fel a NOT_OUR_FILES listába, indokkal.");
 });

@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from "vitest";
 import {flushPendingSaves, registerPendingSave} from "./pendingSave";
 
-/* A FÜGGŐ MENTÉSEK REGISZTERE — a kijelentkezés ezen át várja meg a szerkesztőt.
+/* A FÜGGŐ MENTÉSEK REGISZTERE - a kijelentkezés ezen át várja meg a szerkesztőt.
 
    Amit bizonyítani kell: a bejelentkezett mentés tényleg LEFUT és a flush MEGVÁRJA
    (különben a kijelentkezés ugyanúgy elszaladna mellette, mint eddig), a
@@ -47,7 +47,7 @@ describe("pendingSave", () => {
 
     it("az onAllSettled a HATÁRIDŐ UTÁN is lefut, amikor a mentés tényleg véget ér", async () => {
         /* Ez a második, KÉSŐBBI időpont: a felhasználót legfeljebb a határidőig
-           várakoztatjuk, a mentés-lánc viszont tovább fut — és a végén épp az a
+           várakoztatjuk, a mentés-lánc viszont tovább fut - és a végén épp az a
            piszkozat születik meg, ami a mentetlen munkát őrzi. A kijelentkezés
            ebből tudja meg, mikor NEM ÍRHAT már senki piszkozatot
            (contexts/auth.tsx: a piszkozat-kulcs eldobása). */
@@ -78,7 +78,7 @@ describe("pendingSave", () => {
     });
 
     it("egy ELBUKOTT mentés nem akadályozza meg a kilépést", async () => {
-        /* A mentés saját hibaága (újrapróbálás, majd piszkozat) már lefutott —
+        /* A mentés saját hibaága (újrapróbálás, majd piszkozat) már lefutott -
            a felhasználó kilépni akart, ezt egy sikertelen mentés nem írhatja
            felül. Ezért a flush nem utasítódik el, hanem teljesül. */
         const unregister = registerPendingSave(() => Promise.reject(new Error("Network Error")));

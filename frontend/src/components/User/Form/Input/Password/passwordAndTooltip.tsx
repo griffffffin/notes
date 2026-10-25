@@ -33,7 +33,7 @@ export default function PasswordAndTooltip(props: PasswordAndTooltipProps) {
                               autoComplete={props.isLogin ? "current-password" : "new-password"}
                               onChange={props.handleChange} autoFocus={false}
                               class={isChecked ? "bg-secondary bg-opacity-10" : "theme-focus"}/>
-            {/* Rejtett jelszónál csukott szem, láthatónál a nyitott — az ikon azt
+            {/* Rejtett jelszónál csukott szem, láthatónál a nyitott - az ikon azt
                 mutatja, mi az AKTUÁLIS állapot, nem azt, mi történik kattintásra. */}
             <NoFocusButton onClick={props.handleClick} class="position-absolute z-index-6 pt-0 pe-0"
                            text={<img src={props.isVisible ? openEye : closedEye} width="42" height="45"

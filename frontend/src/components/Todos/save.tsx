@@ -35,7 +35,7 @@ import {registerPendingSave} from "../../pendingSave";
 import {PRIVATE_FORM} from "../../privateFields";
 
 /* A Mentés gomb azonosítója. Konstans, mert két helyen kell (a gombon és a bukás
-   utáni fókuszálásnál) — pontosan úgy, ahogy a törlés-modal DELETE_BUTTON_ID-je.
+   utáni fókuszálásnál) - pontosan úgy, ahogy a törlés-modal DELETE_BUTTON_ID-je.
    A szín-osztály itt sem volna alkalmas horgonynak: ugyanazt a színt viselheti a
    Törlés gomb is, ha a szerkesztett to-do színe épp piros. */
 const SAVE_BUTTON_ID = "todoSaveButton";
@@ -49,7 +49,7 @@ const snapshotSchema = v.object({
        történik. A `tasks`/`taskOrder` itt KÖTELEZŐ (a szerkesztő mindig kitölti,
        akár üresen), míg a szerver válaszában opcionális. */
     ...v.pick(todoSchema, ["title", "category", "color"]).entries,
-    /* A léptető értéke: a LÁTHATÓ POZÍCIÓ (1-től) a rendezett listában — nem a tárolt
+    /* A léptető értéke: a LÁTHATÓ POZÍCIÓ (1-től) a rendezett listában - nem a tárolt
        ritka sorszám (azt a szerver számolja, l. CardList/placement.ts). A neve
        SZÁNDÉKOSAN `order` maradt: a piszkozat (drafts.ts) ezzel a sémával íródik és
        olvasódik, és a sűrű sorszámozás idején született piszkozatokban ugyanez a szám
@@ -61,12 +61,12 @@ const snapshotSchema = v.object({
 type TodoSnapshot = v.InferOutput<typeof snapshotSchema>;
 
 /* A MENTENDŐ adat: a pillanatkép tartalmi mezői + a szerkesztett elem id-je + a KÉRT
-   HELY ({after, before}) — a pozíció (a pillanatkép `order`-e) NEM megy ki, a sorszámot a
+   HELY ({after, before}) - a pozíció (a pillanatkép `order`-e) NEM megy ki, a sorszámot a
    szerver számolja. A három mentési útvonal (blocker, leváláskori mentés, autosave) ezt
    küldi, a payloadFor-ból. */
 type TodoPayload = Omit<TodoSnapshot, "order"> & {id?: string} & Partial<Placement>;
 
-/* A PISZKOZAT ugyanaz, mint a pillanatkép — ezért UGYANAZ a séma áll mögötte,
+/* A PISZKOZAT ugyanaz, mint a pillanatkép - ezért UGYANAZ a séma áll mögötte,
    nem egy második leírás. A piszkozat a böngésző tárolójából jön VISSZA, tehát
    kívülről érkező érték: sémával olvassuk, nem hittel (l. drafts.ts). A típus is
    innen származik, így a kettő nem tud elcsúszni egymástól. */
@@ -92,13 +92,13 @@ const isUnchanged = (current: TodoSnapshot, loaded: TodoSnapshot) =>
     JSON.stringify(current.taskOrder) === JSON.stringify(loaded.taskOrder) &&
     JSON.stringify(current.tasks) === JSON.stringify(loaded.tasks);
 
-/* A PISZKOZAT-KULCS KAPUJA — a szerkesztő KÜLSŐ burka, nem a belsejében egy ág.
+/* A PISZKOZAT-KULCS KAPUJA - a szerkesztő KÜLSŐ burka, nem a belsejében egy ág.
 
    Miért így: a szerkesztő a piszkozatát a LEGELSŐ renderben olvassa ki (lusta
    kezdőérték, l. lentebb a `draft` state-et), a kulcs viszont csak egy kérésnyivel
    később érkezik meg (mérve: 61 ms medián). Ha a belseje már a kulcs ELŐTT
    lefutna, a piszkozat "nincs"-nek látszana, a szerkesztő a szerver tartalmát
-   mutatná — és a mentetlen munka NÉMÁN elveszne. Egy renderen belüli korai
+   mutatná - és a mentetlen munka NÉMÁN elveszne. Egy renderen belüli korai
    `return` ezen NEM segít: a hookok akkor is lefutnak, a lusta kezdőérték akkor
    is kiolvassa a (még olvashatatlan) piszkozatot.
 
@@ -106,7 +106,7 @@ const isUnchanged = (current: TodoSnapshot, loaded: TodoSnapshot) =>
    másik szabályt is: kulcs nélkül nincs piszkozat, tehát ne is lehessen olyan
    szöveget írni, amit nem tudunk megvédeni.
 
-   A hiba ágán ugyanaz a kártya, mint a többi betöltési hibánál — a felhasználónak
+   A hiba ágán ugyanaz a kártya, mint a többi betöltési hibánál - a felhasználónak
    nem az a kérdése, MI nem jött meg, hanem hogy tud-e dolgozni és mit tehet. */
 export default function Save(props: SaveProps) {
     const draftKeyStatus = useDraftKeyGate();
@@ -120,7 +120,7 @@ export default function Save(props: SaveProps) {
 }
 
 function TodoEditor(props: SaveProps) {
-    /* A to-do SAJÁT színe (a felhasználó választja kártyánként) — nem a témáé.
+    /* A to-do SAJÁT színe (a felhasználó választja kártyánként) - nem a témáé.
        A téma csak a KEZDŐÉRTÉKET adja, ezért useState-kezdőérték, nem effekt:
        effektként minden témaváltáskor újra lefutott, és szerkesztés közben
        felülírta a to-do mentett színét a téma alapértékére. */
@@ -130,8 +130,8 @@ function TodoEditor(props: SaveProps) {
     const [isColorAngleClicked, setIsColorAngleClicked] = useState(false);
     const [title, setTitle] = useState("");
     const [isTitleValid, setIsTitleValid] = useState(false);
-    /* A léptető értéke: a LÁTHATÓ POZÍCIÓ (1-től). Create-nél 1 — az új to-do alapból a
-       lista ELEJÉRE kerül —, update-nél a betöltés állítja a listabeli helyére. */
+    /* A léptető értéke: a LÁTHATÓ POZÍCIÓ (1-től). Create-nél 1 - az új to-do alapból a
+       lista ELEJÉRE kerül -, update-nél a betöltés állítja a listabeli helyére. */
     const [order, setOrder] = useState(1);
     const [todo, setTodo] = useState<TodoDraft>({
         tasks: {},
@@ -148,12 +148,12 @@ function TodoEditor(props: SaveProps) {
        szomszéd. A típus kimondva: a kezdőérték null (még nem jött meg). */
     const [orderIds, setOrderIds] = useState<Id[] | null>(null);
     /* A BETÖLTÉS ELBUKOTT-e. A karika eltűnése az azonosító-lista megérkezéséhez van
-       kötve, tehát a lekérés bukása után magától SOSEM tűnne el — a felület
+       kötve, tehát a lekérés bukása után magától SOSEM tűnne el - a felület
        örökké várakozna valamire, ami nem jön (a /create ágon ez az EGYETLEN
        kérés, ott tehát az egész szerkesztő használhatatlan maradna). */
     const [loadFailed, setLoadFailed] = useState(false);
     /* ÚJRAPRÓBÁLKOZÁS-SZÁMLÁLÓ: a betöltő effekt függőségei közt áll, tehát a
-       léptetése újrafuttatja a lekéréseket — oldalfrissítés nélkül, ami a
+       léptetése újrafuttatja a lekéréseket - oldalfrissítés nélkül, ami a
        szerkesztőben már beírt szöveget is elvinné. */
     const [retryCount, setRetryCount] = useState(0);
     const [isCategoryAngleClicked, setIsCategoryAngleClicked] = useState(false);
@@ -168,7 +168,7 @@ function TodoEditor(props: SaveProps) {
     const [validation, setValidation] = useState<FieldAnchor | null>(null);
 
     /* isUpdate és url NEM state: a propból egyértelműen adódnak, tehát minden
-       renderben kiszámolhatók. Korábban useEffect másolta őket state-be — így
+       renderben kiszámolhatók. Korábban useEffect másolta őket state-be - így
        egy renderrel LEMARADTAK a prop mögött, és a /update → /create váltáskor
        a még "true" isUpdate-tel futott le a lenti lekérdezés a már üres
        navigációs state-en (TypeError: reading 'id' of null). */
@@ -183,7 +183,7 @@ function TodoEditor(props: SaveProps) {
     const todoId = isUpdate ? id : null;
 
     /* A PISZKOZAT kulcsa a szerkesztett ELEMHEZ tartozik (create-nél a szekció
-       közös "create" piszkozatához) — l. drafts.ts. */
+       közös "create" piszkozatához) - l. drafts.ts. */
     const draftStorageKey = draftKey("to-dos", todoId ?? null);
     /* EGYSZER olvassuk ki, a legelső renderben (lusta kezdőérték). A típus
        kimondva, mert a kezdőérték `null` is lehet. */
@@ -195,7 +195,7 @@ function TodoEditor(props: SaveProps) {
     const draftRef = useRef(draft);
     draftRef.current = draft;
 
-    /* A MENTENDŐ ELEM AZONOSÍTÓJA — mostantól MINDKÉT módban az URL-ből.
+    /* A MENTENDŐ ELEM AZONOSÍTÓJA - mostantól MINDKÉT módban az URL-ből.
 
        A módosításnál ez mindig így volt. A létrehozásnál azért került oda, mert a
        létrehozás idempotenciája ezen az azonosítón áll (l.
@@ -208,12 +208,12 @@ function TodoEditor(props: SaveProps) {
        vagy egy függő piszkozatból veszi át, vagy frisset gyárt. */
     const savedItemId = id ?? null;
 
-    /* A szerverről betöltött állapot — a beküldéskor ehhez mérjük, változott-e
+    /* A szerverről betöltött állapot - a beküldéskor ehhez mérjük, változott-e
        bármi. Ref és nem state: senki nem jeleníti meg, és a változása nem
        járhat újrarajzolással. */
     const loadedTodo = useRef<TodoSnapshot | null>(null);
     /* Igaz, ha a mentés MÁR elintézte a távozást (a blocker mentés+proceed ága, vagy a
-       Törlés) — ilyenkor a leváláskori (unmount) mentés NEM fut le újra (create-nél
+       Törlés) - ilyenkor a leváláskori (unmount) mentés NEM fut le újra (create-nél
        nehogy duplán hozzon létre). A blocker shouldBlock-ja is ezt nézi: ha igaz, nem
        blokkol (a törlés-navigáció és a már-elintézett proceed szabadon átmehet). */
     const leftViaForm = useRef(false);
@@ -223,33 +223,33 @@ function TodoEditor(props: SaveProps) {
        és tiltásáé (ahhoz újrarajzolás kell). A kettőt a markSaving tartja együtt.
 
        MIÉRT KÜLÖN A leftViaForm-TÓL? Korábban egyetlen jelző jelentette azt is,
-       hogy "most mentek", és azt is, hogy "a mentés kész, megyek" — a shouldBlock
+       hogy "most mentek", és azt is, hogy "a mentés kész, megyek" - a shouldBlock
        pedig ezt nézte. Emiatt a mentés TELJES ideje alatt bárki navigációja
        átment (logó, "+", Vissza, Escape): a szerkesztő eltűnt, a mentés utána
        bukott el, és a beírt szöveg nyomtalanul elveszett (mérve, 2026-08-20).
        Innentől: mentés alatt BLOKKOLUNK, és csak a befejezett mentés enged tovább. */
     const savingRef = useRef(false);
     const [isSaving, setIsSaving] = useState(false);
-    /* A FUTÓ MENTÉS ÍGÉRETE — hogy a KIJELENTKEZÉS MEGVÁRHASSA.
+    /* A FUTÓ MENTÉS ÍGÉRETE - hogy a KIJELENTKEZÉS MEGVÁRHASSA.
 
        A pendingSave.ts szabálya: "előbb a mentés, aztán a kilépés". A leváláskori
        mentés ezt eddig úgy teljesítette, hogy ő MAGA indított egy mentést és azt
        adta vissza. Csakhogy a hasSilentWork() mostantól hamisat ad, amíg fut egy
-       mentés (különben mellé indítana egy másodikat, l. ott) — így a kijelentkezés
+       mentés (különben mellé indítana egy másodikat, l. ott) - így a kijelentkezés
        ÜRES ígéretet kapott volna, és a token törlése megelőzhette volna a választ.
        A megoldás nem az őr gyengítése: itt a MÁR FUTÓ mentés ígéretét adjuk oda. */
     const inFlightRef = useRef<Promise<void> | null>(null);
 
-    /* A MENTÉS ELBUKOTT — csak a fókusz-visszajelzéshez kell (l. lentebb az
+    /* A MENTÉS ELBUKOTT - csak a fókusz-visszajelzéshez kell (l. lentebb az
        effektet). Új mentés indulásakor visszaáll, hogy a KÖVETKEZŐ bukás is
        lefuttassa az effektet. */
     const [saveFailed, setSaveFailed] = useState(false);
     /* A mentés-állapot MOSTANTÓL a szerkesztőn belül marad (a gomb felirata és a
        tiltások). Korábban felfelé is jelentette magát, mert a navbar linkjei
-       mentés közben a normál egérmutatót kapták — azt viszont visszavontuk: a
+       mentés közben a normál egérmutatót kapták - azt viszont visszavontuk: a
        kattintás mentés közben IS tovább visz (a blocker ment, majd folytatja a
        navigációt), tehát a kéz-kurzor ott igazat mond. Ezzel az egész felfelé
-       jelentő lánc — App-state, prop, és a leváláskori visszavonása — tárgytalanná
+       jelentő lánc - App-state, prop, és a leváláskori visszavonása - tárgytalanná
        vált, ezért nem is maradt itt: egy soha nem olvasott jelző karbantartása
        ugyanolyan teher, mint egy használté, csak haszna nincs. */
     const markSaving = useCallback((value: boolean) => {
@@ -258,22 +258,22 @@ function TodoEditor(props: SaveProps) {
         if (value) setSaveFailed(false);
         else inFlightRef.current = null;
     }, []);
-    /* A leváláskor futtatandó mentés legfrissebb változata — minden renderben frissül,
+    /* A leváláskor futtatandó mentés legfrissebb változata - minden renderben frissül,
        hogy az unmount az aktuális állapotot mentse (l. lentebb). */
     /* A típus KIMONDVA: a kezdőérték egy üres függvény volna, amiből a fordító
-       `() => void`-ot következtetne — a mentés viszont PROMISE-t ad vissza, hogy a
+       `() => void`-ot következtetne - a mentés viszont PROMISE-t ad vissza, hogy a
        kijelentkezés megvárhassa (l. pendingSave.ts). */
     const saveOnLeaveRef = useRef<() => Promise<void>>(() => Promise.resolve());
-    /* A "van-e mentenivaló?" (dirty) legfrissebb értéke — a useBlocker shouldBlock-ja
+    /* A "van-e mentenivaló?" (dirty) legfrissebb értéke - a useBlocker shouldBlock-ja
        ref-ből olvassa, hogy stabil (üres deps) függvény lehessen, mégis a friss
        állapotot lássa. */
     const isDirtyRef = useRef(false);
-    /* Egy blokkolt navigációt EGYSZER dolgozunk fel — a StrictMode (dev) kétszer
+    /* Egy blokkolt navigációt EGYSZER dolgozunk fel - a StrictMode (dev) kétszer
        futtatja az effekteket, enélkül a mentés duplázódna. */
     const handledBlockRef = useRef(false);
 
     /* A szerkesztőből kilépés célja. Update esetén VISSZA oda, ahonnan indult
-       (a listáról, akár szűrt nézetből) — a böngésző-előzményen keresztül, hogy
+       (a listáról, akár szűrt nézetből) - a böngésző-előzményen keresztül, hogy
        a szűrő ne vesszen el. Ha nincs app-on belüli előzmény (F5 vagy közvetlen
        link: a location kulcsa "default"), vagy ha új to-do-t hoztunk létre, a
        to-do listára megyünk. A navigációt a blocker kapja el, ha van mentenivaló. */
@@ -284,7 +284,7 @@ function TodoEditor(props: SaveProps) {
 
     /* A színválasztó gomb `value`-ja DOM-szinten sima string; az isTodoColor VALÓDI
        futásidejű őr (nem `as`) szűkíti TodoColorra, mielőtt beállítjuk. A gombokat
-       a paletta rendereli, tehát az érték mindig érvényes — az őr a típust teszi
+       a paletta rendereli, tehát az érték mindig érvényes - az őr a típust teszi
        őszintévé (l. todoColors.ts). A currentTarget (nem target) a kezelőt viselő
        gomb; a MouseEvent targetje csak EventTarget, azon nincs value. */
     const handleColorChange = useCallback((event: MouseEvent<HTMLButtonElement>) => {
@@ -300,7 +300,7 @@ function TodoEditor(props: SaveProps) {
 
     /* Versenyhelyzet-őr: az effekt a todoId változásakor újrafut (pl. /update/:id1 →
        /update/:id2 ugyanazon a szerkesztő-példányon, a route key="update"), és két
-       párhuzamos válasz fordított sorrendben is visszaérhet — a RÉGI id válasza
+       párhuzamos válasz fordított sorrendben is visszaérhet - a RÉGI id válasza
        felülírhatná a frisset (a state-eket ÉS a loadedTodo pillanatképet is). Az
        `active` zászló a leszereléskor és minden újrafutáskor hamisra vált, így a
        lejárt kérés callbackje már nem ír semmit. Minta: CardList/useSortableCards.ts. */
@@ -308,7 +308,7 @@ function TodoEditor(props: SaveProps) {
         let active = true;
         /* ELŐBB A RENDEZETT AZONOSÍTÓ-LISTA, utána (update-nél) maga a to-do: a léptető
            pozíciója a listából SZÁRMAZIK, tehát a to-do betöltésekor már tudnunk kell, hol
-           áll. A sorrend egy kérésnyi késést jelent — a lista letöltése úgyis a hosszabb.
+           áll. A sorrend egy kérésnyi késést jelent - a lista letöltése úgyis a hosszabb.
            Mindkét visszahívás az `active` őrrel kezd: egy elavult lista se indíthasson
            betöltést. */
         handleAxios(ENDPOINTS.todoOrder, {}, (orderResponse) => {
@@ -323,12 +323,12 @@ function TodoEditor(props: SaveProps) {
                        listára. Fordított sorrendben (előbb írni, aztán ellenőrizni) a
                        szerkesztő félig kitöltött, felemás állapotban maradna. */
                     const loaded = parseResponse(todoSchema, response.data, ENDPOINTS.todoById);
-                    /* A LÁTHATÓ POZÍCIÓ a rendezett listából. Ha a to-do nincs benne — a két
-                       kérés között törölték, vagy a szerver önellentmondó —, az nem „1. hely",
+                    /* A LÁTHATÓ POZÍCIÓ a rendezett listából. Ha a to-do nincs benne - a két
+                       kérés között törölték, vagy a szerver önellentmondó -, az nem „1. hely",
                        hanem betöltési hiba: ez is az ellenőrzés része, minden state-írás előtt. */
                     const position = positionOf(ids, todoId);
                     if (position === null) throw new Error("A szerkesztett to-do nincs a rendezett listában.");
-                    // Pillanatkép arról, AMIT a szerver adott — a beküldéskor ehhez
+                    // Pillanatkép arról, AMIT a szerver adott - a beküldéskor ehhez
                     // hasonlítunk, hogy egy változatlan űrlap ne írjon feleslegesen.
                     loadedTodo.current = {
                         title: loaded.title,
@@ -345,7 +345,7 @@ function TodoEditor(props: SaveProps) {
                     setTodo({
                         tasks: loaded.tasks ? loaded.tasks : {},
                         // A taskOrder a Todo-n OPCIONÁLIS: hiányában üres tömb (a fenti
-                        // pillanatkép is így őrzi) — enélkül a draft taskOrder-je undefined
+                        // pillanatkép is így őrzi) - enélkül a draft taskOrder-je undefined
                         // lenne, amin a húzható lista végigmenne.
                         columns: {"createColumn": {id: "createColumn", taskOrder: loaded.taskOrder ?? []}},
                         columnOrder: ["createColumn"]
@@ -354,7 +354,7 @@ function TodoEditor(props: SaveProps) {
                     setIsCategoryValid(true);
                     setIsDisabled(false);
 
-                    /* A PISZKOZAT MAGÁTÓL VISSZAÁLL, ha nincs mivel ütköznie — a
+                    /* A PISZKOZAT MAGÁTÓL VISSZAÁLL, ha nincs mivel ütköznie - a
                        feltétel és az indoklás a Quotes/save.tsx azonos pontján. Az
                        összevetés az `isUnchanged`, ugyanaz, amivel a "változott-e az
                        űrlap" kérdést is eldöntjük. */
@@ -362,13 +362,13 @@ function TodoEditor(props: SaveProps) {
                 }, (error) => {
                     if (!active) return;
                     logRequestError(error);
-                    /* A SZERVER VÁLASZA DÖNT, nem a hiba puszta ténye — ugyanaz a
+                    /* A SZERVER VÁLASZA DÖNT, nem a hiba puszta ténye - ugyanaz a
                        szabály, mint az idézet-szerkesztő betöltésénél (Quotes/save.tsx).
 
                        403: az elem nem érhető el nekünk. A backend ezt adja a nem
                        létezőre ÉS az idegenre is (ownership.js, szándékosan
                        megkülönböztethetetlenül), a szerkesztőt viszont csak a SAJÁT
-                       elemünkre lehet megnyitni — a gyakorlatban tehát az elem
+                       elemünkre lehet megnyitni - a gyakorlatban tehát az elem
                        időközben megszűnt (pl. másik eszközön törölted). Ilyenkor a
                        listára megyünk: nincs mit betölteni, és az újrapróbálás is
                        ugyanezt a 403-at kapná.
@@ -377,7 +377,7 @@ function TodoEditor(props: SaveProps) {
                        állítunk róla semmit. Státusz nélkül (időtúllépés, megszakadt
                        kapcsolat, séma-bukás) el sem jutottunk a szerverig; 500-nál
                        (serverError.js) a szerver akadt meg, nem az elem szűnt meg.
-                       A kinavigálás ilyenkor AZT ÁLLÍTANÁ, hogy az elem odalett —
+                       A kinavigálás ilyenkor AZT ÁLLÍTANÁ, hogy az elem odalett -
                        holott csak egy wifi-váltás vagy egy épp újrainduló szerver
                        jött közbe, és a felhasználó a szerkesztőjét veszíti el egy
                        múló zökkenőért. Maradunk, és felkínáljuk az újrapróbálást.
@@ -394,7 +394,7 @@ function TodoEditor(props: SaveProps) {
             logRequestError(error);
             /* NEM navigálunk el (mint a to-do betöltésének hibaágán): itt a
                felhasználó lehet, hogy már gépel is. A karika helyett
-               kimondjuk, mi történt — a szöveg a helyén marad. */
+               kimondjuk, mi történt - a szöveg a helyén marad. */
             setLoadFailed(true);
         });
         // CREATE: nincs betöltendő elem, tehát a piszkozatnak nincs mivel ütköznie.
@@ -425,7 +425,7 @@ function TodoEditor(props: SaveProps) {
 
     useEffect(() => setIsDisabled(!(isTitleValid && isCategoryValid)), [isTitleValid, isCategoryValid]);
 
-    /* A hibabuborék eltűnik, amint az ÉPP JELZETT mező kitöltötté válik — nem kell
+    /* A hibabuborék eltűnik, amint az ÉPP JELZETT mező kitöltötté válik - nem kell
        kézzel bezárni, a kitöltés maga oldja fel. */
     useEffect(() => {
         if (validation?.anchor === "#createColumn" && isTitleValid) setValidation(null);
@@ -450,12 +450,12 @@ function TodoEditor(props: SaveProps) {
            A jelzőket amúgy a felhasználó gépelése (handleTitleChange, Category
            setIsValid) és update-nél a szerver-betöltés állítja igazra. Create-nél
            viszont nincs betöltés, a piszkozat pedig PROGRAMBÓL tölti ki a mezőket
-           — a jelzők hamisak maradtak, és a Mentés gomb a kitöltött mezők fölé írt
+           - a jelzők hamisak maradtak, és a Mentés gomb a kitöltött mezők fölé írt
            "kitöltése kötelező" buborékot. A hiba a mentés-idempotencia tesztjeinek
            írása közben bukott ki, 2026-08-21.
 
            A SZABÁLYOK a mezők saját szabályai (cím: nem üres; kategória:
-           Todos/category.tsx `value.length > 0`) — itt megismételve, mert a
+           Todos/category.tsx `value.length > 0`) - itt megismételve, mert a
            programból töltött mezőnek nincs eseménye, ami elsütné őket. */
         setIsTitleValid(payload.title.length > 0);
         setIsCategoryValid(payload.category.length > 0);
@@ -468,7 +468,7 @@ function TodoEditor(props: SaveProps) {
         }));
     };
 
-    /* MI LEGYEN A PISZKOZATTAL a betöltés után — a szabály és az indoklás a
+    /* MI LEGYEN A PISZKOZATTAL a betöltés után - a szabály és az indoklás a
        Quotes/save.tsx `decideDraft`-jánál: változatlan szerver → visszaáll,
        megváltozott szerver → a FRISSEBB (szerver-oldali) változat nyer, a
        piszkozatot eldobjuk. */
@@ -482,12 +482,12 @@ function TodoEditor(props: SaveProps) {
            2. a szerver MÁR A PISZKOZAT TARTALMÁT mutatja → a mi mentésünk
               valójában átment (a válasz veszett el útközben, ezért hittük
               bukásnak). Külön ág NEM kell hozzá: a visszaállítás úgyis ugyanazt
-              a szöveget írná be, ami már ott van — a piszkozat egyszerűen
+              a szöveget írná be, ami már ott van - a piszkozat egyszerűen
               okafogyott, és törlődik;
            3. a szerver mást mutat, mint bármelyik → egy MÁSIK eszközön mentettek
               → a frissebb, mentett változat marad, a piszkozat elvész.
 
-           A 2. és a 3. eset viselkedése tehát azonos (törlés), de az OKUK más —
+           A 2. és a 3. eset viselkedése tehát azonos (törlés), de az OKUK más -
            és a 2. nem adatvesztés: a tartalom a szerveren van. */
         const restore = fromServer === null
             || (pending.base !== null && isUnchanged(pending.base, fromServer));
@@ -502,9 +502,9 @@ function TodoEditor(props: SaveProps) {
     const decideDraftRef = useRef(decideDraft);
     decideDraftRef.current = decideDraft;
 
-    /* Az AKTUÁLIS űrlap PILLANATKÉPE egy objektumban — a "változott-e" ellenőrzés, a
+    /* Az AKTUÁLIS űrlap PILLANATKÉPE egy objektumban - a "változott-e" ellenőrzés, a
        piszkozat és (a payloadFor-on át) a mentés is ezt használja. A user-azonosítót a
-       mentés NEM küldi: a szerver a tokenből veszi (a régi app itt hitt a kliensnek — ez
+       mentés NEM küldi: a szerver a tokenből veszi (a régi app itt hitt a kliensnek - ez
        volt a fő gyengesége). */
     const currentData = (): TodoSnapshot => ({
         title: title,
@@ -517,7 +517,7 @@ function TodoEditor(props: SaveProps) {
 
     /* A SZERVERNEK MENŐ TÖRZS egy pillanatképből: a tartalmi mezők, az azonosító és a
        KÉRT HELY. A helyet létrehozásnál mindig küldjük (a szerver megköveteli),
-       módosításnál csak akkor, ha a léptető tényleg elmozdult — különben a to-do a
+       módosításnál csak akkor, ha a léptető tényleg elmozdult - különben a to-do a
        helyén marad, és egy elavult lista se mozdíthassa el egy pusztán tartalmi
        szerkesztés miatt. A pozíció maga (`order`) nem megy ki: a sorszám a szerveré. */
     const payloadFor = useCallback((snapshot: TodoSnapshot): TodoPayload => {
@@ -530,9 +530,9 @@ function TodoEditor(props: SaveProps) {
 
     /* Van-e mentenivaló? ÉRINTETLEN űrlapot nem mentünk. Create-nél ez az üres
        űrlap (se cím, se kategória, se listaelem); update-nél a betöltöttel egyező
-       tartalom (a mentés új változás-jelet is kapna — a szerver minden írásra lépteti —,
+       tartalom (a mentés új változás-jelet is kapna - a szerver minden írásra lépteti -,
        tehát egy üres "Mentés" hazudná, hogy hozzányúltunk). Ha még nincs betöltve
-       (loadedTodo null), szintén pristine —
+       (loadedTodo null), szintén pristine -
        nincs mit menteni, és a betöltés-hiba leaveEditor()-ja se akadjon a blockerbe. */
     const isPristine = () => isUpdate
         ? (loadedTodo.current == null || isUnchanged(currentData(), loadedTodo.current))
@@ -545,19 +545,19 @@ function TodoEditor(props: SaveProps) {
        és tényleg változott valami.
 
        A blocker SZÁNDÉKOSAN nem ezt használja: ott a hiányzó kötelező mező nem "nincs
-       mit menteni", hanem HIBA — hibabuborékot kap és a szerkesztőben maradunk. Itt
+       mit menteni", hanem HIBA - hibabuborékot kap és a szerkesztőben maradunk. Itt
        nincs kinek visszajelezni, ezért a hiányos munkát csendben eldobjuk. (Az
-       idézet-szerkesztőben ugyanez a függvény, ugyanezzel a névvel — a harmadik
+       idézet-szerkesztőben ugyanez a függvény, ugyanezzel a névvel - a harmadik
        szerkesztőnél a két mentési útvonal közös hookba kerül.) */
     /* A `!savingRef.current` KÖTELEZŐ ELEM: enélkül egy kijelentkezés a MÁR FUTÓ
        mentés mellé indítana egy másodikat, ami create-nél két to-dót hozna létre.
        (Korábban ezt a `leftViaForm` fedte, de az most már csak a BEFEJEZETT
-       mentést jelöli — l. a savingRef bevezetését.) */
+       mentést jelöli - l. a savingRef bevezetését.) */
     const hasSilentWork = () =>
         !leftViaForm.current && !savingRef.current && isTitleValid && isCategoryValid && !isPristine();
 
     /* A useBlocker DATA ROUTERT kér (l. routes.tsx). shouldBlock: akkor blokkoljuk a
-       navigációt, ha ÉPP MENTÜNK (savingRef) VAGY van mentenivaló (dirty) — és nem a
+       navigációt, ha ÉPP MENTÜNK (savingRef) VAGY van mentenivaló (dirty) - és nem a
        befejezett mentés/törlés maga navigál (leftViaForm). Üres deps-szel stabil, de
        refekből olvas, így friss állapotot lát.
 
@@ -571,7 +571,7 @@ function TodoEditor(props: SaveProps) {
        mentenivaló ÉS navigálni próbálnak (Mentés, Escape, logó, "+", Vissza gomb,
        szekció-váltás). Ilyenkor: hiányzó kötelező mezőnél (cím/kategória) hibabuborék
        + MARADÁS (reset), NEM enged tovább; érvényesnél MENT, majd a mentés
-       BEFEJEZŐDÉSE UTÁN folytatja a blokkolt navigációt (proceed) — így a cél-lista
+       BEFEJEZŐDÉSE UTÁN folytatja a blokkolt navigációt (proceed) - így a cél-lista
        friss. A proceed() a felhasználó EREDETI céljára navigál (a logó a listára, a
        "+" a create-re, a Vissza az előző oldalra). */
     useEffect(() => {
@@ -579,7 +579,7 @@ function TodoEditor(props: SaveProps) {
         if (handledBlockRef.current) return;
         handledBlockRef.current = true;
 
-        // A cím az első, aztán a kategória — a hiányzó mezőnél a saját hibabuborékot
+        // A cím az első, aztán a kategória - a hiányzó mezőnél a saját hibabuborékot
         // mutatjuk (a nem stílusozható natív helyett), és maradunk.
         if (!isTitleValid) { setValidation(fieldAnchor("#createColumn")); blocker.reset(); return; }
         if (!isCategoryValid) {
@@ -590,8 +590,8 @@ function TodoEditor(props: SaveProps) {
         setValidation(null);
 
         // Innentől mentünk; a mentés sikeréig NEM navigálunk. Az adatot itt INLINE
-        // építjük (nem a currentData() helperrel), hogy az effekt függőségei — amiket
-        // amúgy is figyel (title, todo, category…) — pontosan lefedjék a felhasznált
+        // építjük (nem a currentData() helperrel), hogy az effekt függőségei - amiket
+        // amúgy is figyel (title, todo, category…) - pontosan lefedjék a felhasznált
         // értékeket (exhaustive-deps).
         markSaving(true);
         /* A PILLANATKÉP és a KÉRÉS TÖRZSE külön: a piszkozatba a pillanatkép megy
@@ -607,16 +607,16 @@ function TodoEditor(props: SaveProps) {
             color: color,
             order: order,
         };
-        /* AZ AZONOSÍTÓ MINDIG MEGY — create-nél is: a szerver ebből ismeri fel a
+        /* AZ AZONOSÍTÓ MINDIG MEGY - create-nél is: a szerver ebből ismeri fel a
            megismételt létrehozást (createOnce.js), és a végpont meg is követeli. */
         const data = payloadFor(snapshot);
         /* A BUKÁS ÁGA. Maradunk a szerkesztőben (reset), és HÁROM dolgot teszünk:
            (1) a mentés-állapotot lezárjuk, tehát a gomb felirata "Mentés…"-ről
-               visszaáll "Mentés"-re — ez maga a visszajelzés, hogy gikszer volt;
+               visszaáll "Mentés"-re - ez maga a visszajelzés, hogy gikszer volt;
            (2) PISZKOZATOT írunk. Enélkül, ha a szerkesztő ezután mégis eltűnik
                (kijelentkezés, lap-bezárás), a beírt szöveg sehol nem maradna meg;
            (3) jelezzük a bukást, amire a fókusz a Mentés gombra ugrik (l. az
-               effektet) — a NAVIGÁCIÓVAL indított mentésnél (logó, "+", Vissza)
+               effektet) - a NAVIGÁCIÓVAL indított mentésnél (logó, "+", Vissza)
                ez az egyetlen jel, ami a felhasználó szeme elé kerül. */
         const failSave = (error: unknown) => {
             markSaving(false);
@@ -626,7 +626,7 @@ function TodoEditor(props: SaveProps) {
             blocker.reset();
         };
         /* A FUTÓ MENTÉS ÍGÉRETE (l. inFlightRef): a `settled` a promise saját
-           resolve-ja, amit a Promise-konstruktor SZINKRON futó törzse állít be —
+           resolve-ja, amit a Promise-konstruktor SZINKRON futó törzse állít be -
            mire a kérés elindul, már megvan. Így a kijelentkezés meg tudja várni
            ezt a mentést anélkül, hogy egy másodikat indítanánk mellé. */
         let settled: () => void = () => undefined;
@@ -648,7 +648,7 @@ function TodoEditor(props: SaveProps) {
     }, [blocker, isTitleValid, isCategoryValid, title, category, color, order, todo,
         isUpdate, todoId, url, handleAxios, props, draftStorageKey, markSaving, savedItemId, payloadFor]);
 
-    /* A BUKÁS UTÁN A MENTÉS GOMBRA KERÜL A FÓKUSZ — ugyanaz a fogás, amit a
+    /* A BUKÁS UTÁN A MENTÉS GOMBRA KERÜL A FÓKUSZ - ugyanaz a fogás, amit a
        törlés-modal használ a hibája után (Todos/modal.tsx).
 
        Miért kell egyáltalán? A mentést nem csak a Mentés gomb indítja: a logó, a
@@ -656,7 +656,7 @@ function TodoEditor(props: SaveProps) {
        felhasználó nem a gombot nézi, tehát a "Mentés…" → "Mentés" visszaváltás
        elkerülné a figyelmét, és annyit látna, hogy a logó nem csinál semmit. A
        fókuszgyűrű odaviszi a szemet, billentyűzetről ingyen jár, a képernyőolvasó
-       pedig ki is mondja a gombot — és mindezt ÚJ elem nélkül, elrendezés-tolás
+       pedig ki is mondja a gombot - és mindezt ÚJ elem nélkül, elrendezés-tolás
        nélkül (a user kifejezett kérése volt, hogy ne ugorjon fel semmi).
 
        KÜLÖN EFFEKT, nem a bukás-ágban hívott focus(): a gomb a mentés alatt
@@ -668,7 +668,7 @@ function TodoEditor(props: SaveProps) {
         if (button instanceof HTMLElement) button.focus();
     }, [saveFailed]);
 
-    /* A Mentés gomb (és az Escape) már csak NAVIGÁL — az ellenőrzést+mentést a
+    /* A Mentés gomb (és az Escape) már csak NAVIGÁL - az ellenőrzést+mentést a
        fenti blocker intézi, ha van mentenivaló. Érintetlen űrlapnál a blocker nem
        blokkol, tehát egyszerűen visszalépünk. */
     const handleSubmit = useCallback((event: FormEvent<HTMLFormElement>) => {
@@ -676,11 +676,11 @@ function TodoEditor(props: SaveProps) {
         leaveEditor();
     }, [leaveEditor]);
 
-    /* A LEVÁLÁSKORI (unmount) mentés — a KIJELENTKEZÉSre, ami NEM router-navigáció
+    /* A LEVÁLÁSKORI (unmount) mentés - a KIJELENTKEZÉSre, ami NEM router-navigáció
        (a removeCookie React-újrarendert vált ki), ezért a blocker nem látja. Ilyenkor
        CSENDES mentés történik: navigáció és visszajelzés nélkül, mert nincs hova
        "maradni" és nincs kinek szólni. A closure-t minden renderben frissítjük, hogy
-       az unmount a LEGFRISSEBB állapotot mentse — és hogy a legutóbbi render (még
+       az unmount a LEGFRISSEBB állapotot mentse - és hogy a legutóbbi render (még
        érvényes) `token`-jét zárványolja: a kijelentkezés a hívás pillanatára már
        törli az ÉLŐ tokent, ezért azt EXPLICIT átadjuk a handleAxios-nak, különben a
        mentés token nélkül, 401-gyel elveszne. */
@@ -694,18 +694,18 @@ function TodoEditor(props: SaveProps) {
         leftViaForm.current = true;
         const data = payloadFor(currentData());
         /* NINCS TÖBBÉ ZÁRVÁNYOLT TOKEN. A hitelesítés HttpOnly sütiből megy, amit
-           a böngésző a React-fa lebomlása után is elküld — korábban itt a
+           a böngésző a React-fa lebomlása után is elküld - korábban itt a
            leváláskor még érvényes tokent kellett kézzel átadni, mert a
            kijelentkezés addigra törölte az élőt. Ez a fajta hiba (a mentés token
            nélkül, 401-gyel bukik el, a szöveg piszkozatba menekül) szerkezetileg
            szűnt meg. */
         /* A LEVÁLÁSKORI MENTÉS a legkockázatosabb út: a képernyő épp megszűnik,
            tehát ha ez elbukik (lejárt token, alvó szerver, megszakadt hálózat),
-           NINCS kinek szólni — a beírt szöveg nyomtalanul elveszne. Ezért a
+           NINCS kinek szólni - a beírt szöveg nyomtalanul elveszne. Ezért a
            hibaágon PISZKOZATOT írunk a böngésző tárolójába (l. drafts.ts). */
         /* ÚJRAPRÓBÁLÁS a piszkozat ELŐTT (l. saveRetry.ts): a bukások nagy része
            múló (wifi-váltás, épp újrainduló szerver), és arra a helyes válasz még
-           egy próba — nem egy felajánlott piszkozat a következő megnyitáskor. */
+           egy próba - nem egy felajánlott piszkozat a következő megnyitáskor. */
         return saveWithRetry(
             (onSuccess, onFailure) => handleAxios(url, data, (response) => {
                 if (response.status !== 200) return;
@@ -720,11 +720,11 @@ function TodoEditor(props: SaveProps) {
             });
     };
 
-    /* A LAP BEZÁRÁSA (fül, böngésző) — itt a MENTÉSRE már nincs idő.
+    /* A LAP BEZÁRÁSA (fül, böngésző) - itt a MENTÉSRE már nincs idő.
 
        A böngésző a lap eltűnésekor eldobja a függő kéréseket, és megállítani sem
        tudjuk: az újrapróbálás (saveRetry) második-harmadik köre biztosan nem fut
-       le. Ezért itt NEM mentést indítunk, hanem AZONNAL kiírjuk a piszkozatot —
+       le. Ezért itt NEM mentést indítunk, hanem AZONNAL kiírjuk a piszkozatot -
        az localStorage-írás, tehát szinkron, még a bezárás előtt megtörténik.
 
        Ha közben mégis átment egy mentés, az a piszkozatot úgyis törli; ha nem, a
@@ -745,25 +745,25 @@ function TodoEditor(props: SaveProps) {
 
     // A fenti mentés a szerkesztő LEVÁLÁSAKOR (pl. kijelentkezés) fut le, egyszer.
     /* A cleanup NEM adhatja tovább a promise-t: a React a visszatérési értéket
-       takarító függvénynek nézné. A `void` kimondja, hogy itt nem várunk rá — a
+       takarító függvénynek nézné. A `void` kimondja, hogy itt nem várunk rá - a
        leválás pillanatában már úgyis nincs kinek visszajelezni; a kijelentkezés
        ága az, ami MEGVÁRJA (l. pendingSave.ts). */
     useEffect(() => () => { void saveOnLeaveRef.current(); }, []);
 
-    /* Az AUTOSAVE (tétlenség után) — mint a leváláskori mentés, de siker UTÁN a
+    /* Az AUTOSAVE (tétlenség után) - mint a leváláskori mentés, de siker UTÁN a
        listára navigál (kilép a szerkesztőből). Az órát a közös useIdleTimer adja;
        a késleltetés szándékosan kisebb, mint az auth 15 perces kijelentkezése, így
        az otthagyott munka még ÉRVÉNYES tokennel mentődik el.
 
-       A mentés itt az ÉLŐ tokennel megy (10 percnél még érvényes) — a zárványolt
+       A mentés itt az ÉLŐ tokennel megy (10 percnél még érvényes) - a zárványolt
        token csak a leváláskori ágnak kell, ahol a kijelentkezés már törölte. */
     useIdleTimer(() => {
-        // Nincs mentenivaló (érintetlen vagy hiányos): NEM navigálunk el — hagyjuk a
+        // Nincs mentenivaló (érintetlen vagy hiányos): NEM navigálunk el - hagyjuk a
         // felhasználót, a 15 perces tétlenségi kijelentkezés majd a szokott módon jön.
         if (!hasSilentWork()) return;
         /* AZ AUTOSAVE UGYANÚGY VISELKEDIK, MINT A KÉZI MENTÉS (a user döntése):
            "Mentés…" felirat, tiltott gombok, és a navigáció blokkolva, amíg a
-           kérés úton van. Az, hogy nem ő indította, nem érv a némaság mellett —
+           kérés úton van. Az, hogy nem ő indította, nem érv a némaság mellett -
            az volna baj, ha közben elveszne a munkája. A markSaving egyszerre
            állítja a shouldBlock refjét és a felirat state-jét. */
         markSaving(true);
@@ -780,7 +780,7 @@ function TodoEditor(props: SaveProps) {
                a SAJÁT navigációját is blokkolná, ha előbb nem zárnánk le a
                mentés-állapotot és nem mondanánk ki, hogy a mentés visz el minket.
                A blocker reset()-je azért kell, mert közben a felhasználó
-               megpróbálhatott navigálni (a kísérletét elnyeltük) — a függő
+               megpróbálhatott navigálni (a kísérletét elnyeltük) - a függő
                blokkolt állapotot fel kell oldani, mielőtt mi navigálunk. */
             markSaving(false);
             leftViaForm.current = true;
@@ -793,14 +793,14 @@ function TodoEditor(props: SaveProps) {
             if (blocker.state === "blocked") blocker.reset();
             logRequestError(error);
             /* Az autosave bukása után a szerkesztő MEGMARAD, tehát a szöveg még a
-               képernyőn van — de a 15 perces tétlenségi kijelentkezés már a lejárt
+               képernyőn van - de a 15 perces tétlenségi kijelentkezés már a lejárt
                tokennel érné, ahonnan nincs mentés. A piszkozat ezt a rést fedi le. */
             saveDraft(draftStorageKey, currentData(), loadedTodo.current ?? undefined, savedItemId ?? undefined);
         });
     });
 
     /* A színre már nem kell várni (a témából indul, nem egy kérés hozza), csak
-       a sorszám-korlátra — szerkesztéskor ráadásul a betöltött to-do mezőire. */
+       a sorszám-korlátra - szerkesztéskor ráadásul a betöltött to-do mezőire. */
     useEffect(() => {
         if (orderIds === null) return;
         if (isUpdate) {
@@ -819,12 +819,12 @@ function TodoEditor(props: SaveProps) {
                           onRetry={() => { setLoadFailed(false); setRetryCount((count) => count + 1); }}/>
     );
     if (isLoading || orderIds === null) return <Spinner class="min-vh-75"/>;
-    /* A léptető felső korlátja: a meglévő to-dók száma — update-nél eggyel kevesebb, mert
+    /* A léptető felső korlátja: a meglévő to-dók száma - update-nél eggyel kevesebb, mert
        a szerkesztett a saját helyén már bent van (az Order ehhez ad még egyet). */
     const lastPosition = orderIds.length - (isUpdate ? 1 : 0);
 
     /* A PISZKOZAT VISSZATÖLTÉSE: a mezőket írja felül, a bejegyzést pedig
-       eltünteti — a visszatöltött tartalom innentől a szerkesztőben él, és a
+       eltünteti - a visszatöltött tartalom innentől a szerkesztőben él, és a
        következő mentés viszi a szerverre. A `tasks`/`taskOrder` a szerkesztő
        saját szerkezetébe (TodoDraft columns) kerül vissza, ahonnan a felület
        rajzol. */
@@ -861,7 +861,7 @@ function TodoEditor(props: SaveProps) {
                         MENTÉS KÖZBEN "Mentés…", és a gomb TILTOTT. A tiltás nem csak
                         kozmetika: enélkül a türelmetlen második kattintás elvitte a
                         felhasználót a szerkesztőből a mentés alól (mérve). A bukás után a
-                        felirat visszaáll "Mentés"-re — ez maga a visszajelzés, és a
+                        felirat visszaáll "Mentés"-re - ez maga a visszajelzés, és a
                         felirat egyben felszólítás is az újrapróbálásra.
 
                         Az `isDisabled` VAGY-olva, nem lecserélve: az érvénytelen űrlap

@@ -5,10 +5,10 @@
 [Unit]
 Description=Notes health probe (logs, and restarts the app if it stops answering)
 # A health-probe csak akkor fusson, ha az app egyáltalán telepítve van. A
-# ConditionPathExists nemlétező forrásnál CSENDBEN kihagyja a futást — nem
+# ConditionPathExists nemlétező forrásnál CSENDBEN kihagyja a futást - nem
 # hibaként jelenti, tehát a percenkénti timer nem szemeteli tele a naplót, ha a
 # /opt/notes épp hiányzik (karbantartás, újratelepítés).
-# (A TELJES rootfs-titkosítás óta — l. CLAUDE.md — a gép fel sem bootol feloldás
+# (A TELJES rootfs-titkosítás óta - l. CLAUDE.md - a gép fel sem bootol feloldás
 # nélkül, tehát a régi „amíg a /opt zárva van, a systemd mégis fut" állapot már
 # nem áll elő; a feltétel innentől csak a telepítés-hiányt fedi. Korábban maga a
 # szkript útja volt a feltétel, de az /usr/local/sbin-be költözött és mindig
@@ -21,7 +21,7 @@ Type=oneshot
 # döntés: ez a unit `User=` nélkül, tehát ROOTKÉNT indítja a szkriptet (a
 # `systemctl restart` ehhez kell). Ha a fájl az `ubuntu` tulajdonában maradna a
 # repóban, akkor bárki, aki azt a felhasználót megszerzi, átírhatna egy percenként
-# rootként lefutó szkriptet — vagyis a repó írási joga csendben root-joggá válna.
+# rootként lefutó szkriptet - vagyis a repó írási joga csendben root-joggá válna.
 # SZABÁLY: root-ként futó szkriptet nem-root felhasználó nem írhat.
 ExecStart=/usr/local/sbin/notes-health-check.sh
 # Nincs User= sor: rootként fut, mert a systemctl restart ehhez kell.

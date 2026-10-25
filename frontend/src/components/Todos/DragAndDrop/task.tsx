@@ -22,7 +22,7 @@ export type TaskProps = {
 
    A fogantyú SZÁNDÉKOSAN csak a három csík (fa-bars): a listeners kizárólag
    arra kerül, nem az egész sorra. Így a szövegmezőben lehet gépelni és a
-   jelölőnégyzetre kattintani anélkül, hogy a húzás közbeszólna — a főoldali
+   jelölőnégyzetre kattintani anélkül, hogy a húzás közbeszólna - a főoldali
    kártyáknál ezt a kattintás-elnyelés oldotta meg, itt a dedikált fogantyú
    egyszerűbben. Ezért nincs is szükség tapintási késleltetésre (TouchSensor
    delay): a fogantyú megfogása egyértelmű húzás-szándék. */
@@ -30,13 +30,13 @@ export default function Task({task, todo, setTodo, setTaskOrder, setTask, color}
     /* Az id STRING-gé kényszerítve: a task.id string, a taskOrder viszont
        szám-azonosítókat tárol (a korábbi kód parseInt-je miatt). A dnd-kit
        id-alapú, tehát a SortableContext items-e és ez az id ugyanabban a
-       típusban kell legyen — a stringre normalizálás mindkettőt egyezteti. */
+       típusban kell legyen - a stringre normalizálás mindkettőt egyezteti. */
     const {attributes, listeners, setNodeRef, transform, transition, isDragging} =
         useSortable({id: task.id.toString()});
 
     // A típus kimondva (l. sortableCard.tsx): az elgépelt CSS-tulajdonság itt bukik.
     const style: CSSProperties = {
-        // CSS.Translate (nem Transform): csak eltolás, nyújtás nélkül — a
+        // CSS.Translate (nem Transform): csak eltolás, nyújtás nélkül - a
         // sortableCard.tsx-nél leírt okból (ott bővebben).
         transform: CSS.Translate.toString(transform),
         transition,
@@ -51,7 +51,7 @@ export default function Task({task, todo, setTodo, setTaskOrder, setTask, color}
     };
 
     /* Nincs useCallback: ezek a saját inputjaira mennek (onChange), nincs
-       memózott fogyasztójuk — a memózás itt csak zaj lenne. */
+       memózott fogyasztójuk - a memózás itt csak zaj lenne. */
     const handleCheckChange = (event: ChangeEvent<HTMLInputElement>) => {
         const taskId = parseInt((event.target.id).replace("checkbox", ""));
         if (event.target.checked) {
@@ -72,7 +72,7 @@ export default function Task({task, todo, setTodo, setTaskOrder, setTask, color}
         /* Az azonosító a DOM-ból jön (`event.target.id`), tehát a programon
            KÍVÜLRŐL: egy elavult vagy időközben törölt alsor mezőjéből érkező
            esemény olyan kulcsot hozhat, ami a térképben már nincs meg. Eddig ez
-           `undefined.done` olvasás lett volna — hangos összeomlás gépelés
+           `undefined.done` olvasás lett volna - hangos összeomlás gépelés
            közben. Ha nincs mit módosítani, nem csinálunk semmit. */
         const edited = todo.tasks[id];
         if (!edited) return;

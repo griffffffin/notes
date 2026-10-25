@@ -5,7 +5,7 @@ Description=Notes daily JSON export
 
 # A ROBBANASI KORLAT AZ UJRAPROBALKOZASHOZ (l. a Restart= alatti indoklast).
 # 9 inditas 3 oran belul: az elso + nyolc ujraprobalkozas 15 percenkent, azaz
-# ket ora. A kilencedik utan a systemd nem indit tobbet — a unit HIBAS allapotban
+# ket ora. A kilencedik utan a systemd nem indit tobbet - a unit HIBAS allapotban
 # marad, es a napi Pi-allapotellenorzes 6. pontja megtalalja. A korlat nelkul egy
 # valodi export-hiba orokke ismetlodne, csendben.
 StartLimitIntervalSec=3h
@@ -16,11 +16,11 @@ Type=oneshot
 WorkingDirectory=/opt/notes/backend
 ExecStart=/usr/bin/node --env-file=.env scripts/daily-export.js
 
-# UJRAPROBALKOZAS — egy ATMENETI hiba ne vigye el az adott nap pillanatkepet.
+# UJRAPROBALKOZAS - egy ATMENETI hiba ne vigye el az adott nap pillanatkepet.
 #
 # A napi export EGYSZER fut ejfelkor, es az ELOZO napot vizsgalja. Ha egy atmeneti
 # hiba (DB-akadozas, pillanatnyi eroforras-szuke) elszallasztja, es nincs ujra-
-# probalkozas, akkor annak a napnak a pillanatkepe NEMAN elveszne — a kovetkezo
+# probalkozas, akkor annak a napnak a pillanatkepe NEMAN elveszne - a kovetkezo
 # futas mar a rakovetkezo napot menti. Ezert a unit magatol ujraprobal 15 percenkent
 # (StartLimitBurst-ig), es egy mulo hiba utan a masodik-harmadik probalkozas sikerul.
 #
@@ -30,7 +30,7 @@ ExecStart=/usr/bin/node --env-file=.env scripts/daily-export.js
 # HANGOS legyen (StartLimitBurst kifutasa -> a Pi-allapotellenorzes 6. pontja).
 #
 # TORTENETI MEGJEGYZES: eredetileg ez az ujraprobalkozas a `/opt` kezi feloldasa
-# miatt kellett — a regi, /opt-only titkositasnal a Persistent=true bepotlas
+# miatt kellett - a regi, /opt-only titkositasnal a Persistent=true bepotlas
 # aramszunet utan a meg fel nem oldott /opt-ba futott, es 226/NAMESPACE-szel elszallt.
 # A TELJES rootfs-titkositas ota (l. CLAUDE.md) ez a verseny NEM lehetseges: a gep
 # fel sem bootol feloldas nelkul, tehat mire a systemd a bepotlashoz er, a /opt mar
@@ -41,7 +41,7 @@ RestartSec=15min
 # Ugyanaz a szolgáltatás-felhasználó, mint az appé (l. notes.service): nincs
 # shellje, nincs sudója. A titkokat csoporton át olvassa (backend/.env =
 # ubuntu:notes 640), a mentés-könyvtárnak pedig ő a TULAJDONOSA
-# (/opt/backups/notes/daily = notes:ubuntu 2750) — a setgid bit miatt az
+# (/opt/backups/notes/daily = notes:ubuntu 2750) - a setgid bit miatt az
 # általa írt fájlok az `ubuntu` csoportba kerülnek, tehát a laptop le tudja
 # húzni őket. Ezt a deploy/setup-backup-permissions.sh állítja be.
 User=notes

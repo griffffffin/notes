@@ -1,12 +1,12 @@
-/* A NAPI MENTÉS DÖNTÉSE a teljes útján — adatbázis nélkül, ideiglenes könyvtárba.
+/* A NAPI MENTÉS DÖNTÉSE a teljes útján - adatbázis nélkül, ideiglenes könyvtárba.
 
    A kérdés mindig ugyanaz: kap-e egy szekció új fájlt? A válasz a felhasználók
    változás-számlálóján áll (src/changes.js), a legutóbb mentett értéket pedig az
-   állapotfájl őrzi (exportState.js). Itt a runExport-ot hívjuk — ugyanazt, amit az
-   éjféli futás —, kitalált modellekkel, és a FÁJLOKAT nézzük: mi született, mi nem.
+   állapotfájl őrzi (exportState.js). Itt a runExport-ot hívjuk - ugyanazt, amit az
+   éjféli futás -, kitalált modellekkel, és a FÁJLOKAT nézzük: mi született, mi nem.
 
    A FŐ ÚT a fájl végén áll: a VALÓDI törlés-végpont (Quotes/delete.js) lépteti a
-   számlálót, és a következő mentés emiatt fut le — a lista UTOLSÓ elemének törlésére
+   számlálót, és a következő mentés emiatt fut le - a lista UTOLSÓ elemének törlésére
    is, amit a régi, időbélyeg-alapú döntés nem látott (semmit nem tolt el). */
 const test = require("node:test");
 const assert = require("node:assert");
@@ -25,7 +25,7 @@ const LABEL = new Date(2026, 9, 1);   // 2026-10-01, helyi idő
 const fileFor = (section) => `${section}-2026-10-01.json`;
 
 /* A felhasználók memóriában: a számlálójukat a findOneAndUpdate lépteti (ahogy a
-   changes.js teszi — {new: true}-val, az új állapotot visszaadva), a mentés a find-dal
+   changes.js teszi - {new: true}-val, az új állapotot visszaadva), a mentés a find-dal
    olvassa, az auth a findById-dal. A teszt saját léptetése (bumpOf) ugyanezt hívja. */
 const people = new Map();
 const Users = {
@@ -54,11 +54,11 @@ const bumpOf = (user, section) => Users.findOneAndUpdate({_id: user}, {$inc: {["
 
 const userModelPath = require.resolve("../src/models/users");
 require.cache[userModelPath] = {id: userModelPath, filename: userModelPath, loaded: true, exports: Users};
-// A törlés sírkövet is ír (src/deletions.js) — memóriában, mielőtt a router betöltődne.
+// A törlés sírkövet is ír (src/deletions.js) - memóriában, mielőtt a router betöltődne.
 require("../src/test/memoryModel").stubTombstones();
 
 /* Egy szekció modellje: elemek memóriában; a mentés `find(scope).sort().lean()`-nel
-   olvas. A `duringDump` horog a lementés KÖZBEN fut — egy éppen célba érő írást mintáz. */
+   olvas. A `duringDump` horog a lementés KÖZBEN fut - egy éppen célba érő írást mintáz. */
 function sectionModel(exportName, items) {
     const model = {
         exportName,
@@ -145,7 +145,7 @@ test("a számláló a lementés ELŐTT olvasódik: a lementés közben célba é
     assert.deepStrictEqual(jsonFiles(directory), [fileFor("quotes")]);
 });
 
-test("ha egy szekció lementése elszáll, az állapot NEM rögzíti — a következő futás pótolja", async () => {
+test("ha egy szekció lementése elszáll, az állapot NEM rögzíti - a következő futás pótolja", async () => {
     const directory = freshDir();
     todos.failDump = true;
 
@@ -182,11 +182,11 @@ test("sérült állapotfájl: minden szekció új fájlt kap (a biztonságos ir�
 });
 
 /* A FŐ ÚT: a valódi törlés-végpont → számláló → mentés. A modell a végpont minden
-   lépését kiszolgálja (tulajdon-ellenőrzés, törlés), és a mentés is ebből olvas —
+   lépését kiszolgálja (tulajdon-ellenőrzés, törlés), és a mentés is ebből olvas -
    tehát az is látszik, hogy a fájlban már NINCS benne a törölt elem.
 
    A ritka sorszámozás óta a törlés SENKIT nem tol el: az `updateMany` itt HIBÁT dob,
-   ha bárki hívná. Épp ezért nem maradhat semmi nyoma a törlésnek az elemeken — a
+   ha bárki hívná. Épp ezért nem maradhat semmi nyoma a törlésnek az elemeken - a
    mentés egyedül a számlálóból tudhat róla. */
 function quotesEndpointModel(items) {
     const model = sectionModel("quotes", items);
@@ -198,7 +198,7 @@ function quotesEndpointModel(items) {
     return model;
 }
 
-test("a TÖRLÉS — a lista utolsó eleméé és egy középsőé is — új mentést indít", async () => {
+test("a TÖRLÉS - a lista utolsó eleméé és egy középsőé is - új mentést indít", async () => {
     /* A régi, időbélyeg-alapú döntés az utolsó elem törlését nem látta (az senkit nem
        tolt el); a ritka sorszámozással egyik törlés sem tol el senkit. */
     const [FIRST, MIDDLE, LAST] = ["507f1f77bcf86cd7994390a1", "507f1f77bcf86cd7994390a2", "507f1f77bcf86cd7994390a3"];

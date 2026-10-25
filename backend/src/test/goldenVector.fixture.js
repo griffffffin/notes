@@ -1,14 +1,14 @@
-/* A BEFAGYASZTOTT E2EE GOLDEN-VEKTOR — a VALÓDI frontend e2ee-kóddal gyártva (2026-09-22),
+/* A BEFAGYASZTOTT E2EE GOLDEN-VEKTOR - a VALÓDI frontend e2ee-kóddal gyártva (2026-09-22),
    MEGOSZTVA a tesztek közt: a mentés-visszafejtő és a beiratkozás-mentés kör-tesztjei
    (decrypt-export.test.js, exportEnrollment.test.js), valamint a boríték-értelmező és az
-   írás-validátorok tesztjei (envelope.test.js, validateQuote.test.js, enrollment.test.js) —
+   írás-validátorok tesztjei (envelope.test.js, validateQuote.test.js, enrollment.test.js) -
    egy forrás, hogy a minta ne éljen több, csendben elcsúszó másolatban (CLAUDE.md). Azért itt,
    a közös teszt-segédek közt, mert a src/ és a scripts/ tesztjei is használják. A vektor
    gyártása, jelentése és karbantartása: a decrypt-export.test.js fejléce.
 
    A `wrappedMk` és a `ciphertext` a kliens BORSTALANÍTOTT "e2ee1…" alakja (a bors a szerver
    tárolási rétege; a borsozott utat a tesztek sealWithPepper-rel maguk állítják elő). Kis
-   KDF-paraméterek (m=8 MiB, t=1) a sebességért — a helyesség független a paraméter nagyságától. */
+   KDF-paraméterek (m=8 MiB, t=1) a sebességért - a helyesség független a paraméter nagyságától. */
 module.exports = {
     password: "correct horse battery staple",
     kdfSalt: "AwoRGB8mLTQ7QklQV15lbA==",

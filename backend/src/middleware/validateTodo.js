@@ -4,27 +4,27 @@ const {isText, isInteger} = require("./validators");
 
    A to-do SAJÁT SZABÁLYAI (mezők, hosszkorlátok, színpaletta, listaelemek)
    SZÁNDÉKOSAN itt élnek, nem az idézetekkel közösen: a két szekció validációja
-   egymástól függetlenül változhasson. Ami minden szekcióban azonos — a
-   típus-ellenőrzők, az id- és a hely-middleware ({after, before}) —, az a közös
+   egymástól függetlenül változhasson. Ami minden szekcióban azonos - a
+   típus-ellenőrzők, az id- és a hely-middleware ({after, before}) -, az a közös
    validators.js-ből jön.
 
    Miért kell, ha a Mongoose-sémán is van required/type? Két okból:
    (1) a findByIdAndUpdate alapból NEM futtat sémavalidátort, tehát a módosítás
        eddig bármit beírhatott (üres cím, kitalált szín);
-   (2) a séma a TÍPUST nézi, a tartalmat nem — hosszkorlát és szín-paletta
+   (2) a séma a TÍPUST nézi, a tartalmat nem - hosszkorlát és szín-paletta
        nélkül egy saját kliens tetszőleges méretű és értékű adatot tölthetett
        volna be.
 
    A típus-szigor egyben NoSQL-injekció ellen is véd: ha egy string helyére
    valaki {"$ne": null}-t küld, azt a Mongoose lekérdezés-OPERÁTORKÉNT olvasná,
-   nem értékként — itt elutasítjuk, így operátor sosem jut le a szűrőbe.
+   nem értékként - itt elutasítjuk, így operátor sosem jut le a szűrőbe.
 
    A hosszkorlátok CSAK a bejövő kérést utasítják el; a tárolt adatot nem
    csonkítják és a séma sem rögzíti őket. Emelni tehát bármikor lehet: a
    konstans átírása visszamenőleg is ártalmatlan. */
 
 const COLORS = ["primary", "info", "secondary", "danger", "warning", "success"];
-// A listaelem engedélyezett mezői — a frontend pontosan ezt a hármat küldi.
+// A listaelem engedélyezett mezői - a frontend pontosan ezt a hármat küldi.
 const TASK_FIELDS = ["id", "content", "done"];
 const MAX_TITLE = 200;
 const MAX_CATEGORY = 100;
@@ -53,7 +53,7 @@ function todoErrors(body) {
 
     if (!COLORS.includes(body.color)) errors.push("Ismeretlen szín.");
 
-    // A tasks elhagyható (üres to-do), de ha van, valódi objektum legyen —
+    // A tasks elhagyható (üres to-do), de ha van, valódi objektum legyen -
     // tömb és null nem: azokon a lenti bejárás csendben rosszat csinálna.
     const tasks = body.tasks;
     if (tasks !== undefined && tasks !== null) {
@@ -62,7 +62,7 @@ function todoErrors(body) {
             const keys = Object.keys(tasks);
             if (keys.length > MAX_TASK_COUNT) errors.push(`Legfeljebb ${MAX_TASK_COUNT} listaelem lehet.`);
             for (const key of keys) {
-                // A kulcs alakja (l. TASK_ID) — enélkül "-5" vagy egy abszurd
+                // A kulcs alakja (l. TASK_ID) - enélkül "-5" vagy egy abszurd
                 // hosszú kulcs is bejutna, és a taskOrder String(id)-hivatkozása
                 // sem illeszkedne rá megbízhatóan.
                 if (!TASK_ID.test(key)) {
@@ -92,7 +92,7 @@ function todoErrors(body) {
                 }
                 /* A task.id a KULCS redundáns mása (a frontend key.toString()-gel
                    állítja elő). Az `id` engedélyezett mező (TASK_FIELDS), tehát a
-                   fenti ismeretlen-mező-szűrő nem fogja meg — ellenőrizetlenül egy
+                   fenti ismeretlen-mező-szűrő nem fogja meg - ellenőrizetlenül egy
                    saját kliens ide tetszőleges típusú/méretű adatot rejthetne, ami
                    tárolódik és az exportba is átfolyik. Kössük a kulcshoz: pontosan
                    az a string lehet, aminek a frontend is szánta. Így a mező
@@ -116,13 +116,13 @@ function todoErrors(body) {
                MÉRET-KORLÁT is: külön hosszkorlát REDUNDÁNS lenne. Ha nincs
                ismétlődés, minden elem létező kulcsra mutat (lenti ellenőrzés) és
                a kulcsokból legfeljebb MAX_TASK_COUNT van, akkor a taskOrder
-               hossza is legfeljebb ennyi — egy [1, 1, 1, …] alakú, akármilyen
+               hossza is legfeljebb ennyi - egy [1, 1, 1, …] alakú, akármilyen
                hosszú tömböt tehát már itt elutasítunk. */
             errors.push("A listaelemek sorrendje ismétlődő elemet tartalmaz.");
         } else {
             /* A taskOrder a tasks KULCSAIRA hivatkozik. Ha olyanra mutat, ami
                nincs meg, a lista-nézet elhasal rajta (todoUpdate.tsx:
-               tasks[order].done egy undefined-on) — a felhasználó a SAJÁT
+               tasks[order].done egy undefined-on) - a felhasználó a SAJÁT
                főoldalán kapna hibaképernyőt, és onnan nem tudná visszacsinálni,
                mert a hibás elem szerkesztője is elérhetetlenné válna. */
             const known = (tasks && typeof tasks === "object" && !Array.isArray(tasks)) ? Object.keys(tasks) : [];
@@ -143,17 +143,17 @@ const validateTodoBody = (request, response, next) => {
     request.body.taskOrder = request.body.taskOrder ?? [];
     next();
 };
-/* ÖNLEÍRÁS: „ez a middleware egy kérés-TÖRZSET validál" — mint a Model.exportName
+/* ÖNLEÍRÁS: „ez a middleware egy kérés-TÖRZSET validál" - mint a Model.exportName
    nyilatkozata. A szekció-router bekötés-kapuja (validationBoundary.test.js) ebből
    ismeri fel, hogy a create/update láncában VAN törzs-ellenőrzés, anélkül hogy
    szekciónkénti kézi validátor-listát kéne tartania (derived). Egy új szekció
    törzs-validátorának is meg kell jelölnie magát; ha elmarad, a kapu HANGOSAN
-   jelez — nem néma kihagyás. */
+   jelez - nem néma kihagyás. */
 validateTodoBody.validatesBody = true;
 
 /* A szűrő-végpontok (/category, /color) a body mezőit EGYENESEN a lekérdezésbe
    teszik. A user: request.userId miatt idegen adat így sem szivároghatna ki, de
-   egy {"$ne": null} a saját szűrésünk jelentését változtatná meg — a kategória-
+   egy {"$ne": null} a saját szűrésünk jelentését változtatná meg - a kategória-
    nézet az összes elemet adná vissza. Operátor ne juthasson a szűrőbe. */
 const validateCategoryFilter = (request, response, next) => {
     if (!isText(request.body?.category)) return response.status(400).json("Érvénytelen kategória.");

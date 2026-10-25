@@ -7,11 +7,11 @@ const serverError = require("../../serverError");
 
    AUTH MÖGÖTT, és a felhasználót a TOKENBŐL vesszük: a kulcs a piszkozat
    titkosításának egyetlen titka, tehát kiadni csak a tulajdonosának szabad. A
-   kérés törzsét ez a végpont NEM nézi — nincs mit paraméterezni rajta, és amit
+   kérés törzsét ez a végpont NEM nézi - nincs mit paraméterezni rajta, és amit
    nem olvasunk, azon nem is lehet becsapni.
 
    A VÁLASZ CSAK A KULCS. A `getOrCreateDraftKey` a teljes felhasználó-
-   dokumentumot is a kezében tartja (jelszó-hash, név, létrehozás ideje) — abból
+   dokumentumot is a kezében tartja (jelszó-hash, név, létrehozás ideje) - abból
    semmi nem mehet ki a dróton. Ez ugyanaz a whitelist-elv, mint a többi
    olvasó végponton (l. Quotes/readForEdit.js). */
 module.exports = router.post("/", (request, response) =>

@@ -6,7 +6,7 @@ import {useTheme} from "../../contexts/theme-context";
    a kezelőt kapja, hogy a szövegre kattintás is nyisson/csukjon. */
 export type NavbarCategoryProps = {
     onClick: () => void;
-    /* Nyitva van-e a legördülő — csak a nyíl irányát dönti el (fel/le). */
+    /* Nyitva van-e a legördülő - csak a nyíl irányát dönti el (fel/le). */
     isClicked: boolean;
 };
 

@@ -6,7 +6,7 @@
    a külön menetben, a Shared táblára épül). A tartalom titkosított boríték
    (`ciphertext`), amit a szerkesztő-betöltés a sorszámmal együtt ad ki, a kliens fejt.
 
-   A Mongoose-modellt memóriabeli mockra cseréljük — adatbázis nem kell. */
+   A Mongoose-modellt memóriabeli mockra cseréljük - adatbázis nem kell. */
 const test = require("node:test");
 const assert = require("node:assert");
 const express = require("express");
@@ -35,7 +35,7 @@ test.beforeEach(() => {
     QuotesModel.state.push({...OWNER_QUOTE});
 });
 require.cache[modelPath] = {id: modelPath, filename: modelPath, loaded: true, exports: QuotesModel};
-// A törlés sírkövet is ír (src/deletions.js) — memóriában.
+// A törlés sírkövet is ír (src/deletions.js) - memóriában.
 stubTombstones();
 require.cache[userModelPath] = {
     id: userModelPath, filename: userModelPath, loaded: true,
@@ -59,7 +59,7 @@ const app = express();
 app.use(express.json());
 app.use(auth);
 /* A tulajdon-ellenőrzés a route-lánc requireOwnership middleware-ébe költözött (a
-   controllerek a request.item-ből dolgoznak) — a teszt a valódi láncot tükrözi. A
+   controllerek a request.item-ből dolgoznak) - a teszt a valódi láncot tükrözi. A
    Quotes itt a fent require.cache-be tett mock (findById-t ad). A /edit az auth
    MÖGÖTT: hitelesített, tulajdonos-ellenőrzött. */
 app.use("/edit", requireOwnership(Quotes), readForEdit);
@@ -72,7 +72,7 @@ const editBody = {id: OWNER_QUOTE._id, ciphertext: "e2ee1.iv.upd"};
 test("a szerkesztő-betöltés (/edit) a tulajdonosnak CSAK a borítékot adja ki", async () => {
     const response = await request(app).post("/edit").set("Cookie", sessionCookieFor(OWNER)).send({id: OWNER_QUOTE._id});
     assert.strictEqual(response.status, 200);
-    /* A titkosított boríték — ezt fejti a kliens a mesterkulccsal. A sorszám NEM megy
+    /* A titkosított boríték - ezt fejti a kliens a mesterkulccsal. A sorszám NEM megy
        ki: a szerkesztő a pozíciót a rendezett azonosító-listából számolja (readOrder.js),
        és a user-id sem (whitelist). */
     assert.deepStrictEqual(response.body, {ciphertext: "e2ee1.iv.anna"});

@@ -18,11 +18,11 @@ import {draftKey, saveDraft} from "../drafts";
    Eddig bedrótozottan a to-do listára vitt. Ez azért volt rossz, mert néma és
    következetlen: aki az idézetek közt dolgozott és elrontott egy címet (vagy egy
    régi könyvjelzőt nyitott meg), az átesett a MÁSIK szekcióba, mindenféle jelzés
-   nélkül — miközben a gyökér (/) ugyanakkor már az utolsó megnyitott szekcióra
+   nélkül - miközben a gyökér (/) ugyanakkor már az utolsó megnyitott szekcióra
    vitt. Két átirányítás, két különböző cél, ugyanarra a kérdésre.
 
    ITT NINCS ÉRTELMES HIBAÜZENET. Egy elgépelt cím a szűrt nézetek miatt nem is
-   megkülönböztethető egy kihalt szűrőtől, ezért az átirányítás a helyes válasz —
+   megkülönböztethető egy kihalt szűrőtől, ezért az átirányítás a helyes válasz -
    csak oda kell vinnie, ahol a felhasználó dolgozott.
 
    A tesztek az ÜRES listát adják vissza mindenre: minket nem a lista tartalma
@@ -35,7 +35,7 @@ const {auth, handleAxios} = await vi.hoisted(async () => {
 });
 vi.mock(import("../contexts/auth-context"), () => ({useAuth: () => auth}));
 
-/* AZ AZONOSÍTÓ-GYÁRTÁS SZÁMLÁLÓJA — a VALÓDI megvalósítás marad, csak megszámoljuk,
+/* AZ AZONOSÍTÓ-GYÁRTÁS SZÁMLÁLÓJA - a VALÓDI megvalósítás marad, csak megszámoljuk,
    hányszor hívták. Egy konstansra cserélt pótlék itt kárt tenne: a lenti próbák egy
    része épp azt kéri számon, hogy két nekifutás KÜLÖNBÖZŐ azonosítót kap. */
 const {mintCount} = vi.hoisted(() => ({mintCount: vi.fn()}));
@@ -51,12 +51,12 @@ beforeEach(() => {
     localStorage.clear();
     /* A LÉTREHOZÓ BELÉPŐ IS a piszkozat-kulcsra vár (routes.tsx CreateEntry): a
        félbehagyott create azonosítója TITKOSÍTVA fekszik a tárolóban, tehát kulcs
-       nélkül nem olvasható ki — és egy új azonosítóval mentve MÁSODPÉLDÁNY
+       nélkül nem olvasható ki - és egy új azonosítóval mentve MÁSODPÉLDÁNY
        keletkezne. Élesben a bejelentkezés szerzi meg a kulcsot; itt a mockolt auth
        miatt kézzel adjuk oda (l. test/draftKey.ts). */
     giveDraftKey();
     handleAxios.mockReset();
-    // Minden lekérés üres listával/nullával válaszol — a nézetek felállnak, de
+    // Minden lekérés üres listával/nullával válaszol - a nézetek felállnak, de
     // nincs adat, amit a teszt véletlenül megfogna.
     handleAxios.mockImplementation((url, data, then) => {
         then(axiosResponse([]));
@@ -71,7 +71,7 @@ describe("ismeretlen út → az UTOLSÓ megnyitott szekció főoldala", () => {
         await waitFor(() => expect(window.location.pathname).toBe(PATHS.todos));
     });
 
-    it("ha legutóbb az idézetek közt jártunk, ODA visz — nem a to-do listára", async () => {
+    it("ha legutóbb az idézetek közt jártunk, ODA visz - nem a to-do listára", async () => {
         rememberSection(PATHS.quotes);
 
         renderRoutes("/nincs-ilyen-oldal");
@@ -104,35 +104,35 @@ describe("ismeretlen út → az UTOLSÓ megnyitott szekció főoldala", () => {
    A route-fák MODUL SZINTŰ konstansok: a JSX propjai egyszer, a modul
    betöltésekor értékelődnek ki. Amíg az átirányítás célja `<Navigate
    to={lastSectionPath()}>` alakban ÁLLT A ROUTE MELLETT, ez az egy hívás a modul
-   betöltésekor futott le, és az akkori értéket fagyasztotta be a route-fába —
+   betöltésekor futott le, és az akkori értéket fagyasztotta be a route-fába -
    örökre. A későbbi szekció-váltás már nem látszott rajta.
 
    Ez pontosan az a fajta hiba, amit semmi nem jelez: nincs kivétel, nincs
    figyelmeztetés, az átirányítás működik, csak rossz helyre visz. Az őr egy
    apró komponens (RedirectToLastSection), ami a hívást a RENDERELÉS idejére
-   teszi — és egy refaktor ezt némán visszaalakíthatná.
+   teszi - és egy refaktor ezt némán visszaalakíthatná.
 
    A teszt ereje azon áll, hogy a szekció-emlékezetet a MODUL BETÖLTÉSE UTÁN
    írjuk át, és utána is a friss értéket várjuk. A fenti blokk ezt nem fedi le:
    ott a legelső renderelés már a végleges értékkel indul, amit egy befagyasztott
    hívás is eltalálhatna, ha véletlenül épp jó volt. */
-/* MINDEN SZEKCIÓ ÚTJA ÉL A ROUTE-FÁBAN — a SECTIONS ↔ routes.tsx kötés őre.
+/* MINDEN SZEKCIÓ ÚTJA ÉL A ROUTE-FÁBAN - a SECTIONS ↔ routes.tsx kötés őre.
 
    A szekció-lista (Navbar/sections.ts) és a route-fa két külön fájl, és semmi nem
    köti őket össze. Aki új szekciót vesz fel a listába, de a route-ot elfelejti,
    arról SEMMI nem szól: a szekció-váltó kirajzolja a menüpontot, a "+" gomb is
    megjelenik, csak épp nem visznek sehova.
 
-   MÉRVE (2026-08-16), egy route nélküli "/movies" szekcióval — két arca van, és
+   MÉRVE (2026-08-16), egy route nélküli "/movies" szekcióval - két arca van, és
    egyik sem hibaüzenet:
      - ha az emlékezett szekció MÁS: a cím némán átdob oda (a "*"-ág), tehát a
        menüpont "nem csinál semmit";
-     - ha épp Ő az emlékezett: az oldal ÜRESEN marad, csak a navbarral — a "*" a
+     - ha épp Ő az emlékezett: az oldal ÜRESEN marad, csak a navbarral - a "*" a
        saját címére irányítana, amit a react-router nem ismétel meg.
 
    A PRÓBA MÓDSZERE, és miért így: az emlékezetet SZÁNDÉKOSAN egy MÁSIK szekcióra
    állítjuk, mielőtt a vizsgált címre navigálunk. Így a hiányzó route esetén a
-   fallback egy MÁS címre visz, ami mérhető — enélkül a lista első szekciójánál a
+   fallback egy MÁS címre visz, ami mérhető - enélkül a lista első szekciójánál a
    fallback ugyanoda mutatna, és a hiba láthatatlan maradna (a fenti második arc).
    Ezért kell az előfeltétel-teszt is: két szekció alatt a módszer nem
    különböztetne meg semmit.
@@ -160,10 +160,10 @@ describe("minden szekció útja él a route-fában", () => {
         ];
 
         for (const target of targets) {
-            it(`${section.label} — a szekció ${target.what} (${target.path}) valódi route`, async () => {
+            it(`${section.label} - a szekció ${target.what} (${target.path}) valódi route`, async () => {
                 const other = SECTIONS.find((candidate) => candidate.path !== section.path);
                 if (!other) throw new Error(
-                    "Csak egy szekció van, így nincs hova átirányítani — ez a próba nem " +
+                    "Csak egy szekció van, így nincs hova átirányítani - ez a próba nem " +
                     "különböztetne meg semmit. Alakítsd át, mielőtt zöldnek hiszed.");
                 rememberSection(other.path);
 
@@ -174,10 +174,10 @@ describe("minden szekció útja él a route-fában", () => {
                    ugyanis TOVÁBB IRÁNYÍT: az új elem azonosítóját fűzi hozzá
                    (/to-dos/create → /to-dos/create/<id>, l. routes.tsx CreateEntry).
                    Amit ez a próba őriz, az nem a cím betűje, hanem hogy nem estünk
-                   a `*`-ágra — vagyis nem a MÁSIK szekcióban kötöttünk ki. */
+                   a `*`-ágra - vagyis nem a MÁSIK szekcióban kötöttünk ki. */
                 expect(window.location.pathname,
                     `A ${target.path} címen nem áll route: az alkalmazás átdobott a ` +
-                    `${other.path} címre. Vedd fel a hiányzó <Route>-ot a routes.tsx-be — ` +
+                    `${other.path} címre. Vedd fel a hiányzó <Route>-ot a routes.tsx-be - ` +
                     "enélkül a szekció-váltó (és a '+' gomb) némán nem visz sehova.",
                 ).toMatch(new RegExp("^" + target.path.replace(/\//g, "\\/") + "(\\/|$)"));
             });
@@ -185,12 +185,12 @@ describe("minden szekció útja él a route-fában", () => {
     }
 });
 
-/* A ROUTE-FA MINDEN ÚTJA A paths.ts-BŐL JÖN — eddig konvenció, mostantól ellenőrzés.
+/* A ROUTE-FA MINDEN ÚTJA A paths.ts-BŐL JÖN - eddig konvenció, mostantól ellenőrzés.
 
    Miért fontos? A paths.ts egy helyen mondja ki minden útvonal alakját, és a rá
-   mutató linkek címét is onnan építjük — a kettő így nem tud elcsúszni. Ha valaki egy
+   mutató linkek címét is onnan építjük - a kettő így nem tud elcsúszni. Ha valaki egy
    route-ot szó szerint ír be ide (`path="/quotes/favorites"`), az kikerüli a paths.ts-t:
-   a route létezne, de nem volna hozzá se builder, se a paths-ra épülő ellenőrzés — pont
+   a route létezne, de nem volna hozzá se builder, se a paths-ra épülő ellenőrzés - pont
    az a fajta néma, egyoldalú kötés, ami ellen a paths.ts van.
 
    Ez a teszt a FORRÁST olvassa, nem a viselkedést, mert épp az ÍRÁSMÓD a tárgya:
@@ -200,22 +200,22 @@ describe("minden szekció útja él a route-fában", () => {
 
    MÉRLEGELVE ÉS ELVETVE: a felépült route-fa vizsgálata. Az auth-határnál
    (backend/src/authBoundary.test.js) épp ez volt a helyes válasz a formázás-
-   függőségre — ott a felépült Express router MEG TUDJA mondani, mi van
+   függőségre - ott a felépült Express router MEG TUDJA mondani, mi van
    regisztrálva. Itt NEM tudja: a route-fa csak a VÉGEREDMÉNY szövegét ismeri
    ("/quotes/create"), azt nem, hogy honnan származik. Az EREDET kérdésére
-   futásidejű objektum nem tud felelni — ez a különbség dönti el, mikor érdemes a
+   futásidejű objektum nem tud felelni - ez a különbség dönti el, mikor érdemes a
    forrásról a valódi tárgyra váltani.
 
    Ráadásul volna ára is: a route-tömbök exportálása a routes.tsx-ből MÉRVE 2 db
    `react/only-export-components` figyelmeztetést hoz (az `allowConstantExport`
-   nem fedi a függvényhívás eredményét), és rontja a Vite fast-refresh-t — pont
+   nem fedi a függvényhívás eredményét), és rontja a Vite fast-refresh-t - pont
    azt, amiért az a szabály be van kapcsolva.
 
    A tét is más nagyságrendű: ott egy token nélkül elérhető végpont, itt egy
-   rosszul kitöltött kereső-mező. Ezért itt a forrás-olvasás marad — de
+   rosszul kitöltött kereső-mező. Ezért itt a forrás-olvasás marad - de
    TÉRKÖZ-TŰRŐ mintával (l. lent), mert a néma kihagyás ellen az véd.
 
-   A `*` KIVÉTEL: az a react-router saját joker-mintája, nem a mi utunk — nincs
+   A `*` KIVÉTEL: az a react-router saját joker-mintája, nem a mi utunk - nincs
    is helye a paths.ts-ben. */
 describe("a route-fa útvonalai", () => {
     it("mind a paths.ts-ből jönnek (a '*' joker kivételével)", () => {
@@ -228,18 +228,18 @@ describe("a route-fa útvonalai", () => {
 
            AZ EGYENLŐSÉGJEL KÖRÜL TÉRKÖZ IS ÁLLHAT (`\s*=\s*`), mert a JSX megengedi.
            MÉRVE (2026-08-16): enélkül a `path = "/quotes/x"` és a `path=` utáni
-           sortörés is ÁTCSÚSZOTT — némán, hiszen a nem illeszkedő sor egyszerűen
+           sortörés is ÁTCSÚSZOTT - némán, hiszen a nem illeszkedő sor egyszerűen
            kimarad a gyűjtésből, és a lenti szűrő üres marad. Egy detektornál a
            merev formázás-feltevés pont a hamis zöld receptje. */
         /* A `.filter(…)` nem kozmetika: egy regex-csoport elvileg üresen is
            illeszkedhet, és az `undefined` a lenti `startsWith`-en némán elszállna
-           — a teszt hibaüzenete pedig a detektorról szólna, nem a route-fáról. */
+           - a teszt hibaüzenete pedig a detektorról szólna, nem a route-fáról. */
         const declared = [...source.matchAll(/\spath\s*=\s*(\{[^}]*\}|"[^"]*")/g)]
             .map((match) => match[1])
             .filter((value) => value !== undefined);
 
         /* Kontroll a hamis zöld ellen. Ha a minta egyszer nem illeszkedne (mert a
-           JSX írásmódja megváltozik), az üres lista mindent átengedne — pont az a
+           JSX írásmódja megváltozik), az üres lista mindent átengedne - pont az a
            csapda, amit a projekt már megtapasztalt egy nem illeszkedő grepnél. */
         expect(declared.length).toBeGreaterThan(10);
         expect(declared.filter((value) => value !== "\"*\"" && !value.startsWith("{PATHS."))).toEqual([]);
@@ -264,11 +264,11 @@ describe("az átirányítás célja NEM fagy be a modul betöltésekor", () => {
 
 /* A LÉTREHOZÁS BELÉPŐJE: honnan kapja az új elem az azonosítóját.
 
-   A "+" gomb a csupasz `/create` címre mutat — linkként, hogy megmaradjon az
+   A "+" gomb a csupasz `/create` címre mutat - linkként, hogy megmaradjon az
    állapotsori cím és az "új lapon megnyitás". Az azonosítót ezért az odaérkezés
    adja hozzá, és ez NEM kényelmi kérdés: a létrehozás idempotenciája ezen az
    azonosítón áll (backend/src/controllers/createOnce.js). Az útvonalban azért él,
-   hogy egy F5-öt is túléljen — enélkül a visszatöltött szöveg mentése ÚJ elemként
+   hogy egy F5-öt is túléljen - enélkül a visszatöltött szöveg mentése ÚJ elemként
    menne át, épp abban a helyzetben duplikálva, ami ellen a védelem készült.
 
    Két dolgot kell egyszerre tudnia, és a kettő ellentétes irányba húz: minden ÚJ
@@ -276,7 +276,7 @@ describe("az átirányítás célja NEM fagy be a modul betöltésekor", () => {
    ugyanazt kapja vissza. Ezért néz bele a piszkozatba. */
 describe("a létrehozás belépője azonosítót ad az új elemnek", () => {
     for (const section of SECTIONS) {
-        it(`${section.label} — a csupasz létrehozó cím azonosítóra irányít`, async () => {
+        it(`${section.label} - a csupasz létrehozó cím azonosítóra irányít`, async () => {
             renderRoutes(section.createPath);
             await settle();
 
@@ -302,7 +302,7 @@ describe("a létrehozás belépője azonosítót ad az új elemnek", () => {
 
     it("FÜGGŐ piszkozat esetén annak az azonosítóját folytatja", async () => {
         /* A félbehagyott létrehozás szövege a "+"-ra ugyanúgy visszatér, mint
-           eddig — és ami fontosabb: UGYANAZZAL az azonosítóval megy majd a
+           eddig - és ami fontosabb: UGYANAZZAL az azonosítóval megy majd a
            szerverre. Ha itt új azonosító születne, egy elbukottnak hitt, valójában
            célba ért mentés után másodpéldány keletkezne. */
         const PENDING = "507f1f77bcf86cd799439011";
@@ -319,11 +319,11 @@ describe("a létrehozás belépője azonosítót ad az új elemnek", () => {
         expect(window.location.pathname).toBe(PATHS.todoCreateItem(PENDING));
     });
 
-    it("KULCS NÉLKÜL nem gyárt azonosítót — megvárja, és a piszkozatét folytatja", async () => {
+    it("KULCS NÉLKÜL nem gyárt azonosítót - megvárja, és a piszkozatét folytatja", async () => {
         /* EZ A LEGALATTOMOSABB ESET, és a titkosítással KELETKEZETT: a piszkozat
            azonosítója titkosítva fekszik a tárolóban, tehát kulcs nélkül nem
            olvasható. Ha ilyenkor új azonosító születne (a lapbetöltés utáni ~61
-           ms-ban), a visszatöltött szöveg MÁS azonosítóval menne a szerverre — és
+           ms-ban), a visszatöltött szöveg MÁS azonosítóval menne a szerverre - és
            egy elbukottnak hitt, valójában célba ért mentés után MÁSODPÉLDÁNY
            keletkezne. Semmi nem hibázna közben. */
         const PENDING = "507f1f77bcf86cd799439011";
@@ -338,7 +338,7 @@ describe("a létrehozás belépője azonosítót ad az új elemnek", () => {
         renderRoutes(PATHS.todoCreate);
         await settle();
 
-        expect(mintCount, "Kulcs nélkül nem szabad azonosítót gyártani — a piszkozaté elveszne.")
+        expect(mintCount, "Kulcs nélkül nem szabad azonosítót gyártani - a piszkozaté elveszne.")
             .not.toHaveBeenCalled();
         expect(window.location.pathname).toBe(PATHS.todoCreate);
 
@@ -366,24 +366,24 @@ describe("a létrehozás belépője azonosítót ad az új elemnek", () => {
     });
 });
 
-/* AZ AZONOSÍTÓ EGYSZER SZÜLETIK — az újrarender nem gyárt másikat.
+/* AZ AZONOSÍTÓ EGYSZER SZÜLETIK - az újrarender nem gyárt másikat.
 
    Ezt a route-fán át nem lehet számon kérni: a belépő egyetlen render után
    továbbnavigál, tehát a rendernkénti újragyártás a végső címben nem látszana meg
    (a mutáció-próba pontosan ezt mutatta: a `useState` kivételére EGYETLEN teszt
    sem bukott meg). Ezért itt KÖZVETLENÜL rendereljük, és kikényszerítünk egy
-   újrarendert — ez élesben sem elméleti: a belépő az App propjai alatt ül, tehát
+   újrarendert - ez élesben sem elméleti: a belépő az App propjai alatt ül, tehát
    egy beérkező kategória-lista is újrarendereli, mielőtt a navigáció lefutna.
 
    Ha az azonosító renderenként születne, a `<Navigate>` célja MENET KÖZBEN
    változna: a felhasználó egy másik azonosítójú címen kötne ki, mint ahova az
-   első render küldte volna — némán, és a piszkozatától elszakadva. */
+   első render küldte volna - némán, és a piszkozatától elszakadva. */
 describe("a belépő azonosítója újrarenderre sem változik", () => {
     it("kétszeri render mellett is EGYSZER gyárt azonosítót", () => {
         mintCount.mockClear();
         /* MINDEN HÍVÁS ÚJ ELEMET ad. Ha ugyanazt a referenciát adnánk vissza, a React
            kihagyná az újrarenderelést (azonos elem = nincs mit tenni), és a próba
-           némán semmit sem mérne — először pontosan ez történt. */
+           némán semmit sem mérne - először pontosan ez történt. */
         const entry = () => (
             <MemoryRouter initialEntries={["/to-dos/create"]}>
                 <CreateEntry section="to-dos" build={PATHS.todoCreateItem}/>

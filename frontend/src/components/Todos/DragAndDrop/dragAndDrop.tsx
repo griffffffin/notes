@@ -15,12 +15,12 @@ type DragAndDropProps = {
     color: TodoColor;
 };
 
-/* A szerkesztő listaelemeinek húzással átrendezése — ugyanaz a @dnd-kit, ami a
+/* A szerkesztő listaelemeinek húzással átrendezése - ugyanaz a @dnd-kit, ami a
    főoldali kártyáké. (Korábban a @hello-pangea/dnd vitte, külön könyvtárként; az
    egységesítéssel az elhagyható lett.)
 
    A régi Trello-szerű columns/columnOrder szerkezet MARAD az adatmodellben (a
-   backend is így tárolja: egyetlen "createColumn" a taskOrder tömbbel) — csak a
+   backend is így tárolja: egyetlen "createColumn" a taskOrder tömbbel) - csak a
    DnD-könyvtár cserélődött, az adat nem. A húzás a taskOrder tömböt rendezi át. */
 export default function DragAndDrop({todo, setTodo, setTaskOrder, setTask, color}: DragAndDropProps) {
     const taskOrder = todo.columns["createColumn"].taskOrder;
@@ -35,7 +35,7 @@ export default function DragAndDrop({todo, setTodo, setTaskOrder, setTask, color
 
         const order = todo.columns["createColumn"].taskOrder;
         /* Típus-toleráns keresés: a dnd-kit azonosítói stringek, a taskOrder
-           viszont szám-azonosítókat tárol — ezért stringgé normalizálva
+           viszont szám-azonosítókat tárol - ezért stringgé normalizálva
            hasonlítunk. Az arrayMove az EREDETI (szám) elemekkel adja vissza a
            sorrendet, tehát a mentett adat típusa változatlan. */
         const from = order.findIndex((id) => id.toString() === active.id);

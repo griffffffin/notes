@@ -3,7 +3,7 @@ import {newObjectId} from "./objectId";
 
 /* AZ AZONOSÍTÓ ALAKJA SZERZŐDÉS a backenddel: az `validateObjectId` middleware
    pontosan 24 hexa karaktert enged át (backend/src/middleware/validators.js). Ha
-   ez az alak elcsúszik, MINDEN létrehozás 400-at kap — hangosan, de csak élesben.
+   ez az alak elcsúszik, MINDEN létrehozás 400-at kap - hangosan, de csak élesben.
    Az itteni állítások ezt előbb fogják meg.
 
    A TARTALMA pedig adatvédelmi szerződés (E2EE.md 6.3/D6): az azonosító NEM hordozhatja
@@ -18,7 +18,7 @@ describe("newObjectId", () => {
         for (let i = 0; i < 50; i++) expect(newObjectId()).toMatch(/^[0-9a-f]{24}$/);
     });
 
-    it("MIND a 12 bájt a kriptográfiai véletlenforrásból jön — időbélyeg nincs benne", () => {
+    it("MIND a 12 bájt a kriptográfiai véletlenforrásból jön - időbélyeg nincs benne", () => {
         /* A véletlenforrást rögzített mintára cseréljük: ha az azonosító bármely része nem
            innen jönne (például az ObjectId-szokás szerinti időbélyeg az első négy bájtban), az
            eredmény eltérne a mintától. */

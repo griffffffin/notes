@@ -3,18 +3,18 @@
    Mit véd. A verifyPassword az argon2-hasheket az argon2.verify-jal ellenőrzi, ami
    a ROSSZ jelszóra false-t ad, de egy STRUKTURÁLISAN romlott ("$argon2" előtagú, de
    értelmezhetetlen) hashre DOB. Kezeletlenül ez a dobás egy egyébként lefutó
-   belépési kérést 500-zal szakítana meg — és mivel az ilyen kivétel csak egy adott,
+   belépési kérést 500-zal szakítana meg - és mivel az ilyen kivétel csak egy adott,
    sérült rekordnál csap le, a hiba egy KÜLÖN felhasználót zárna ki némán, miközben
    mindenki másnak működik minden.
 
    Valóságos-e? Ritka, de nem elképzelhetetlen: kézzel javított rekord, egy
    félbemaradt migráció, vagy épp az argon2id-re állás félúton hagyott adata. A
-   védekezés: a verify dobását a login lenyeli, naplózza, és NEM-EGYEZÉSKÉNT kezeli —
+   védekezés: a verify dobását a login lenyeli, naplózza, és NEM-EGYEZÉSKÉNT kezeli -
    a felhasználó a szokásos, megkülönböztethetetlen 400-at kapja (nem 500-at, és nem
    is tudja meg, hogy létező fiók hashe romlott el).
 
    ELTÉRÉS a régi (bcrypt-es) változattól: akkor a compare és a getRounds KÜLÖN
-   lépés volt, és csak a getRounds dobott — a hibamódot a bcrypt modul kicserélésével
+   lépés volt, és csak a getRounds dobott - a hibamódot a bcrypt modul kicserélésével
    kellett előállítani. Most az ellenőrzés MAGA dob a romlott hashre, ezért elég egy
    valódi, szándékosan romlott argon2-hasht a fiókba tenni; semmit nem mockolunk. */
 const test = require("node:test");
@@ -45,7 +45,7 @@ app.use(express.json());
 app.use("/login", login);
 
 test("romlott tárolt hash: a belépés 400-at ad (nem 500), naplóz, és nem hashel át", async () => {
-    /* A napló-sort elnyeljük, hogy a teszt kimenete olvasható maradjon — de a
+    /* A napló-sort elnyeljük, hogy a teszt kimenete olvasható maradjon - de a
        TARTALMÁT is megnézzük: enélkül a "nem szállt el" állítás abból is zöld lenne,
        hogy a hibát csendben lenyeltük. */
     const original = console.error;
@@ -60,7 +60,7 @@ test("romlott tárolt hash: a belépés 400-at ad (nem 500), naplóz, és nem ha
     }
 
     assert.strictEqual(response.status, 400,
-        "a romlott hash miatt vagy elszállt (500), vagy beengedett — egyik sem szabad");
+        "a romlott hash miatt vagy elszállt (500), vagy beengedett - egyik sem szabad");
     assert.strictEqual(updates.length, 0, "romlott hasht nem írunk felül");
     assert.strictEqual(lines.length, 1, "a hibának a NAPLÓBA kell kerülnie, hogy kiderüljön");
     assert.match(lines[0], /nem ellenőrizhető/);

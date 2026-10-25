@@ -1,13 +1,13 @@
-/* A KÉRÉS A MI OLDALUNKRÓL INDULT-E — CSRF-védelem, MÁSODIK rétegben.
+/* A KÉRÉS A MI OLDALUNKRÓL INDULT-E - CSRF-védelem, MÁSODIK rétegben.
 
    MI VÁLTOZOTT, ÉS MIÉRT KELL EZ. Amíg a token az `Authorization` fejlécben ment,
    a CSRF ingyen meg volt oldva: azt a fejlécet a böngésző SOHA nem teszi hozzá
    magától, tehát egy idegen oldalról indított kérés hitelesítetlen volt. A HttpOnly
-   sütit viszont a böngésző MAGÁTÓL küldi — vagyis egy támadó oldalon elhelyezett
+   sütit viszont a böngésző MAGÁTÓL küldi - vagyis egy támadó oldalon elhelyezett
    űrlap vagy szkript a felhasználó nevében írhatna, ha semmi nem állítaná meg.
 
    AZ ELSŐ RÉTEG A `SameSite=Strict` (l. tokenCookie.js): a böngésző más oldalról
-   indult kéréshez ezt a sütit nem csatolja. Ez ma erős védelem — de a böngésző
+   indult kéréshez ezt a sütit nem csatolja. Ez ma erős védelem - de a böngésző
    dolga, nem a miénk. Egy régi vagy egzotikus kliens, egy jövőbeli szabvány-
    értelmezés, vagy egy azonos "site"-on futó másik alkalmazás (a site fogalma
    eTLD+1 alapú, tehát az aldomainek egy site-nak számítanak) mind olyan rés, amit
@@ -15,7 +15,7 @@
 
    EZ ITT A MÁSODIK RÉTEG, és a SZERVER kezében van: megnézzük, honnan indult a
    kérés. Két, egymást kiegészítő jel áll rendelkezésre, és MINDKETTŐT a böngésző
-   írja — JavaScriptből egyik sem hamisítható (mindkettő "forbidden header name",
+   írja - JavaScriptből egyik sem hamisítható (mindkettő "forbidden header name",
    amit a fetch/XHR nem enged felülírni):
 
      - `Sec-Fetch-Site`: a böngésző mondja meg, hogy a kérés azonos oldalról
@@ -29,11 +29,11 @@
    engedmény fölösleges volt: ennek az API-nak EGYETLEN kliense van, a saját
    frontendünk, és az böngészőből fut. Egy fejléc nélküli kérés tehát vagy egy
    parancssori eszköz (annak nincs mit "átverni": aki közvetlenül hív, az a sütit
-   is kézzel adja meg), vagy valami, amiről nem tudunk — és amiről nem tudunk, azt
+   is kézzel adja meg), vagy valami, amiről nem tudunk - és amiről nem tudunk, azt
    nem engedjük be a legszigorúbb ágon.
 
    MÉRVE (2026-08-24, headless Chromium, azonos originről indított fetch POST): a
-   böngésző `Origin: http://…` ÉS `Sec-Fetch-Site: same-origin` fejlécet is küld —
+   böngésző `Origin: http://…` ÉS `Sec-Fetch-Site: same-origin` fejlécet is küld -
    AZONOS origin esetén is, nem csak cross-site kérésnél. Ez a mérés az, ami miatt
    a szigorítás vállalható: enélkül a megkövetelés az egész appot használhatatlanná
    tehette volna, némán.
@@ -49,16 +49,16 @@
    támadás: a támadó a SAJÁT fiókjába jelentkeztet be valakit, aki utána
    észrevétlenül az ő fiókjába ír. Ezért ül ez a middleware mindenek előtt. */
 
-/* A KÉRÉS SAJÁT ORIGIN-JE — a VISSZAESŐ forrás, ha nincs konfigurált kanonikus
+/* A KÉRÉS SAJÁT ORIGIN-JE - a VISSZAESŐ forrás, ha nincs konfigurált kanonikus
    origin (l. lentebb). A protokollt a kérésből vesszük (HTTPS mögött ez lesz
-   "https"), a hostot a Host fejlécből — ugyanaz a pár, amit a böngésző is
+   "https"), a hostot a Host fejlécből - ugyanaz a pár, amit a böngésző is
    összerak, amikor eldönti, azonos origin-ről van-e szó.
 
    ⚠ AMIÉRT NEM EZ AZ ELSŐDLEGES FORRÁS: a Host fejlécet a KLIENS küldi. Böngészős
    CSRF-nél ez ártalmatlan (a böngésző a valódi cél-hostot írja, az Origin meg az
    idegen oldalé → nem egyeznek → elutasítjuk). De egy nem-böngésző hívó a Host-ot
    ÉS az Origin-t párban azonosra hamisíthatja, és így ez a származtatott origin
-   egyezne az Origin-nal — az ellenőrzés önmagában átengedné. (Gyakorlati kártétel
+   egyezne az Origin-nal - az ellenőrzés önmagában átengedné. (Gyakorlati kártétel
    nélkül, mert az íráshoz a HttpOnly+SameSite=Strict süti is kell, amit egy ilyen
    hívónak nincs honnan; de a MÁSODIK réteg ne támaszkodjon kliens-adta fejlécre.)
    Ezért, ha van FIX, konfigurált kanonikus origin, ahhoz hasonlítunk helyette. */
@@ -67,17 +67,17 @@ const ownOrigin = (request) => `${request.protocol}://${request.get("host")}`;
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 /* A fejlécet a böngésző írja, de a VIZSGÁLAT a mienk: kimondjuk, mely értékek
-   számítanak elfogadhatónak. A `same-site` SZÁNDÉKOSAN nincs köztük — nálunk
+   számítanak elfogadhatónak. A `same-site` SZÁNDÉKOSAN nincs köztük - nálunk
    nincs aldomain, tehát ami "azonos site, de nem azonos origin", az nálunk csak
    valami váratlan lehet. */
 const ACCEPTED_FETCH_SITES = new Set(["same-origin", "none"]);
 
 /* A KANONIKUS ORIGIN a `APP_ORIGIN` env-ből jön (pl. "https://notes.pelda.hu"). Ha
-   be van állítva, EHHEZ hasonlítjuk az Origin-t — a kérés Host fejléce helyett,
+   be van állítva, EHHEZ hasonlítjuk az Origin-t - a kérés Host fejléce helyett,
    amit a kliens hamisíthat (l. ownOrigin ⚠). Ha nincs beállítva (ma: nincs fix
    domain, IP-n/dev-en fut), visszaesünk a kérésből származtatott origin-ra, tehát
    a jelenlegi viselkedés VÁLTOZATLAN. A HTTPS/domain-menetben `APP_ORIGIN`
-   beállítása zárja be ezt a rést — és mellékesen a `trust proxy` protokoll-gotchá­t
+   beállítása zárja be ezt a rést - és mellékesen a `trust proxy` protokoll-gotchá­t
    is mitigálja a sameOrigin-oldalon (nem a request.protocol-ból épít). A paraméter
    a teszthez adható át közvetlenül; alapból az env dönti. */
 module.exports = (allowedOrigins = [], canonicalOrigin = process.env.APP_ORIGIN) =>
@@ -88,7 +88,7 @@ module.exports = (allowedOrigins = [], canonicalOrigin = process.env.APP_ORIGIN)
         const origin = request.get("origin");
         const refuse = () => response.status(403).json("A kérés nem erről az oldalról indult.");
 
-        // Jel nélkül nem tudjuk eldönteni, honnan jött — tehát nem engedjük.
+        // Jel nélkül nem tudjuk eldönteni, honnan jött - tehát nem engedjük.
         if (!fetchSite && !origin) return refuse();
 
         if (fetchSite && !ACCEPTED_FETCH_SITES.has(fetchSite)) return refuse();

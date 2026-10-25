@@ -2,14 +2,14 @@ import {describe, expect, it} from "vitest";
 import {BROWSER_SALT_BYTES, DEVICE_SECRET_BYTES, deriveBrowserIdentity, deriveLocalKeys, hkdfBytes}
     from "./localKeys";
 
-/* A HELYI TÁR KULCSAINAK tesztjei — valódi Chromiumban (vitest.config.js, `chromium` projekt),
+/* A HELYI TÁR KULCSAINAK tesztjei - valódi Chromiumban (vitest.config.js, `chromium` projekt),
    mert éles használatban a böngésző WebCrypto-ja számol, nem a Node-é.
 
    AZ ARANY VEKTOROK egy FÜGGETLEN implementációból jönnek: a Node beépített HKDF-jéből és
    AES-GCM-jéből (crypto.hkdfSync, createCipheriv), ugyanezekkel a bemenetekkel (a Pi-n
    számolva, 2026-10-23). Két dolgot rögzítenek egyszerre: hogy a böngésző ugyanazt számolja,
    mint egy másik implementáció, és hogy a származtatás (cél-címke, hossz, kódolás) nem
-   változott csendben — az a régi helyi adatbázist árván hagyná (localKeys.ts). */
+   változott csendben - az a régi helyi adatbázist árván hagyná (localKeys.ts). */
 
 const sequence = (from: number): Uint8Array<ArrayBuffer> =>
     Uint8Array.from({length: 32}, (_, index) => from + index);
@@ -24,14 +24,14 @@ const toHex = (bytes: Uint8Array): string =>
 
 /* A kulcs maga nem kinyerhető, ezért a kulcs AZONOSSÁGÁT a kimenetével mérjük: ugyanaz a
    kulcs ugyanazzal az IV-vel ugyanazt a titkos szöveget adja. (A rögzített IV csak itt, a
-   mérésben megengedett — élesben minden titkosítás friss IV-t kap.) */
+   mérésben megengedett - élesben minden titkosítás friss IV-t kap.) */
 async function encryptProbe(key: CryptoKey): Promise<string> {
     const ciphertext = await crypto.subtle.encrypt({name: "AES-GCM", iv: new Uint8Array(12)}, key,
         new TextEncoder().encode("notes"));
     return toHex(new Uint8Array(ciphertext));
 }
 
-describe("hkdfBytes — szabványos HKDF-SHA-256", () => {
+describe("hkdfBytes - szabványos HKDF-SHA-256", () => {
     // RFC 5869, A.1 és A.3 függelék (a 3. eset üres sóval és cél-címkével).
     const ikm = () => crypto.subtle.importKey("raw", new Uint8Array(22).fill(0x0b), "HKDF", false, ["deriveBits"]);
 
@@ -48,7 +48,7 @@ describe("hkdfBytes — szabványos HKDF-SHA-256", () => {
     });
 });
 
-describe("deriveBrowserIdentity — eszköz-azonosító és adatbázis-név a böngésző-sóból", () => {
+describe("deriveBrowserIdentity - eszköz-azonosító és adatbázis-név a böngésző-sóból", () => {
     it("az arany vektort adja: a szerver kanonikus base64url-alakját és a hexa adatbázis-nevet", async () => {
         expect(await deriveBrowserIdentity(MASTER_KEY, BROWSER_SALT)).toEqual({
             deviceId: "hZEjVkulOILoHaKJte2zBA",
@@ -70,7 +70,7 @@ describe("deriveBrowserIdentity — eszköz-azonosító és adatbázis-név a b�
     });
 });
 
-describe("deriveLocalKeys — ujjlenyomat, vödör- és manifest-kulcs az eszköz-titokból", () => {
+describe("deriveLocalKeys - ujjlenyomat, vödör- és manifest-kulcs az eszköz-titokból", () => {
     it("az arany vektort adja: az ujjlenyomatot és a két kulcs titkosítását", async () => {
         const keys = await deriveLocalKeys(MASTER_KEY, DEVICE_SECRET);
 
@@ -90,7 +90,7 @@ describe("deriveLocalKeys — ujjlenyomat, vödör- és manifest-kulcs az eszkö
         await expect(crypto.subtle.exportKey("raw", bucketKey)).rejects.toThrow();
     });
 
-    it("új eszköz-titokkal más az ujjlenyomat — ebből látszik a titok cseréje", async () => {
+    it("új eszköz-titokkal más az ujjlenyomat - ebből látszik a titok cseréje", async () => {
         const before = await deriveLocalKeys(MASTER_KEY, DEVICE_SECRET);
         const after = await deriveLocalKeys(MASTER_KEY, sequence(65));
 

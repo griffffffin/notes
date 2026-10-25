@@ -15,21 +15,21 @@
    név kell, mint a placeholderben (pl. "Idézet szövege" → "idézet"); a POZÍCIÓT
    akkor is a placeholder szélessége adja.
 
-   A `boundary` a mezőt tartalmazó ŰRLAP — ez egyben a szerkesztő KÁRTYÁJA (a form
+   A `boundary` a mezőt tartalmazó ŰRLAP - ez egyben a szerkesztő KÁRTYÁJA (a form
    viseli a card osztályt). A buborék ezen belül marad: kilógva a kártya
    kiemelőszínű keretét takarná ki, mert a buborék háttere lapszínű, tehát a
    keretvonalon egy rés maradna. Itt vesszük ki, mert a mező-elem úgyis a kezünkben
    van; ha a mező nincs űrlapban (teszt), marad az alapértelmezett képernyő-határ.
 
-   Visszaadott alak: {anchor, name, pos, boundary} — a `validation` state pontosan
+   Visszaadott alak: {anchor, name, pos, boundary} - a `validation` state pontosan
    ez, ezt várja a ValidationTooltip. */
 
 /* A horgonyzott mező csak olyan elem lehet, aminek VAN placeholdere: input vagy
-   textarea. A `querySelector` típusparamétere ezt mondja ki — enélkül az általános
+   textarea. A `querySelector` típusparamétere ezt mondja ki - enélkül az általános
    `Element`-et adná vissza, aminek a fordító szerint nincs `placeholder` mezője. */
 type AnchoredField = HTMLInputElement | HTMLTextAreaElement;
 
-/* Exportált: a fogyasztójával EGYÜTT nő (mint a types/api.ts szerződés-típusai) —
+/* Exportált: a fogyasztójával EGYÜTT nő (mint a types/api.ts szerződés-típusai) -
    a ValidationTooltip a `validation` propja típusához veszi, a két szerkesztő
    (Todos/Quotes save) pedig a `validation` state-jéhez (`FieldAnchor | null`). */
 export type FieldAnchor = {
@@ -47,7 +47,7 @@ function elementFor(selector: string): AnchoredField | null {
 export function fieldAnchor(selector: string, name?: string): FieldAnchor {
     /* A `querySelector<AnchoredField>` alakja kényelmes volna, de az csak ÁLLÍTÁS:
        a típusparaméter nem ellenőriz semmit, csak közli a fordítóval, mit talált.
-       Az `instanceof` valóban megnézi — és mivel a null-eset ellenőrzését úgyis el
+       Az `instanceof` valóban megnézi - és mivel a null-eset ellenőrzését úgyis el
        kell végezni, ez ingyen jön hozzá.
 
        A viselkedés VÁLTOZATLAN: eddig is kivétellel állt meg (a null-on hívott
@@ -62,7 +62,7 @@ export function fieldAnchor(selector: string, name?: string): FieldAnchor {
     const ctx = document.createElement("canvas").getContext("2d");
     /* A 2D-kontextus elvileg `null` is lehet (a böngésző megtagadhatja, és a
        jsdom sem ad valódit). Ilyenkor a fél szélesség 0: a buborék a mező bal
-       széléhez kerül a placeholder közepe helyett — pontatlanabb, de működik.
+       széléhez kerül a placeholder közepe helyett - pontatlanabb, de működik.
        Kivételt dobni ezért nem érdemes: a hiba a POZÍCIÓ finomsága, nem a
        hibajelzés maga, amiért az egész buborék létezik. */
     let half = 0;
@@ -82,5 +82,5 @@ export function fieldAnchor(selector: string, name?: string): FieldAnchor {
     };
 }
 
-/* (Az `elementAnchor` — a MEZŐ közepe alá igazított horgony — a navbar keresősávjának
+/* (Az `elementAnchor` - a MEZŐ közepe alá igazított horgony - a navbar keresősávjának
    hibabuborékjához kellett; az E2EE-vel a kereső megszűnt, így ez a segéd is elhagyva.) */

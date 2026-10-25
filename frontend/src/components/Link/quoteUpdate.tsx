@@ -4,7 +4,7 @@ import {renderBold} from "../Quotes/bold";
 import type {BootstrapColor} from "../../contexts/theme-context";
 import {PATHS} from "../../paths";
 
-/* A kártya idézet-szövege, ami a szerkesztőre visz — a to-do LinkTodoUpdate
+/* A kártya idézet-szövege, ami a szerkesztőre visz - a to-do LinkTodoUpdate
    párja, ezért VALÓDI link (állapotsor, új lapon megnyitás, képernyőolvasó). A
    húzással a rács kattintás-elnyelője (useSortableCards) békíti össze: a húzás
    végi kattintást elnyeli, így az átrendezés nem navigál.
@@ -30,7 +30,7 @@ export default function LinkQuoteUpdate(props: LinkQuoteUpdateProps) {
                 sorban), a hosszú sorokat viszont tördeli. A `**…**` markert a
                 renderBold félkövérré alakítja (a szerkesztőben nyersen látszik). */}
             {/* --quote-fs: a per-idézet betűméret (l. Quotes/save.tsx Betűméret-stepper);
-                a .caveat szabály ebből rajzol. textAlign: justify — sorkizárt, mint a
+                a .caveat szabály ebből rajzol. textAlign: justify - sorkizárt, mint a
                 szerkesztőben. */}
             <div className={"card-body caveat text-" + props.color}
                  style={{"--quote-fs": props.fontSize + "%", whiteSpace: "pre-wrap",

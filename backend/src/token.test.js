@@ -2,7 +2,7 @@
 
    Egyetlen rövid függvény, de két állítást hordoz, és mindkettő biztonsági
    következménnyel jár: mi kerül a tokenbe, és mi történik, ha valaki hiányosan
-   hívja. A második a fontosabb — az az ág, ami MEGAKADÁLYOZZA, hogy néma hibát
+   hívja. A második a fontosabb - az az ág, ami MEGAKADÁLYOZZA, hogy néma hibát
    adjunk ki a kezünkből. */
 const test = require("node:test");
 const assert = require("node:assert");
@@ -18,14 +18,14 @@ test("a token az azonosítót ÉS a munkamenet-verziót is hordozza", () => {
 
     assert.strictEqual(payload.id, ID);
     assert.strictEqual(payload.ver, 3,
-        "a `ver` nélkül az auth nem tudná összevetni a tárolt verzióval — " +
+        "a `ver` nélkül az auth nem tudná összevetni a tárolt verzióval - " +
         "a visszavonás egésze ezen a mezőn áll");
 });
 
 test("verzió NÉLKÜL hangosan elhasal, nem ad ki hiányos tokent", () => {
     /* Ez a teszt a hiba HELYÉT rögzíti. Enélkül egy elfelejtett második
        paraméter `ver: undefined`-ot írna a tokenbe; azt az auth elutasítaná,
-       tehát a felhasználó sikeresen belépne, majd az első kérésnél kirepülne —
+       tehát a felhasználó sikeresen belépne, majd az első kérésnél kirepülne -
        ok és üzenet nélkül, egy olyan hibától, amit a bejelentkezés követett el. */
     assert.throws(() => signToken(ID), TypeError);
 });
@@ -38,7 +38,7 @@ test("a SZÁMNAK látszó szöveget sem fogadja el", () => {
 
 test("a nulladik verzió ÉRVÉNYES érték, nem hiányzó", () => {
     /* Csapda: a 0 hamis értékű. Egy `if (!tokenVersion) throw` alakú ellenőrzés
-       épp az ALAPESETET utasítaná el — minden frissen regisztrált felhasználót,
+       épp az ALAPESETET utasítaná el - minden frissen regisztrált felhasználót,
        akinek a verziója még 0. Ezért néz a kód típust, nem igazságértéket. */
     const payload = jwt.verify(signToken(ID, 0), process.env.JWT_SECRET);
 

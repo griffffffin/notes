@@ -3,7 +3,7 @@ const Quotes = require("../../models/quotes");
 const serverError = require("../../serverError");
 const {findOwnedList} = require("../../ownership");
 
-/* A felhasználó idézeteinek AZONOSÍTÓI, a lista sorrendjében (order, _id) — a
+/* A felhasználó idézeteinek AZONOSÍTÓI, a lista sorrendjében (order, _id) - a
    szerkesztő ebből számolja a sorszám-léptető pozícióját és a mentéskori szomszédokat:
    a felületen látható sorszám SZÁRMAZTATOTT (l. ordering.js).
 

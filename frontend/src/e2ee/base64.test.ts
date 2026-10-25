@@ -5,7 +5,7 @@ import {base64ToBytes, bytesToBase64} from "./base64";
    `Uint8Array.fromBase64`-ével, ha van, különben a régi `atob`-os tartalékkal.
 
    A tesztkörnyezet (Node 22 + jsdom) a natív függvényt NEM ismeri, ezért a natív utat itt
-   egy kém (spy) helyettesíti — azt nézzük, hogy a modul a megfelelő utat VÁLASZTJA-e, és a
+   egy kém (spy) helyettesíti - azt nézzük, hogy a modul a megfelelő utat VÁLASZTJA-e, és a
    választott út eredményét adja-e vissza. Hogy a valódi natív függvény ugyanazt adja, mint
    a tartalék, azt valódi Chrome-ban mértük (l. base64.ts). A tartalék utat minden teszt
    KIMONDOTTAN kényszeríti (a natív függvény törlésével), hogy egy jövőbeli, natívat már

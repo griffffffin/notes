@@ -1,17 +1,17 @@
 /* A CSP HÁROM DOLGOT ÍGÉR, ÉS MINDHÁROM NÉMÁN ROMLIK EL.
 
    1. Az inline boot-szkript hashe illeszkedjen a TÉNYLEGES tartalomra. Ha nem, a
-      böngésző blokkolja a szkriptet — a lap működik tovább, csak visszatér a fehér
+      böngésző blokkolja a szkriptet - a lap működik tovább, csak visszatér a fehér
       villanás. Semmi nem hibázik.
    2. A gyűjtő minta MINDEN <script> taget lásson. Ha egy alakváltozás miatt nem
-      illeszkedik, üres listát adna, a CSP hash nélkül menne ki — ugyanaz a néma
+      illeszkedik, üres listát adna, a CSP hash nélkül menne ki - ugyanaz a néma
       tünet. Ezt a darabszám-ellenőrzés fogja meg, és erre külön teszt van.
    3. A házirend maga ne lazuljon el. Egy 'unsafe-inline' a script-src-be csúszva
-      pontosan azt a védelmet kapcsolná ki, amiért az egész készült — és semmi nem
+      pontosan azt a védelmet kapcsolná ki, amiért az egész készült - és semmi nem
       szólna, mert az app attól még hibátlanul működne.
 
    A 8. teszt a legfontosabb: az igazi index.html-t vizsgálja. A többi a saját
-   fixtúráinkon fut, az pedig a VALÓDI fájl alakját köti — ha az index.html
+   fixtúráinkon fut, az pedig a VALÓDI fájl alakját köti - ha az index.html
    szerkezete elmozdul, itt derül ki, nem a böngészőben. */
 const test = require("node:test");
 const assert = require("node:assert");
@@ -22,7 +22,7 @@ const {inlineScripts, scriptHashes, policy, header} = require("./csp");
 
 /* Az "alert(1)" tartalom SHA-256 lenyomata base64-ben, függetlenül kiszámolva
    (node -e 'crypto.createHash("sha256")…'). Bedrótozott érték, szándékosan: ha a
-   kódot valaha máshogy hasheljük — más kódolással, trimmeléssel —, ez a teszt
+   kódot valaha máshogy hasheljük - más kódolással, trimmeléssel -, ez a teszt
    bukik, nem a böngésző hallgat el. */
 const ALERT_HASH = "'sha256-bhHHL3z2vDgxUt0W3dWQOrprscmda2Y5pLsLg4GF+pI='";
 
@@ -59,7 +59,7 @@ test("a CSP-hash a tartalom pontos lenyomata", async (t) => {
     });
 
     /* A böngésző a szóközöket és sortöréseket is hasheli. Ha valaha trimmelnénk a
-       kivágott tartalmat, a hash eltérne attól, amit a böngésző számol — és a
+       kivágott tartalmat, a hash eltérne attól, amit a böngésző számol - és a
        szkript blokkolódna. Ez a teszt pont azt a kísértést zárja ki. */
     await t.test("a szóköz és a sortörés is beleszámít", () => {
         const [tight] = scriptHashes("<script>alert(1)</script>");
@@ -133,7 +133,7 @@ test("a fejléc követi az index.html változását", async (t) => {
 
     /* EZ A LÉNYEG: a frontend buildje és a backend újraindítása két külön lépés.
        Ha a fejléc csak induláskor számolna, egy build után a RÉGI hasht küldenénk,
-       és a böngésző blokkolná az új boot-szkriptet — némán. */
+       és a böngésző blokkolná az új boot-szkriptet - némán. */
     await t.test("újraszámol, ha a fájl a szerver indulása UTÁN változik", () => {
         fs.writeFileSync(indexPath, "<script>alert(1)</script>");
         const middleware = header(indexPath);
@@ -152,18 +152,18 @@ test("a fejléc követi az index.html változását", async (t) => {
     });
 });
 
-/* A VALÓDI index.html — ez köti a fixtúrákat a valósághoz.
+/* A VALÓDI index.html - ez köti a fixtúrákat a valósághoz.
 
    A fenti tesztek a saját mintáinkon futnak, tehát önmagukban csak azt
    bizonyítják, hogy a függvény konzisztens. Ez az egy nézi meg, hogy az app
    TÉNYLEGES HTML-je is olyan alakú, amilyennek hisszük. Ha valaki átírja az
    index.html-t (új inline szkript, más idézőjel, becsomagolt boot-kód), itt derül
-   ki — nem a böngészőben, egy visszatérő fehér villanás formájában. */
+   ki - nem a böngészőben, egy visszatérő fehér villanás formájában. */
 test("az app saját index.html-je pontosan egy inline szkriptet tartalmaz", () => {
     const indexPath = path.join(__dirname, "../../frontend/index.html");
     const scripts = inlineScripts(fs.readFileSync(indexPath, "utf8"));
     assert.strictEqual(scripts.length, 1,
-        "Megváltozott az index.html inline szkriptjeinek száma — a CSP-t hozzá kell igazítani.");
+        "Megváltozott az index.html inline szkriptjeinek száma - a CSP-t hozzá kell igazítani.");
     assert.match(scripts[0], /themeBackground/,
-        "A boot-szkript nem a téma hátterét állítja — ellenőrizd, mit enged a CSP.");
+        "A boot-szkript nem a téma hátterét állítja - ellenőrizd, mit enged a CSP.");
 });

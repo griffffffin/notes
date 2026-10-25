@@ -30,7 +30,7 @@ import {saveWithRetry} from "../../saveRetry";
 import {registerPendingSave} from "../../pendingSave";
 import {PRIVATE_FIELD, PRIVATE_FORM} from "../../privateFields";
 
-/* Az új idézet alap betűmérete SZÁZALÉKBAN — szándékosan a Szerző-mező méretével
+/* Az új idézet alap betűmérete SZÁZALÉKBAN - szándékosan a Szerző-mező méretével
    egyezik (a .caveat szabály 155%-a), hogy a szerkesztőben az idézet és a szerző
    egy méretűnek induljon, és a lista is így mutassa. A "Betűméret"-stepperrel
    idézetenként átállítható; a mező nélküli régi idézetek is ekkorák. */
@@ -44,33 +44,33 @@ const DEFAULT_FONT_SIZE = 155;
 const snapshotSchema = v.object({
     quote: v.string(),
     author: v.string(),
-    /* A léptető értéke: a LÁTHATÓ POZÍCIÓ (1-től) a rendezett listában — nem a tárolt
+    /* A léptető értéke: a LÁTHATÓ POZÍCIÓ (1-től) a rendezett listában - nem a tárolt
        ritka sorszám (azt a szerver számolja, l. CardList/placement.ts). A neve
        SZÁNDÉKOSAN `order` maradt: a piszkozat (drafts.ts) ugyanezzel a sémával íródik
        és olvasódik, és a sűrű sorszámozás idején született piszkozatokban ugyanez a
        szám állt (ott a sorszám maga volt a pozíció). Egy átnevezés a régieket
-       sémahibásnak, tehát törlendőnek látná — a felhasználó mentetlen szövegével. */
+       sémahibásnak, tehát törlendőnek látná - a felhasználó mentetlen szövegével. */
     order: v.number(),
     fontSize: v.number(),
 });
 type QuoteSnapshot = v.InferOutput<typeof snapshotSchema>;
 
-/* A Mentés gomb azonosítója — a bukás utáni fókuszáláshoz kell (l. lentebb).
+/* A Mentés gomb azonosítója - a bukás utáni fókuszáláshoz kell (l. lentebb).
    Ugyanaz a fogás, mint a to-do szerkesztőjében és a törlés-modalban. */
 const SAVE_BUTTON_ID = "quoteSaveButton";
 
 /* A SZERVERNEK KÜLDÖTT MENTÉS a VÉGPONTOK KÖZÖTTI TITKOSÍTÁS (E2EE) után: a tartalmi
    mezők (quote, author, fontSize, createdAt) egyetlen titkosított borítékba (`ciphertext`)
    kerülnek, nyílt marad az `id` és a KÉRT HELY ({after, before}, l. CardList/placement.ts
-   — a sorszámot a szerver számolja). A három mentési útvonal (blocker, leváláskori
+   - a sorszámot a szerver számolja). A három mentési útvonal (blocker, leváláskori
    mentés, autosave) ezt küldi.
 
    KÜLÖNBÖZIK a PISZKOZATTÓL: a piszkozat a NYERS, szerkeszthető pillanatképet tárolja
-   (QuoteSnapshot), mert azt kell visszatölteni a mezőkbe — és a böngésző tárolóján a
+   (QuoteSnapshot), mert azt kell visszatölteni a mezőkbe - és a böngésző tárolóján a
    piszkozat SAJÁT titkosítása véd (draftCrypto.ts), nem ez a boríték. */
 type QuoteServerPayload = {id: string; ciphertext: string} & Partial<Placement>;
 
-/* A PISZKOZAT ugyanaz a négy mező, mint a pillanatkép — ezért UGYANAZ a séma áll
+/* A PISZKOZAT ugyanaz a négy mező, mint a pillanatkép - ezért UGYANAZ a séma áll
    mögötte, nem egy második leírás. A piszkozat a böngésző tárolójából jön VISSZA,
    tehát kívülről érkező érték: sémával olvassuk, nem hittel (l. drafts.ts). Mivel
    a `QuoteSnapshot` típus is ebből a sémából származik, a kettő nem tud elcsúszni
@@ -95,13 +95,13 @@ type SaveProps = {
    és amíg van mentenivaló, előbb ELLENŐRIZ + MENT, csak utána enged tovább
    (üres idézetnél hibabuborék + maradás). A törlést a paraméterezett DeleteAndModal
    intézi (a /quotes/delete végponttal, vissza a /quotes-ra). */
-/* A PISZKOZAT-KULCS KAPUJA — a szerkesztő KÜLSŐ burka, nem a belsejében egy ág.
+/* A PISZKOZAT-KULCS KAPUJA - a szerkesztő KÜLSŐ burka, nem a belsejében egy ág.
 
    Miért így: a szerkesztő a piszkozatát a LEGELSŐ renderben olvassa ki (lusta
    kezdőérték, l. lentebb a `draft` state-et), a kulcs viszont csak egy kérésnyivel
    később érkezik meg (mérve: 61 ms medián). Ha a belseje már a kulcs ELŐTT
    lefutna, a piszkozat "nincs"-nek látszana, a szerkesztő a szerver tartalmát
-   mutatná — és a mentetlen munka NÉMÁN elveszne. Egy renderen belüli korai
+   mutatná - és a mentetlen munka NÉMÁN elveszne. Egy renderen belüli korai
    `return` ezen NEM segít: a hookok akkor is lefutnak, a lusta kezdőérték akkor
    is kiolvassa a (még olvashatatlan) piszkozatot.
 
@@ -109,7 +109,7 @@ type SaveProps = {
    másik szabályt is: kulcs nélkül nincs piszkozat, tehát ne is lehessen olyan
    szöveget írni, amit nem tudunk megvédeni.
 
-   A hiba ágán ugyanaz a kártya, mint a többi betöltési hibánál — a felhasználónak
+   A hiba ágán ugyanaz a kártya, mint a többi betöltési hibánál - a felhasználónak
    nem az a kérdése, MI nem jött meg, hanem hogy tud-e dolgozni és mit tehet. */
 export default function QuoteSave(props: SaveProps) {
     const draftKeyStatus = useDraftKeyGate();
@@ -126,7 +126,7 @@ function QuoteEditor(props: SaveProps) {
     const [quote, setQuote] = useState("");
     const [author, setAuthor] = useState("");
     const [isQuoteValid, setIsQuoteValid] = useState(false);
-    /* A léptető értéke: a LÁTHATÓ POZÍCIÓ (1-től), nem a tárolt sorszám — azt a szerver
+    /* A léptető értéke: a LÁTHATÓ POZÍCIÓ (1-től), nem a tárolt sorszám - azt a szerver
        számolja (l. CardList/placement.ts). Kezdőértéke 1, pontosan a to-do mintájára:
        create-nél az új idézet alapból a lista ELEJÉRE kerül, onnan léptethető lejjebb;
        update-nél a betöltés állítja a listabeli helyére. */
@@ -136,12 +136,12 @@ function QuoteEditor(props: SaveProps) {
        a kezdőérték null (még nem jött meg). */
     const [orderIds, setOrderIds] = useState<Id[] | null>(null);
     /* A BETÖLTÉS ELBUKOTT-e. A karika eltűnése az azonosító-lista megérkezéséhez van
-       kötve, tehát a lekérés bukása után magától SOSEM tűnne el — a felület
+       kötve, tehát a lekérés bukása után magától SOSEM tűnne el - a felület
        örökké várakozna valamire, ami nem jön (a /create ágon ez az EGYETLEN
        kérés, ott tehát az egész szerkesztő használhatatlan maradna). */
     const [loadFailed, setLoadFailed] = useState(false);
     /* ÚJRAPRÓBÁLKOZÁS-SZÁMLÁLÓ: a betöltő effekt függőségei közt áll, tehát a
-       léptetése újrafuttatja a lekéréseket — oldalfrissítés nélkül, ami a
+       léptetése újrafuttatja a lekéréseket - oldalfrissítés nélkül, ami a
        szerkesztőben már beírt szöveget is elvinné. */
     const [retryCount, setRetryCount] = useState(0);
     // Per-idézet betűméret SZÁZALÉKBAN. Create-nél az alap a Szerző mezőével egyező
@@ -160,57 +160,57 @@ function QuoteEditor(props: SaveProps) {
     const formRef = useRef<HTMLFormElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     // A Ctrl+B utáni kijelölést a render UTÁN állítjuk vissza (a setQuote
-    // újrarajzol, előbb a DOM-értéknek frissülnie kell) — ide tesszük a [start,end]-t.
+    // újrarajzol, előbb a DOM-értéknek frissülnie kell) - ide tesszük a [start,end]-t.
     const pendingSelection = useRef<[number, number] | null>(null);
     const loaded = useRef<QuoteSnapshot | null>(null);
-    /* A LÉTREHOZÁS IDEJE — a titkosított blobba kerül (a szervernek nincs createdAt
+    /* A LÉTREHOZÁS IDEJE - a titkosított blobba kerül (a szervernek nincs createdAt
        oszlopa, l. E2EE.md 4.). Create-nél a szerkesztő megnyitásakor gyártjuk (a
        load-effekt create-ága), update-nél a betöltött blobból hordozzuk tovább, hogy
        egy szerkesztés ne írja felül az eredeti dátumot. A típus kimondva (l. CLAUDE.md
        „kezdőérték ≠ típus"); üresen indul, a mentés fallbackje a mostani idő. */
     const createdAtRef = useRef<string>("");
     /* Igaz, ha a mentés MÁR elintézte a távozást (a blocker mentés+proceed ága, vagy a
-       Törlés) — ilyenkor a leváláskori (unmount) mentés NEM fut le újra (create-nél
+       Törlés) - ilyenkor a leváláskori (unmount) mentés NEM fut le újra (create-nél
        nehogy duplán hozzon létre). A blocker shouldBlock-ja is ezt nézi: ha igaz, nem
        blokkol (a törlés-navigáció és a már-elintézett proceed szabadon átmehet). */
     const leftViaForm = useRef(false);
-    /* FUT-E ÉPP MENTÉS — l. a Todos/save.tsx azonos pontját a részletes indoklásért.
+    /* FUT-E ÉPP MENTÉS - l. a Todos/save.tsx azonos pontját a részletes indoklásért.
        Röviden: a `leftViaForm` korábban egyszerre jelentette azt, hogy "most mentek"
        és azt, hogy "kész, megyek", ezért a mentés teljes ideje alatt BÁRKI navigációja
        átment, és a szerkesztő eltűnhetett a mentés alól. A ref a shouldBlock-é (az
        stabil függvény, csak refből lát frisset), a state a gomb feliratáé. */
     const savingRef = useRef(false);
     const [isSaving, setIsSaving] = useState(false);
-    /* A FUTÓ MENTÉS ÍGÉRETE — hogy a KIJELENTKEZÉS MEGVÁRHASSA.
+    /* A FUTÓ MENTÉS ÍGÉRETE - hogy a KIJELENTKEZÉS MEGVÁRHASSA.
 
        A pendingSave.ts szabálya: "előbb a mentés, aztán a kilépés". A leváláskori
        mentés ezt eddig úgy teljesítette, hogy ő MAGA indított egy mentést és azt
        adta vissza. Csakhogy a hasSilentWork() mostantól hamisat ad, amíg fut egy
-       mentés (különben mellé indítana egy másodikat, l. ott; a részletes indoklás a Todos/save.tsx-ben) — így a kijelentkezés
+       mentés (különben mellé indítana egy másodikat, l. ott; a részletes indoklás a Todos/save.tsx-ben) - így a kijelentkezés
        ÜRES ígéretet kapott volna, és a token törlése megelőzhette volna a választ.
        A megoldás nem az őr gyengítése: itt a MÁR FUTÓ mentés ígéretét adjuk oda. */
     const inFlightRef = useRef<Promise<void> | null>(null);
 
-    /* A MENTÉS ELBUKOTT — csak a fókusz-visszajelzéshez (l. lentebb az effektet). */
+    /* A MENTÉS ELBUKOTT - csak a fókusz-visszajelzéshez (l. lentebb az effektet). */
     const [saveFailed, setSaveFailed] = useState(false);
-    // A felfelé jelentés megszűnt — az indoklás a Todos/save.tsx azonos pontján.
+    // A felfelé jelentés megszűnt - az indoklás a Todos/save.tsx azonos pontján.
     const markSaving = useCallback((value: boolean) => {
         savingRef.current = value;
         setIsSaving(value);
         if (value) setSaveFailed(false);
         else inFlightRef.current = null;
     }, []);
-    /* A leváláskor futtatandó mentés legfrissebb változata — minden renderben
+    /* A leváláskor futtatandó mentés legfrissebb változata - minden renderben
        frissül, hogy az unmount az aktuális állapotot mentse (l. lentebb). */
     /* A típus KIMONDVA: a kezdőérték egy üres függvény volna, amiből a fordító
-       `() => void`-ot következtetne — a mentés viszont PROMISE-t ad vissza, hogy a
+       `() => void`-ot következtetne - a mentés viszont PROMISE-t ad vissza, hogy a
        kijelentkezés megvárhassa (l. pendingSave.ts). */
     const saveOnLeaveRef = useRef<() => Promise<void>>(() => Promise.resolve());
-    /* A "van-e mentenivaló?" (dirty) legfrissebb értéke — a useBlocker shouldBlock-ja
+    /* A "van-e mentenivaló?" (dirty) legfrissebb értéke - a useBlocker shouldBlock-ja
        ref-ből olvassa, hogy stabil (üres deps) függvény lehessen, mégis a friss
        állapotot lássa. */
     const isDirtyRef = useRef(false);
-    /* Egy blokkolt navigációt EGYSZER dolgozunk fel — a StrictMode (dev) kétszer
+    /* Egy blokkolt navigációt EGYSZER dolgozunk fel - a StrictMode (dev) kétszer
        futtatja az effekteket, enélkül a mentés duplázódna. */
     const handledBlockRef = useRef(false);
 
@@ -223,7 +223,7 @@ function QuoteEditor(props: SaveProps) {
     const quoteId = isUpdate ? id : null;
 
     /* A PISZKOZAT kulcsa a szerkesztett ELEMHEZ tartozik (create-nél a szekció
-       közös "create" piszkozatához) — így két idézet piszkozata nem üti egymást,
+       közös "create" piszkozatához) - így két idézet piszkozata nem üti egymást,
        és a create-piszkozat sem keveredik egy meglévő elem szerkesztésével. */
     const draftStorageKey = draftKey("quotes", quoteId ?? null);
     /* EGYSZER olvassuk ki, a legelső renderben (lusta kezdőérték): a piszkozat a
@@ -240,7 +240,7 @@ function QuoteEditor(props: SaveProps) {
     const draftRef = useRef(draft);
     draftRef.current = draft;
 
-    /* A MENTENDŐ ELEM AZONOSÍTÓJA — mostantól MINDKÉT módban az URL-ből.
+    /* A MENTENDŐ ELEM AZONOSÍTÓJA - mostantól MINDKÉT módban az URL-ből.
 
        A módosításnál ez mindig így volt. A létrehozásnál azért került oda, mert a
        létrehozás idempotenciája ezen az azonosítón áll (l.
@@ -253,12 +253,12 @@ function QuoteEditor(props: SaveProps) {
        vagy egy függő piszkozatból veszi át, vagy frisset gyárt. */
     const savedItemId = id ?? null;
 
-    /* A piszkozat mezőinek beírása a szerkesztőbe — egy helyen, mert két hívója
+    /* A piszkozat mezőinek beírása a szerkesztőbe - egy helyen, mert két hívója
        van: a magától induló visszaállítás (a betöltés végén) és a felajánlás
        „Visszatöltés" gombja. */
     const applyDraft = (payload: StoredDraft) => {
         setQuote(payload.quote);
-        /* AZ ÉRVÉNYESSÉG JELZŐJE IS — l. a Todos/save.tsx azonos pontját: create-nél
+        /* AZ ÉRVÉNYESSÉG JELZŐJE IS - l. a Todos/save.tsx azonos pontját: create-nél
            nincs szerver-betöltés, ami igazra állítaná, a piszkozat pedig programból
            tölti ki a mezőt. Nélküle a visszatöltött idézetet nem lehetne menteni.
            A szabály a mezőé (handleQuoteChange: `trim().length > 0`). */
@@ -269,7 +269,7 @@ function QuoteEditor(props: SaveProps) {
     };
 
     /* Két pillanatkép AZONOS-e. Ugyanaz az összevetés, amit a "változott-e az
-       űrlap" vizsgálat is használ — a piszkozatnál arra kell, hogy eldöntsük:
+       űrlap" vizsgálat is használ - a piszkozatnál arra kell, hogy eldöntsük:
        a szerveren történt-e bármi azóta, hogy a piszkozat készült. */
     const isSameSnapshot = (first: StoredDraft, second: StoredDraft) =>
         first.quote === second.quote && first.author === second.author
@@ -298,12 +298,12 @@ function QuoteEditor(props: SaveProps) {
            2. a szerver MÁR A PISZKOZAT TARTALMÁT mutatja → a mi mentésünk
               valójában átment (a válasz veszett el útközben, ezért hittük
               bukásnak). Külön ág NEM kell hozzá: a visszaállítás úgyis ugyanazt
-              a szöveget írná be, ami már ott van — a piszkozat egyszerűen
+              a szöveget írná be, ami már ott van - a piszkozat egyszerűen
               okafogyott, és törlődik;
            3. a szerver mást mutat, mint bármelyik → egy MÁSIK eszközön mentettek
               → a frissebb, mentett változat marad, a piszkozat elvész.
 
-           A 2. és a 3. eset viselkedése tehát azonos (törlés), de az OKUK más —
+           A 2. és a 3. eset viselkedése tehát azonos (törlés), de az OKUK más -
            és a 2. nem adatvesztés: a tartalom a szerveren van. */
         const restore = fromServer === null
             || (pending.base !== null && isSameSnapshot(pending.base, fromServer));
@@ -319,11 +319,11 @@ function QuoteEditor(props: SaveProps) {
     decideDraftRef.current = decideDraft;
 
     /* Változatlan-e a szerkesztő ahhoz képest, amit menteni érdemes? Create-nél:
-       üres (se idézet, se szerző) — ilyenkor nincs mentenivaló. Update-nél: a
-       betöltöttel egyező tartalom (a mentés új változás-jelet is kapna — a szerver
-       minden írásra lépteti —, tehát egy üres "Mentés" hazudná, hogy hozzányúltunk, és
+       üres (se idézet, se szerző) - ilyenkor nincs mentenivaló. Update-nél: a
+       betöltöttel egyező tartalom (a mentés új változás-jelet is kapna - a szerver
+       minden írásra lépteti -, tehát egy üres "Mentés" hazudná, hogy hozzányúltunk, és
        minden eszközt fölösleges letöltésre bírna). Ha még nincs betöltve (loaded null:
-       betöltés alatt vagy hiba után), szintén pristine — nincs mit menteni, és a
+       betöltés alatt vagy hiba után), szintén pristine - nincs mit menteni, és a
        betöltés-hiba leaveEditor()-ja se akadjon a blockerbe. */
     const isPristine = (cleanedQuote: string) => {
         if (isUpdate) {
@@ -341,7 +341,7 @@ function QuoteEditor(props: SaveProps) {
        tényleg változott valami.
 
        A blocker SZÁNDÉKOSAN nem ezt használja: ott az üres idézet nem "nincs mit
-       menteni", hanem HIBA — hibabuborékot kap és a szerkesztőben maradunk. Itt
+       menteni", hanem HIBA - hibabuborékot kap és a szerkesztőben maradunk. Itt
        nincs kinek visszajelezni (nincs képernyő, ahol maradni lehetne), ezért a
        hiányos munkát csendben eldobjuk. */
     /* A `!savingRef.current` KÖTELEZŐ: enélkül egy kijelentkezés a MÁR FUTÓ mentés
@@ -352,7 +352,7 @@ function QuoteEditor(props: SaveProps) {
     /* A useBlocker DATA ROUTERT kér (l. routes.tsx). shouldBlock: akkor blokkoljuk a
        navigációt, ha van mentenivaló (dirty) ÉS nem a mentés/törlés maga navigál
        (leftViaForm). A függvény üres deps-szel stabil, de refekből olvas, így a friss
-       állapotot látja — a react-router így nem regisztrálja újra minden rendernél. */
+       állapotot látja - a react-router így nem regisztrálja újra minden rendernél. */
     /* A `savingRef` ág: amíg a kérés úton van, a logó, a "+", az Escape és a
        böngésző Vissza gombja sem visz ki innen (l. Todos/save.tsx). */
     const shouldBlock = useCallback(() => !leftViaForm.current && (savingRef.current || isDirtyRef.current), []);
@@ -361,23 +361,23 @@ function QuoteEditor(props: SaveProps) {
     /* Kilépés a szerkesztőből: update esetén VISSZA oda, ahonnan indult (a
        böngésző-előzményből), közvetlen link/F5 esetén (nincs app-előzmény) a
        listára; create után mindig a listára. A navigációt a blocker kapja el, ha
-       van mentenivaló — ez indítja a mentést. */
+       van mentenivaló - ez indítja a mentést. */
     const leaveEditor = useCallback(() => {
         if (isUpdate && location.key !== "default") void navigate(-1);
         else void navigate(PATHS.quotes);
     }, [isUpdate, location.key, navigate]);
 
     /* Versenyhelyzet-őr: az effekt a `quoteId` változásakor újrafut (pl. /update/:id1 →
-       /update/:id2 UGYANAZON a szerkesztő-példányon — a route key="quote-update", tehát
+       /update/:id2 UGYANAZON a szerkesztő-példányon - a route key="quote-update", tehát
        nincs remount), és a `leaveEditor` váltásakor is (deps: location.key). Ilyenkor a
        KÉT lekérés (/quotes/order, majd /quotes/edit) újra elindul, és két futás
-       válaszai FORDÍTOTT sorrendben is visszaérhetnek — a RÉGI id válasza felülírhatná a
+       válaszai FORDÍTOTT sorrendben is visszaérhetnek - a RÉGI id válasza felülírhatná a
        frisset (a state-eket ÉS a `loaded` pillanatképet is). Az `active` zászló a
        leszereléskor és minden újrafutáskor hamisra vált, így a lejárt kérés callbackje
        már nem ír semmit.
 
        Ez a LEVÁLÁST is fedi: törlés (DeleteAndModal → /quotes) vagy a mentés utáni
-       proceed után a szerkesztő leszerel — egy KÉSEI /quotes/edit-válasz ekkor már nem
+       proceed után a szerkesztő leszerel - egy KÉSEI /quotes/edit-válasz ekkor már nem
        hívja a leaveEditor()-t egy megszűnt komponensen (a hiba-ág a 403/timeout után a
        listára navigálna, ami törlés után dupla, félrevezető navigáció volna).
        Minta: CardList/useSortableCards.ts. */
@@ -385,7 +385,7 @@ function QuoteEditor(props: SaveProps) {
         let active = true;
         /* ELŐBB A RENDEZETT AZONOSÍTÓ-LISTA, utána (update-nél) maga az idézet: a
            léptető pozíciója a listából SZÁRMAZIK, tehát az idézet betöltésekor már
-           tudnunk kell, hol áll. A sorrend egy kérésnyi késést jelent — a lista
+           tudnunk kell, hol áll. A sorrend egy kérésnyi késést jelent - a lista
            letöltése úgyis a hosszabb. Mindkét visszahívás az `active` őrrel kezd: egy
            elavult lista se indíthasson betöltést. */
         handleAxios(ENDPOINTS.quoteOrder, {}, (orderResponse) => {
@@ -399,16 +399,16 @@ function QuoteEditor(props: SaveProps) {
                 handleAxios(ENDPOINTS.quoteForEdit, {id: quoteId}, (response) => {
                     if (!active) return;
                     /* Az ELLENŐRZÉS AZ ELSŐ, minden state-írás előtt: hibás alaknál a
-                       v.parse dob, és a szerkesztő a hibaágon lép ki a listára —
+                       v.parse dob, és a szerkesztő a hibaágon lép ki a listára -
                        nem marad félig kitöltve. A válasz a titkosított BORÍTÉK;
                        a tartalmat a mesterkulccsal fejtjük vissza (E2EE, l. quoteContent.ts).
-                       A visszafejtés is DOBHAT (megbuherált/olvashatatlan blob) — ekkor a
+                       A visszafejtés is DOBHAT (megbuherált/olvashatatlan blob) - ekkor a
                        catch-ág (lentebb) a betöltési hibát mutatja, nem marad félig kész. */
                     const q = parseResponse(quoteForEditSchema, response.data, ENDPOINTS.quoteForEdit);
                     const content = decryptQuote(quoteId, q.ciphertext);
                     /* A LÁTHATÓ POZÍCIÓ a rendezett listából (a válasz a sorszámot nem is
-                       adja). Ha az idézet nincs a listában — a két kérés között törölték, vagy
-                       a szerver önellentmondó —, az nem „1. hely", hanem betöltési hiba: ez
+                       adja). Ha az idézet nincs a listában - a két kérés között törölték, vagy
+                       a szerver önellentmondó -, az nem „1. hely", hanem betöltési hiba: ez
                        is az ELLENŐRZÉS része, tehát minden state-írás előtt dob. */
                     const position = positionOf(ids, quoteId);
                     if (position === null) throw new Error("A szerkesztett idézet nincs a rendezett listában.");
@@ -418,7 +418,7 @@ function QuoteEditor(props: SaveProps) {
                     setOrder(position);
                     setFontSize(content.fontSize);
                     setIsQuoteValid(Boolean(content.quote));
-                    // A createdAt-et a blobból hordozzuk tovább — egy szerkesztés ne írja felül.
+                    // A createdAt-et a blobból hordozzuk tovább - egy szerkesztés ne írja felül.
                     createdAtRef.current = content.createdAt;
                     /* A kurzort a betöltött szöveg VÉGÉRE tesszük (update, a to-do mintájára).
                        UGYANAZON az úton, mint a Ctrl+B: a pendingSelection-t a lenti layout-
@@ -434,17 +434,17 @@ function QuoteEditor(props: SaveProps) {
                         fontSize: content.fontSize};
 
                     /* A PISZKOZATRÓL a betöltött állapot ismeretében döntünk:
-                       visszaáll, ha a szerveren azóta semmi nem változott — különben
+                       visszaáll, ha a szerveren azóta semmi nem változott - különben
                        a frissebb, szerver-oldali változat nyer (l. decideDraft). */
                     decideDraftRef.current(loaded.current);
                 }, (error) => {
                     if (!active) return;
                     logRequestError(error);
-                    /* A SZERVER VÁLASZA DÖNT — az indoklás teljes egészében a to-do
+                    /* A SZERVER VÁLASZA DÖNT - az indoklás teljes egészében a to-do
                        szerkesztőjében (Todos/save.tsx, ugyanezen a hibaágon), mert a
                        két végpont szabálya azonos: a readForEdit.js is 403-at ad a
                        nem létezőre és az idegenre egyaránt. Röviden: a 403 az
-                       EGYETLEN válasz, amiből tudjuk, hogy nincs mit betölteni —
+                       EGYETLEN válasz, amiből tudjuk, hogy nincs mit betölteni -
                        minden más (státusz nélküli hiba, 500) csak annyit jelent,
                        hogy most nem sikerült, és arra az újrapróbálás a válasz, nem
                        a szerkesztőből való kinavigálás. */
@@ -455,7 +455,7 @@ function QuoteEditor(props: SaveProps) {
         }, (error) => {
             if (!active) return;
             logRequestError(error);
-            /* A karika helyett kimondjuk, hogy nem tölthető be — ugyanaz, mint a to-do
+            /* A karika helyett kimondjuk, hogy nem tölthető be - ugyanaz, mint a to-do
                szerkesztőjében. */
             setLoadFailed(true);
         });
@@ -483,11 +483,11 @@ function QuoteEditor(props: SaveProps) {
 
     /* A textarea magassága a TARTALOMHOZ nő, görgetősáv helyett (scrollbar tilos):
        előbb "auto"-ra állítjuk, hogy a böngésző a rows=4 alsó korláttal mérjen,
-       majd a scrollHeight-re — az sosem kisebb a látható magasságnál, tehát rövid
+       majd a scrollHeight-re - az sosem kisebb a látható magasságnál, tehát rövid
        szövegnél a 4 sor marad, hosszúnál soronként magasodik.
 
        A "auto" pillanatra ÖSSZECSUKJA a mezőt (a lap magassága változik), amitől a
-       böngésző elgörgethet — ez okozta, hogy gépelés/Ctrl+B közben a lap felugrott
+       böngésző elgörgethet - ez okozta, hogy gépelés/Ctrl+B közben a lap felugrott
        vagy a sort a képernyő aljára tolta. Ezért a lap görgetési pozícióját
        elmentjük az átméretezés ELŐTT, és utána visszaállítjuk: az editor nem ugrál. */
     const autoGrow = useCallback((el: HTMLTextAreaElement | null) => {
@@ -498,7 +498,7 @@ function QuoteEditor(props: SaveProps) {
         if (window.scrollY !== scrollY) window.scrollTo(0, scrollY);
     }, []);
 
-    /* A KURZOR láthatóvá görgetése — mint gépeléskor a böngésző natívan teszi, csak
+    /* A KURZOR láthatóvá görgetése - mint gépeléskor a böngésző natívan teszi, csak
        Ctrl+B-nél az preventDefault miatt elmarad. A textarea nem ad kurzor-koordinátát,
        ezért egy azonos szélességű/betűjű tükör-divbe másoljuk a kurzorig tartó
        szöveget, és a lezáró span offsetTop-ja adja a kurzor Y-ját. Csak akkor
@@ -545,7 +545,7 @@ function QuoteEditor(props: SaveProps) {
         }
     }, []);
 
-    /* A hibabuborék elfelejtése — a buborékon kívüli kattintásra hívja a
+    /* A hibabuborék elfelejtése - a buborékon kívüli kattintásra hívja a
        ValidationTooltip. Stabil (üres deps), mert a tooltip ebből köti a
        dokumentum-szintű figyelőjét. */
     const dismissValidation = useCallback(() => setValidation(null), []);
@@ -576,9 +576,9 @@ function QuoteEditor(props: SaveProps) {
 
     /* Betöltés/tartalomváltás után a magasságot igazítjuk (update-nél a betöltött,
        akár többsoros idézet így teljesen látszik, nem gördül), és ha a Ctrl+B
-       kijelölés-visszaállítást kért, azt is elvégezzük — mindkettő a render UTÁN
+       kijelölés-visszaállítást kért, azt is elvégezzük - mindkettő a render UTÁN
        kell, amikor a textarea DOM-értéke már friss. */
-    /* A textarea magasságát a TARTALOMHOZ igazítjuk — de SZÁNDÉKOSAN csak a szöveg
+    /* A textarea magasságát a TARTALOMHOZ igazítjuk - de SZÁNDÉKOSAN csak a szöveg
        (quote) változására és betöltéskor, a BETŰMÉRET váltására NEM. Betűméret-
        állításkor a mező mérete maradjon változatlan (ne ugráljon a modal, ne
        csússzanak el a gombok a kéz alól); a mező a betöltéskori méretében marad, a
@@ -588,8 +588,8 @@ function QuoteEditor(props: SaveProps) {
 
        useLayoutEffect (nem useEffect): a magasság-igazítás a KIRAJZOLÁS ELŐTT fut le.
        Enélkül egy hosszú idézet megnyitásakor a mező előbb kis (rows=4) magassággal
-       kirajzolódott — a Mentés/Törlés gombok FENT villantak fel (a piros Törlés
-       zavaróan) —, majd az autoGrow a festés után megnövelte, és a gombok leugrottak.
+       kirajzolódott - a Mentés/Törlés gombok FENT villantak fel (a piros Törlés
+       zavaróan) -, majd az autoGrow a festés után megnövelte, és a gombok leugrottak.
        A layout-effekttel a mező már az első festéskor a végleges magasságú, így a
        gombok azonnal a helyükön (a szöveg után) jelennek meg, felvillanás nélkül. */
     useLayoutEffect(() => {
@@ -601,7 +601,7 @@ function QuoteEditor(props: SaveProps) {
         if (pendingSelection.current) {
             const [s, e] = pendingSelection.current;
             // preventScroll: a fókusz NE görgesse a mezőt a képernyő tetejére; a
-            // kurzort utána KÜLÖN görgetjük láthatóvá — pont mint gépeléskor.
+            // kurzort utána KÜLÖN görgetjük láthatóvá - pont mint gépeléskor.
             el.focus({preventScroll: true});
             el.setSelectionRange(s, e);
             pendingSelection.current = null;
@@ -610,7 +610,7 @@ function QuoteEditor(props: SaveProps) {
     }, [quote, isLoading, autoGrow, scrollCaretIntoView]);
 
 
-    /* A PILLANATKÉP — a NYERS, szerkeszthető állapot (quote/author/order/fontSize). Ezt
+    /* A PILLANATKÉP - a NYERS, szerkeszthető állapot (quote/author/order/fontSize). Ezt
        tárolja a PISZKOZAT (a böngésző tárolójába, saját titkosítással), és ez a "változott-e"
        összevetés alapja is. A félkövér-markereket itt NORMALIZÁLJUK: a `**`-ok flip-flopját
        tiszta bold-futamokra oldjuk fel (a tárolt és a `loaded` érték is normalizált). */
@@ -618,20 +618,20 @@ function QuoteEditor(props: SaveProps) {
         ({quote: normalizeBold(quote), author: author, order: order, fontSize: fontSize}),
     [quote, author, order, fontSize]);
 
-    /* A SZERVERNEK KÜLDÖTT, TITKOSÍTOTT mentés (E2EE). A tartalmi mezőket — a createdAt-tel
-       együtt — egyetlen borítékba titkosítjuk a mesterkulccsal (l. quoteContent.ts), nyílt
+    /* A SZERVERNEK KÜLDÖTT, TITKOSÍTOTT mentés (E2EE). A tartalmi mezőket - a createdAt-tel
+       együtt - egyetlen borítékba titkosítjuk a mesterkulccsal (l. quoteContent.ts), nyílt
        marad az id és az order. Mindhárom mentési útvonal (blocker, leváláskori mentés,
        autosave) ezt küldi; a hívás KÖRÜLI viselkedés tér el (hova navigál, mit tesz hibánál),
        ezért maga a mentés szándékosan NEM közös.
 
-       AZ AZONOSÍTÓ MINDIG BEKERÜL — create-nél is: a szerver ebből ismeri fel a megismételt
+       AZ AZONOSÍTÓ MINDIG BEKERÜL - create-nél is: a szerver ebből ismeri fel a megismételt
        létrehozást (createOnce.js), a végpont megköveteli, ÉS a boríték AAD-je is erre köt
        (section|_id). Ha valahogy hiányozna (a route garantálja, hogy nem), DOBUNK, semmint
-       kötés nélküli borítékot küldjünk — a hibát a mentés hibaága kezeli.
+       kötés nélküli borítékot küldjünk - a hibát a mentés hibaága kezeli.
 
        useCallback: a blocker-effekt függőségi listájában ez az EGY érték áll a nyers state-ek
        helyett, így az effekt csak akkor fut újra, ha a payload tényleg változhatott. Az
-       encryptQuote a getMasterKey-t hívja (zároltan DOB) — a kapu a lock-képernyő (app.tsx). */
+       encryptQuote a getMasterKey-t hívja (zároltan DOB) - a kapu a lock-képernyő (app.tsx). */
     const buildServerPayload = useCallback((): QuoteServerPayload => {
         if (savedItemId === null) throw new Error("Hiányzó azonosító a mentéshez.");
         const content: QuoteContent = {
@@ -639,7 +639,7 @@ function QuoteEditor(props: SaveProps) {
             createdAt: createdAtRef.current || new Date().toISOString(),
         };
         /* A KÉRT HELY: létrehozásnál mindig (a szerver megköveteli), módosításnál csak
-           akkor, ha a léptető tényleg elmozdult — különben az idézet a helyén marad, és
+           akkor, ha a léptető tényleg elmozdult - különben az idézet a helyén marad, és
            egy elavult lista se mozdíthassa el egy pusztán szöveges szerkesztés miatt. */
         const moved = !isUpdate || order !== loaded.current?.order;
         const placement = moved && orderIds !== null
@@ -651,7 +651,7 @@ function QuoteEditor(props: SaveProps) {
        mentenivaló ÉS navigálni próbálnak (Mentés, Escape, logó, "+", Vissza gomb,
        szekció-váltás). Ilyenkor: üres idézetnél hibabuborék + MARADÁS (reset), NEM
        enged tovább; érvényesnél MENT, majd a mentés BEFEJEZŐDÉSE UTÁN folytatja a
-       blokkolt navigációt (proceed) — így a cél-lista friss. A blocker.proceed() a
+       blokkolt navigációt (proceed) - így a cél-lista friss. A blocker.proceed() a
        felhasználó EREDETI céljára navigál (a logó a listára, a "+" a create-re, a
        Vissza az előző oldalra), tehát nem kell külön kezelni az egyes linkeket. */
     useEffect(() => {
@@ -668,7 +668,7 @@ function QuoteEditor(props: SaveProps) {
 
         // Innentől mentünk; a mentés sikeréig NEM navigálunk.
         markSaving(true);
-        /* A BUKÁS ÁGA — l. a Todos/save.tsx azonos pontját. Három dolog: a felirat
+        /* A BUKÁS ÁGA - l. a Todos/save.tsx azonos pontját. Három dolog: a felirat
            visszaáll "Mentés"-re (ez a visszajelzés), PISZKOZAT készül (különben egy
            későbbi eltűnés nyomtalanul vinné a szöveget), és a fókusz a Mentés gombra
            ugrik (a navigációval indított mentésnél ez az egyetlen látható jel). */
@@ -691,7 +691,7 @@ function QuoteEditor(props: SaveProps) {
             clearDraft(draftStorageKey);
             props.handleLinkClicked();
             /* A SORREND KÖTÖTT: előbb a mentés-állapot lezárása és a "megyünk" jelző,
-               csak azután a proceed() — fordítva a shouldBlock a saját folytatásunkat
+               csak azután a proceed() - fordítva a shouldBlock a saját folytatásunkat
                blokkolná. */
             markSaving(false);
             leftViaForm.current = true;
@@ -700,7 +700,7 @@ function QuoteEditor(props: SaveProps) {
     }, [blocker, isQuoteValid, buildServerPayload, buildSnapshot, url, handleAxios, props, draftStorageKey, markSaving,
         savedItemId]);
 
-    /* A BUKÁS UTÁN A MENTÉS GOMBRA KERÜL A FÓKUSZ — a részletes indoklás a
+    /* A BUKÁS UTÁN A MENTÉS GOMBRA KERÜL A FÓKUSZ - a részletes indoklás a
        Todos/save.tsx azonos effektjénél. Külön effekt, mert a gomb a mentés alatt
        `disabled`, és arra nem lehet fókuszt tenni: ez az újrarajzolás után fut. */
     useEffect(() => {
@@ -709,7 +709,7 @@ function QuoteEditor(props: SaveProps) {
         if (button instanceof HTMLElement) button.focus();
     }, [saveFailed]);
 
-    /* A Mentés gomb (és az Escape) már csak NAVIGÁL — az ellenőrzést+mentést a
+    /* A Mentés gomb (és az Escape) már csak NAVIGÁL - az ellenőrzést+mentést a
        fenti blocker intézi, ha van mentenivaló. Érintetlen űrlapnál a blocker nem
        blokkol, tehát egyszerűen visszalépünk. */
     const handleSubmit = useCallback((event: FormEvent<HTMLFormElement>) => {
@@ -717,36 +717,36 @@ function QuoteEditor(props: SaveProps) {
         leaveEditor();
     }, [leaveEditor]);
 
-    /* A LEVÁLÁSKORI (unmount) mentés — a KIJELENTKEZÉSre (removeCookie), ami NEM
+    /* A LEVÁLÁSKORI (unmount) mentés - a KIJELENTKEZÉSre (removeCookie), ami NEM
        router-navigáció, hanem React-újrarender: a blocker nem látja. A blocker
        ellenőrzése (üres idézet → hibabuborék + MARADÁS) itt SZÁNDÉKOSAN nem fut le,
        és nem is kell: kijelentkezéskor nincs hova "maradni", és nincs kinek visszajelezni.
-       Csak CSENDES mentés történik — a mentendő értékekre ugyanaz a szűrő, mint a
+       Csak CSENDES mentés történik - a mentendő értékekre ugyanaz a szűrő, mint a
        blockernél: ha az idézet érvényes ÉS változott a tartalom, elmentjük; ha
        érvénytelen (üres idézet) vagy érintetlen, ELDOBJUK. És ha a blocker/Törlés már
        elintézte a távozást (leftViaForm), itt sem mentünk (nehogy duplán).
 
        A closure-t minden renderben frissítjük, hogy az unmount a LEGFRISSEBB állapotot
-       mentse — és hogy a legutóbbi render (még érvényes) `token`-jét zárványolja: a
+       mentse - és hogy a legutóbbi render (még érvényes) `token`-jét zárványolja: a
        kijelentkezés a hívás pillanatára már törli az ÉLŐ tokent, ezért azt EXPLICIT
        átadjuk a handleAxios-nak, különben a mentés token nélkül, 401-gyel elveszne.
 
-       A KÉZI kijelentkezés (gomb) BÁRMIKOR jöhet, érvényes tokennel (a user épp aktív) —
+       A KÉZI kijelentkezés (gomb) BÁRMIKOR jöhet, érvényes tokennel (a user épp aktív) -
        ezt a zárványolt token őrzi meg. A TÉTLENSÉGI (timeout) ágat külön a 10 perces
        autosave fedi le (l. lentebb): az még érvényes tokennel ment és a listára navigál,
        tehát 15 percnél már nincs mentetlen szerkesztő. (Kivétel: ha az autosave hálózati
-       hibán elbukik, marad az eredeti korlát — 15 percnél a token lejárt, nem menthető.) */
+       hibán elbukik, marad az eredeti korlát - 15 percnél a token lejárt, nem menthető.) */
     saveOnLeaveRef.current = () => {
         // Már fut egy mentés: azt VÁRATJUK meg a kijelentkezéssel (l. inFlightRef).
         if (savingRef.current && inFlightRef.current) return inFlightRef.current;
         if (!hasSilentWork()) return Promise.resolve();
         /* A mentés MEGKEZDÉSE előtt jelöljük, hogy elintéztük a távozást: a
            kijelentkezés MEGVÁRJA ezt a mentést (pendingSave.ts), és a rákövetkező
-           leválás már nem indíthat még egyet — create-nél az duplikálna. */
+           leválás már nem indíthat még egyet - create-nél az duplikálna. */
         leftViaForm.current = true;
         /* A LEVÁLÁSKORI MENTÉS a legkockázatosabb út: a képernyő épp megszűnik,
            tehát ha ez elbukik (lejárt token, alvó szerver, megszakadt hálózat),
-           NINCS kinek szólni — a beírt szöveg nyomtalanul elveszne. Ezért a
+           NINCS kinek szólni - a beírt szöveg nyomtalanul elveszne. Ezért a
            hibaágon PISZKOZATOT írunk a böngésző tárolójába, és a szerkesztő
            legközelebbi megnyitásakor magától visszaáll (l. drafts.ts). */
         /* ÚJRAPRÓBÁLÁS a piszkozat ELŐTT: a bukások nagy része múló (wifi-váltás,
@@ -766,11 +766,11 @@ function QuoteEditor(props: SaveProps) {
             });
     };
 
-    /* A LAP BEZÁRÁSA (fül, böngésző) — itt a MENTÉSRE már nincs idő.
+    /* A LAP BEZÁRÁSA (fül, böngésző) - itt a MENTÉSRE már nincs idő.
 
        A böngésző a lap eltűnésekor eldobja a függő kéréseket, és megállítani sem
        tudjuk: az újrapróbálás (saveRetry) második-harmadik köre biztosan nem fut
-       le. Ezért itt NEM mentést indítunk, hanem AZONNAL kiírjuk a piszkozatot —
+       le. Ezért itt NEM mentést indítunk, hanem AZONNAL kiírjuk a piszkozatot -
        az localStorage-írás, tehát szinkron, még a bezárás előtt megtörténik.
 
        Ha közben mégis átment egy mentés, az a piszkozatot úgyis törli; ha nem, a
@@ -792,23 +792,23 @@ function QuoteEditor(props: SaveProps) {
 
     // A fenti mentés a szerkesztő LEVÁLÁSAKOR (kézi kijelentkezés) fut le, egyszer.
     /* A cleanup NEM adhatja tovább a promise-t: a React a visszatérési értéket
-       takarító függvénynek nézné. A `void` kimondja, hogy itt nem várunk rá — a
+       takarító függvénynek nézné. A `void` kimondja, hogy itt nem várunk rá - a
        leválás pillanatában már úgyis nincs kinek visszajelezni; a kijelentkezés
        ága az, ami MEGVÁRJA (l. pendingSave.ts). */
     useEffect(() => () => { void saveOnLeaveRef.current(); }, []);
 
-    /* Az AUTOSAVE (tétlenség után) — mint a leváláskori mentés, de siker UTÁN a listára
+    /* Az AUTOSAVE (tétlenség után) - mint a leváláskori mentés, de siker UTÁN a listára
        navigál (kilép a szerkesztőből). Az órát a közös useIdleTimer adja: minden
        aktivitás újraindítja, tehát gépelés közben sosem sül el, és az auth 15 perces
        óráját sem érinti (sem itt, sem a mentés utáni navigációnál nincs /refresh).
        A mentés az ÉLŐ tokennel megy (10 percnél még érvényes), zárványolt itt nem kell. */
     useIdleTimer(() => {
-        // Nincs mentenivaló (érintetlen vagy érvénytelen): NEM navigálunk el — hagyjuk a
+        // Nincs mentenivaló (érintetlen vagy érvénytelen): NEM navigálunk el - hagyjuk a
         // felhasználót, a 15 perces tétlenségi kijelentkezés majd a szokott módon jön.
         if (!hasSilentWork()) return;
         /* AZ AUTOSAVE UGYANÚGY VISELKEDIK, MINT A KÉZI MENTÉS (a user döntése):
            "Mentés…" felirat, tiltott gombok, blokkolt navigáció. Hogy nem ő indította,
-           nem érv a némaság mellett — az volna baj, ha közben elveszne a munkája. */
+           nem érv a némaság mellett - az volna baj, ha közben elveszne a munkája. */
         markSaving(true);
         // Az autosave ígérete is a kijelentkezésnek szól (l. inFlightRef).
         let settled: () => void = () => undefined;
@@ -820,7 +820,7 @@ function QuoteEditor(props: SaveProps) {
             /* A SORREND ITT A LEGKÉNYESEBB: az autosave a SAJÁT navigációját is
                blokkolná, ha előbb nem zárnánk le a mentés-állapotot. A blocker
                reset()-je azért kell, mert közben a felhasználó megpróbálhatott
-               navigálni (a kísérletét elnyeltük) — a függő blokkolt állapotot fel
+               navigálni (a kísérletét elnyeltük) - a függő blokkolt állapotot fel
                kell oldani, mielőtt mi navigálunk. */
             markSaving(false);
             leftViaForm.current = true;
@@ -833,7 +833,7 @@ function QuoteEditor(props: SaveProps) {
             if (blocker.state === "blocked") blocker.reset();
             logRequestError(error);
             /* Az autosave bukása után a szerkesztő MEGMARAD (nem navigálunk), tehát
-               a szöveg még a képernyőn van — de a 15 perces tétlenségi kijelentkezés
+               a szöveg még a képernyőn van - de a 15 perces tétlenségi kijelentkezés
                már a lejárt tokennel érné, ahonnan nincs mentés. A piszkozat ezt a
                rést fedi le. */
             saveDraft(draftStorageKey, buildSnapshot(), loaded.current ?? undefined, savedItemId ?? undefined);
@@ -848,7 +848,7 @@ function QuoteEditor(props: SaveProps) {
                           onRetry={() => { setLoadFailed(false); setRetryCount((count) => count + 1); }}/>
     );
     if (isLoading || orderIds === null) return <Spinner class="min-vh-75"/>;
-    /* A léptető felső korlátja: a meglévő idézetek száma — update-nél eggyel kevesebb,
+    /* A léptető felső korlátja: a meglévő idézetek száma - update-nél eggyel kevesebb,
        mert a szerkesztett a saját helyén már bent van (az Order ehhez ad még egyet). */
     const lastPosition = orderIds.length - (isUpdate ? 1 : 0);
 
@@ -879,24 +879,24 @@ function QuoteEditor(props: SaveProps) {
 
                     Az editor-side-column NEM dísz-osztály: az index.css ebből
                     tudja, hogy a card jobb felső ívét most az oszlop ELSŐ eleme
-                    (a sorszám-toolbar) örökölje — enélkül a fekete hátterű
+                    (a sorszám-toolbar) örökölje - enélkül a fekete hátterű
                     toolbar szögletes sarka kitakarná a card lekerekítését. */}
                 {/* A megosztás-gomb az E2EE-vel KIKERÜLT: a publikus megosztás a külön
                     menetben, a Shared táblára + fragment-kulcsra épül (l. e2ee-sharing-design)
-                    — a régi, nyílt idézet-linkes megosztás egy titkosított tartalomhoz nem való.
+                    - a régi, nyílt idézet-linkes megosztás egy titkosított tartalomhoz nem való.
                     Így a jobb oldali oszlop egyelőre csak a sorszám-léptetőt tartja. */}
                 <div className="editor-side-column d-flex flex-column align-items-end flex-shrink-0">
                     <Order current={order} setOrder={setOrder} last={lastPosition}/>
                 </div>
             </div>
 
-            {/* pb-3 (nem py-1): a legalsó gomb — create-nél a "Mentés",
-                update-nél a "Törlés" — alatt nagyobb levegő a card aljáig. */}
+            {/* pb-3 (nem py-1): a legalsó gomb - create-nél a "Mentés",
+                update-nél a "Törlés" - alatt nagyobb levegő a card aljáig. */}
             <div className="card-body pt-1 pb-3">
-                {/* A szerző-mező és a "Betűméret"-stepper egy sorban — a stepper a
+                {/* A szerző-mező és a "Betűméret"-stepper egy sorban - a stepper a
                     sorszám-választó (Order) 1:1 mása: a léptetés (egyesével,
                     nyomva tartva ismételve) is azonos, csak a tartomány más
-                    (100–200%), "Betűméret" tooltippel FELFELÉ, és külön tooltip-id-vel
+                    (100-200%), "Betűméret" tooltippel FELFELÉ, és külön tooltip-id-vel
                     (egy oldalon a sorszám ÉS a betűméret is stepper). */}
                 {/* flex-nowrap: a Szerző-mező és a stepper egy sorban maradjon
                     telefonon is (a Bootstrap input-group alapból sort tördel). A
@@ -924,15 +924,15 @@ function QuoteEditor(props: SaveProps) {
                 </div>
 
                 <div className="d-grid">
-                    {/* A gomb TILTOTT, amíg a kötelező mező (az idézet szövege) üres —
+                    {/* A gomb TILTOTT, amíg a kötelező mező (az idézet szövege) üres -
                         pontosan a to-do mintájára (Todos/save.tsx: isTitleValid &&
                         isCategoryValid). A szerző OPCIONÁLIS, azt nem kérjük számon.
                         A blocker üres-idézet ága ettől NEM válik feleslegessé: a logó,
                         a "+", a Vissza gomb és a szekció-váltó továbbra is elindíthat
-                        navigációt üres mezővel — ott a hibabuborék + maradás jár.
+                        navigációt üres mezővel - ott a hibabuborék + maradás jár.
 
                         A FELIRAT "Mentés" (nem "Tovább"), mentés közben "Mentés…", és
-                        a gomb ilyenkor tiltott — l. a Todos/save.tsx azonos pontját. */}
+                        a gomb ilyenkor tiltott - l. a Todos/save.tsx azonos pontját. */}
                     <SubmitButton id={SAVE_BUTTON_ID} isDisabled={!isQuoteValid || isSaving} isOutline={false}
                                   color={color} text={isSaving ? "Mentés…" : "Mentés"}/>
 
@@ -946,7 +946,7 @@ function QuoteEditor(props: SaveProps) {
             </div>
 
             {/* Kötelező-mező hibabuborék (l. Editor/validationTooltip). Külön id,
-                mert a to-do szerkesztőé is él a lapon — az id-ütközést a
+                mert a to-do szerkesztőé is él a lapon - az id-ütközést a
                 react-tooltip nem tűrné. Az onDismiss a buborékon KÍVÜLI
                 kattintásra felejti el a hibát (a buborék így nem ragad a
                 képernyőn, ha a felhasználó nem gépel tovább). */}

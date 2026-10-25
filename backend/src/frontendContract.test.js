@@ -1,10 +1,10 @@
-/* AMIT A KÉT CSOMAG KÖZÖSEN TUD — és amit eddig csak komment tartott össze.
+/* AMIT A KÉT CSOMAG KÖZÖSEN TUD - és amit eddig csak komment tartott össze.
 
    A frontend és a backend külön npm-csomag: külön telepítés, külön build, közöttük
-   JSON. Egyetlen sor kódot sem osztanak meg, tehát semmilyen eszköz — se fordító,
-   se linter, se a TypeScript — nem látja, ha egy érték az egyik oldalon
+   JSON. Egyetlen sor kódot sem osztanak meg, tehát semmilyen eszköz - se fordító,
+   se linter, se a TypeScript - nem látja, ha egy érték az egyik oldalon
    megváltozik, a másikon nem. Ma ezeket a kötéseket KOMMENTEK tartják ("a 15 perc
-   a kliens tétlenségi határával egyezik, a kettőt EGYÜTT kell módosítani") — az
+   a kliens tétlenségi határával egyezik, a kettőt EGYÜTT kell módosítani") - az
    pedig annyit ér, amennyit a következő módosító elolvas belőle.
 
    Mind a négy kötés NÉMÁN romlik el, és mind más módon:
@@ -12,16 +12,16 @@
      - a token élettartama: ha a kliens órája hosszabb lenne, a felület használhatónak
        látszana, miközben a szerver már minden kérést 401-gyel dob vissza;
      - a jelszó-szabály: ha a backend szigorodna, a felület átengedné a regisztrációt,
-       és a felhasználó a szerver hibaüzenetébe futna bele — vagy fordítva, a felület
+       és a felhasználó a szerver hibaüzenetébe futna bele - vagy fordítva, a felület
        tiltana meg olyan jelszót, amit a rendszer elfogadna;
      - a betűméret-tartomány: a stepper olyan értékig engedne, amit a validátor
-       elutasít — a mentés 400-zal bukna, látszólag ok nélkül;
+       elutasít - a mentés 400-zal bukna, látszólag ok nélkül;
      - a betűméret ALAPÉRTÉKE: ha elcsúszna, a mező nélküli régi idézetek a listában
        más méretben jelennének meg, mint a szerkesztőben. Semmi nem hibázik, csak
        ugrik a szöveg.
 
    A TESZT SZÁNDÉKOSAN NEM RÖGZÍTI AZ ÉRTÉKEKET, csak azt, hogy a két oldal
-   ugyanazt mondja. A 15 perc szabadon lehet 20 vagy 10 — de csak mindkét helyen.
+   ugyanazt mondja. A 15 perc szabadon lehet 20 vagy 10 - de csak mindkét helyen.
 
    Ugyanaz a minta, mint a scripts/backupPaths.test.js-é (ott három fájl, két
    nyelv); ez a testvére a csomaghatáron. */
@@ -33,7 +33,7 @@ const path = require("node:path");
 const REPO_ROOT = path.join(__dirname, "../..");
 
 /* A frontend-fájlt KITERJESZTÉS NÉLKÜL keressük. Nem kényelmi kérdés: a
-   TypeScript-átállás alatt ugyanaz a modul hol .jsx, hol .tsx — egy bedrótozott
+   TypeScript-átállás alatt ugyanaz a modul hol .jsx, hol .tsx - egy bedrótozott
    kiterjesztés attól a naptól nem találná a fájlt, és a teszt "nem találom"
    helyett akár csendben mást vizsgálna. (A napi export felderítőjén ugyanez a
    csapda sült el, l. scripts/exportSections.js.) */
@@ -50,12 +50,12 @@ function resolveSource(relativeBase) {
    betölteni: JSX-et tartalmaznak és böngésző-API-kra hivatkoznak.
 
    A HIÁNYZÓ MINTA BUKÁS, nem kihagyás. Ha valaki átírja a konstans alakját, arról
-   tudni KELL — különben a teszt attól kezdve zölden futna, és közben semmit nem
+   tudni KELL - különben a teszt attól kezdve zölden futna, és közben semmit nem
    őrizne. Ez a fajta "elnémult őr" rosszabb, mint ha teszt sem lenne. */
 function declared(relativeBase, pattern, what) {
     const file = resolveSource(relativeBase);
     const match = fs.readFileSync(file, "utf8").match(pattern);
-    assert.ok(match, `Nem találtam meg (${what}) itt: ${path.relative(REPO_ROOT, file)} — ` +
+    assert.ok(match, `Nem találtam meg (${what}) itt: ${path.relative(REPO_ROOT, file)} - ` +
         `a minta (${pattern}) nem illeszkedik. Ha a konstans alakja változott, ezt a tesztet is vezesd át.`);
     return match[1];
 }
@@ -86,7 +86,7 @@ test("a jelszó-szabály betűre azonos a két oldalon", () => {
 });
 
 /* A HIBA-STÁTUSZKÓDOK. A belépő űrlap immár nem "minden hibára ugyanazt" írja ki,
-   hanem a STÁTUSZKÓD alapján dönt — ezzel viszont két szám átkerült a csomaghatár
+   hanem a STÁTUSZKÓD alapján dönt - ezzel viszont két szám átkerült a csomaghatár
    mindkét oldalára, és onnantól némán el tud csúszni. Ha a backend a sikertelen
    belépést egy nap 401-re írja át, a felület nem hibázik: csak "nem sikerült
    elérni a szervert"-et mond a rossz jelszóra. Semmi nem jelezné.
@@ -117,7 +117,7 @@ test("a névütközés státusza egyezik a felület 'foglalt név' ágával", ()
 
 test("a gyenge jelszó státusza egyezik a felület 'túl gyakori' ágával", () => {
     /* A regisztráció 422-t ad a gyenge (túl gyakori vagy a névvel egyező)
-       jelszóra — a formailag rossz 400-tól megkülönböztetve. A felület erre a
+       jelszóra - a formailag rossz 400-tól megkülönböztetve. A felület erre a
        kódra írja ki, hogy válasszon egyedibbet; elcsúszva a felhasználó a
        félrevezető "helytelen formátum" üzenetet látná egy formailag jó jelszóra. */
     const backend = declared("backend/src/controllers/Users/create",
@@ -131,12 +131,12 @@ test("a gyenge jelszó státusza egyezik a felület 'túl gyakori' ágával", ()
 });
 
 /* A PISZKOZAT-KULCS HOSSZA. A szerver GENERÁLJA (32 véletlen bájt), a kliens
-   pedig ELLENŐRZI, mielőtt átvenné — ha a kettő elcsúszik, a kliens minden kulcsot
+   pedig ELLENŐRZI, mielőtt átvenné - ha a kettő elcsúszik, a kliens minden kulcsot
    elutasít, és onnantól NINCS piszkozat: a szerkesztő be sem nyílik, a mentetlen
    munkának nincs helyi másolata. Semmi nem hibázna a szerveren, a felhasználó
    pedig csak annyit látna, hogy "Hiba az oldal betöltése közben".
 
-   A 32 bájt maga az AES-256 szabványa, tehát nem szabadon hangolható érték — de
+   A 32 bájt maga az AES-256 szabványa, tehát nem szabadon hangolható érték - de
    épp ezért kell őrizni: aki az egyik oldalon "optimalizálná" (AES-128-ra), annak
    a másik oldalt is át kell vezetnie. */
 test("a piszkozat-kulcs hossza egyezik a két oldalon", () => {
@@ -152,22 +152,22 @@ test("a piszkozat-kulcs hossza egyezik a két oldalon", () => {
 
 /* A BETŰMÉRET KÖTÉSEI MEGSZŰNTEK. Az E2EE-átállás után a `fontSize` a titkosított
    tartalmi blobba került (frontend/src/e2ee/content.ts), tehát a szervernek NINCS
-   róla sémája — a tartomány és az alapérték immár TISZTÁN kliens-oldali konstans
+   róla sémája - a tartomány és az alapérték immár TISZTÁN kliens-oldali konstans
    (Quotes/save.tsx), nincs mihez kötni. (A korábbi séma↔stepper és séma↔alapérték
    szerződés-tesztek, valamint a betűméret-tartomány külön middleware-tesztje
    tárgytalanná váltak.) */
 
-/* AZ ÚJ ELEM AZONOSÍTÓJÁNAK HOSSZA — a legfrissebb csomaghatár-kötés.
+/* AZ ÚJ ELEM AZONOSÍTÓJÁNAK HOSSZA - a legfrissebb csomaghatár-kötés.
 
    A létrehozás azonosítóját mostantól a KLIENS gyártja (frontend/src/objectId.ts),
    mert az `_id` egyedi indexe az egyetlen atomi eszközünk arra, hogy egy
    megismételt kérés ne hozzon létre másodpéldányt (backend createOnce.js). A
    szerver viszont ELLENŐRZI az alakot, és pontosan 24 hexa karaktert enged át.
 
-   Ha a két oldal elcsúszik, az NEM néma — MINDEN létrehozás 400-at kapna —, de
+   Ha a két oldal elcsúszik, az NEM néma - MINDEN létrehozás 400-at kapna -, de
    csak élesben derülne ki, és a felhasználó egy megmagyarázhatatlan hibát látna.
    Ezért itt, a határon kérjük számon: a kliens bájt-száma (csupa véletlen, időbélyeg
-   nélkül — E2EE.md 6.3/D6, l. objectId.ts) pontosan annyi hexa karaktert ad, amennyit a
+   nélkül - E2EE.md 6.3/D6, l. objectId.ts) pontosan annyi hexa karaktert ad, amennyit a
    szerver mintája megkövetel. */
 test("a kliens által gyártott azonosító hossza egyezik a szerver ellenőrzésével", () => {
     const idBytes = declared("frontend/src/objectId", /\bID_BYTES\s*=\s*(\d+)/, "az azonosító bájtjai");
@@ -182,9 +182,9 @@ test("a kliens által gyártott azonosító hossza egyezik a szerver ellenőrzé
 });
 
 /* AZ E2EE-BORÍTÉK FORMÁTUMA. A kliens gyártja (frontend/src/e2ee/aead.ts `seal`), a szerver
-   íráskor SZIGORÚAN ellenőrzi (backend/src/e2ee/envelope.js — ugyanez az értelmező fut a
-   mentés-visszafejtőben is). Ha a jelölő vagy az IV-hossz elcsúszik, az NEM néma — minden
-   mentés 400-at kapna —, de csak élesben derülne ki. A valódi kimenet elfogadását az
+   íráskor SZIGORÚAN ellenőrzi (backend/src/e2ee/envelope.js - ugyanez az értelmező fut a
+   mentés-visszafejtőben is). Ha a jelölő vagy az IV-hossz elcsúszik, az NEM néma - minden
+   mentés 400-at kapna -, de csak élesben derülne ki. A valódi kimenet elfogadását az
    arany-vektor is bizonyítja (envelope.test.js); ez a teszt a FORRÁS konstansait köti össze,
    hogy az elcsúszás már a commitnál bukjon, ne egy újragyártott vektornál. */
 test("a boríték formátum-jelölője egyezik a két oldalon", () => {
@@ -193,7 +193,7 @@ test("a boríték formátum-jelölője egyezik a két oldalon", () => {
         "a szerver által elfogadott jelölő");
 
     assert.strictEqual(backend, frontend,
-        `A kliens "${frontend}" borítékot gyárt, a szerver "${backend}"-et fogad el — minden mentés 400-zal bukna.`);
+        `A kliens "${frontend}" borítékot gyárt, a szerver "${backend}"-et fogad el - minden mentés 400-zal bukna.`);
 });
 
 test("a boríték IV-hossza egyezik a két oldalon", () => {
@@ -201,12 +201,12 @@ test("a boríték IV-hossza egyezik a két oldalon", () => {
     const backend = declared("backend/src/e2ee/envelope", /\bIV_BYTES\s*=\s*(\d+)/, "a szerver által elfogadott IV-hossz");
 
     assert.strictEqual(Number(backend), Number(frontend),
-        `A kliens ${frontend} bájtos IV-t ír, a szerver ${backend} bájtosat fogad el — minden mentés 400-zal bukna.`);
+        `A kliens ${frontend} bájtos IV-t ír, a szerver ${backend} bájtosat fogad el - minden mentés 400-zal bukna.`);
 });
 
 /* A BEIRATKOZÁS MÉRETEI. A szerver a becsomagolt mesterkulcsot PONTOSAN kulcs + címke
    hosszúnak, a sót pontosan a kliens só-hosszának várja (backend/src/e2ee/enrollment.js).
-   Elcsúszva MINDEN regisztráció elbukna — és a mentés-visszafejtő (scripts/decrypt-export.js)
+   Elcsúszva MINDEN regisztráció elbukna - és a mentés-visszafejtő (scripts/decrypt-export.js)
    is rossz hosszú kulcsot várna. */
 test("a mesterkulcs és a KDF-só hossza egyezik a két oldalon", () => {
     const frontendKey = declared("frontend/src/e2ee/masterKey", /\bKEY_BYTES\s*=\s*(\d+)/, "a kliens mesterkulcs-hossza");
@@ -215,14 +215,14 @@ test("a mesterkulcs és a KDF-só hossza egyezik a két oldalon", () => {
     const backendSalt = declared("backend/src/e2ee/enrollment", /\bSALT_BYTES\s*=\s*(\d+)/, "a szerver által várt só-hossz");
 
     assert.strictEqual(Number(backendKey), Number(frontendKey),
-        `A kliens ${frontendKey} bájtos mesterkulcsot csomagol, a szerver ${backendKey} bájtosat vár — minden regisztráció elbukna.`);
+        `A kliens ${frontendKey} bájtos mesterkulcsot csomagol, a szerver ${backendKey} bájtosat vár - minden regisztráció elbukna.`);
     assert.strictEqual(Number(backendSalt), Number(frontendSalt),
-        `A kliens ${frontendSalt} bájtos sót küld, a szerver ${backendSalt} bájtosat vár — minden regisztráció elbukna.`);
+        `A kliens ${frontendSalt} bájtos sót küld, a szerver ${backendSalt} bájtosat vár - minden regisztráció elbukna.`);
 });
 
 /* AZ ESZKÖZ-AZONOSÍTÓ ÉS AZ ESZKÖZ-TITOK (F3b-1 ↔ F3b-2). A kliens az azonosítót a helyi tár
    kulcsaival együtt származtatja (frontend/src/e2ee/localKeys.ts), a szerver pedig csak a
-   PONTOS, kanonikus alakot fogadja el (backend/src/deviceSecrets.js) — egy hosszabb vagy
+   PONTOS, kanonikus alakot fogadja el (backend/src/deviceSecrets.js) - egy hosszabb vagy
    rövidebb azonosító minden titok-kérést 400-zal buktatna, és a helyi tár mindenkinél
    memória-módba esne. A kliens kitöltés nélküli base64url-t küld; a Node
    `base64url` kódolója ugyanezt a kanonikus alakot adja, tehát a kliens bájtszámából
@@ -236,7 +236,7 @@ test("a kliens eszköz-azonosítójának hossza a szerver kanonikus alakját adj
     const sample = Buffer.alloc(Number(idBytes), 0xff).toString("base64url");
     assert.match(sample, new RegExp(pattern),
         `A kliens ${idBytes} bájtos azonosítója (${sample.length} karakter) nem illik a szerver mintájára ` +
-        `(/${pattern}/) — minden eszköz-titok kérés 400-zal bukna.`);
+        `(/${pattern}/) - minden eszköz-titok kérés 400-zal bukna.`);
 });
 
 test("az eszköz-titok hossza egyezik a két oldalon", () => {
@@ -246,6 +246,6 @@ test("az eszköz-titok hossza egyezik a két oldalon", () => {
         "az elfogadott titok hossza");
 
     assert.strictEqual(Number(backend), Number(frontend),
-        `A szerver ${backend} bájtos titkot ad, a kliens ${frontend} bájtosat vár — a helyi tár ` +
+        `A szerver ${backend} bájtos titkot ad, a kliens ${frontend} bájtosat vár - a helyi tár ` +
         "minden eszközön memória-módba esne.");
 });

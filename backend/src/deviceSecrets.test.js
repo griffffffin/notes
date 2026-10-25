@@ -1,14 +1,14 @@
-/* AZ ESZKÖZ-TITOK TESZTJEI (deviceSecrets.js) — a logika közvetlenül, a végpont pedig a VALÓDI routes.js
+/* AZ ESZKÖZ-TITOK TESZTJEI (deviceSecrets.js) - a logika közvetlenül, a végpont pedig a VALÓDI routes.js
    láncán át (auth, kérés-korlát, validátor, zár, controller). A söprés és az ütemezés:
    deviceSecretSweep.test.js.
 
    MIÉRT ÉR EZ ALAPOS TESZTET. Mert minden hibája NÉMA. Egy kijelentkezés után életben maradt titok semmit
-   nem ront el a felületen — csak a lemezen fekvő maradvány nem hal meg, pedig az egész ezért létezik. Egy
+   nem ront el a felületen - csak a lemezen fekvő maradvány nem hal meg, pedig az egész ezért létezik. Egy
    második, felülíró születés sem szól: a kliens csendben eldobja a helyi tárat és újraszinkronizál. Egy
    fél-bejegyzés (titok nélküli lejárat) pedig csak a következő feloldáskor derülne ki, másik titokként.
 
    A FELHASZNÁLÓ-TÁR VÉGREHAJTÓ pótlék (test/userStore.js): a lekérdezéseket tényleg lefuttatja, a
-   FerretDB-n MÉRT viselkedéssel — a hiányzó mező nem egyenlő 0-val, a beágyazott `$set` megteremti a
+   FerretDB-n MÉRT viselkedéssel - a hiányzó mező nem egyenlő 0-val, a beágyazott `$set` megteremti a
    szülőt, a `$set`+`$unset` ütközés hiba. A közbeszólásokat (kijelentkezés, söprés az olvasás és az írás
    között) a `hooks` állítja elő determinisztikusan.
 
@@ -34,8 +34,8 @@ const {sealWithPepper, openWithPepper} = require("./e2ee/pepper");
 const {canonicalBase64} = require("./e2ee/envelope");
 const routes = require("./routes");
 
-/* A SZÁMOK ITT KIÍRVA, nem a modulból véve: a modul értékei EZEKHEZ kötöttek — a kliens 32 bájtos sót vár,
-   a 7 nap, a 8 eszköz és a 2 napos visszatérés a user döntése —, nem fordítva. A modulhoz hasonlítva a teszt önmagára vizsgálna
+/* A SZÁMOK ITT KIÍRVA, nem a modulból véve: a modul értékei EZEKHEZ kötöttek - a kliens 32 bájtos sót vár,
+   a 7 nap, a 8 eszköz és a 2 napos visszatérés a user döntése -, nem fordítva. A modulhoz hasonlítva a teszt önmagára vizsgálna
    (a draftKey.test.js tanulsága, mutáció-próbával mérve). */
 const SECRET_LENGTH = 32;
 const LIFETIME = 7;
@@ -57,7 +57,7 @@ const entry = (expiresDay, {returning = false} = {}) =>
 
 let nextUser = 0;
 /* Egy fiók a tárban. `tokenVersion: null` = a mező NÉLKÜLI régi fiók (a bevezetése előtt született, és
-   azóta nem jelentkezett ki — ilyen fiók lehet). Minden fiók új azonosítót kap,
+   azóta nem jelentkezett ki - ilyen fiók lehet). Minden fiók új azonosítót kap,
    így a végpont-tesztek kérés-korlát vödrei sem keverednek. */
 function addUser({tokenVersion = 0, deviceSecrets} = {}) {
     const id = (++nextUser).toString(16).padStart(24, "0");
@@ -74,16 +74,16 @@ const birthsOf = (deviceId) =>
 
 test.beforeEach(() => store.reset());
 
-test("új eszköz: 32 véletlen bájtot kap — a tárban BORSOZVA, a lejárat a mai nap + 7", async () => {
+test("új eszköz: 32 véletlen bájtot kap - a tárban BORSOZVA, a lejárat a mai nap + 7", async () => {
     const user = addUser();
 
     const result = await deviceSecretFor(user, 0, A, at(TODAY));
 
     assert.strictEqual(canonicalBase64(result.secret)?.length, SECRET_LENGTH,
-        "A titok nem 32 bájt kanonikus base64-ben — a kliens HKDF-sója pontosan ennyit vár.");
+        "A titok nem 32 bájt kanonikus base64-ben - a kliens HKDF-sója pontosan ennyit vár.");
     const stored = secretsOf(user)[A];
     assert.deepStrictEqual(Object.keys(stored).sort(), ["expiresDay", "secret"]);
-    assert.ok(stored.secret.startsWith("pepper1."), "A tárban nem a borsozott alak áll — egy kiszivárgott dump kiadná.");
+    assert.ok(stored.secret.startsWith("pepper1."), "A tárban nem a borsozott alak áll - egy kiszivárgott dump kiadná.");
     assert.ok(!stored.secret.includes(result.secret), "A nyers titok ott áll a tárban.");
     assert.strictEqual(openWithPepper(stored.secret), result.secret);
     assert.strictEqual(stored.expiresDay, TODAY + LIFETIME);
@@ -101,7 +101,7 @@ test("ugyanaz az eszköz később ugyanazt a titkot kapja, és a lejárata kitol
     assert.strictEqual(birthsOf(A), 1);
 });
 
-test("ugyanazon a napon a második hívás nem ír — nincs mit kitolni", async () => {
+test("ugyanazon a napon a második hívás nem ír - nincs mit kitolni", async () => {
     const user = addUser();
     await deviceSecretFor(user, 0, A, at(TODAY));
     const writesBefore = store.counts.updateOne;
@@ -134,7 +134,7 @@ test("a lejárati napján a titok még él, másnap új születik a helyére", a
     const original = await deviceSecretFor(other, 0, A, at(TODAY));
     const dayAfter = await deviceSecretFor(other, 0, A, at(TODAY + LIFETIME + 1));
 
-    assert.notStrictEqual(dayAfter.secret, original.secret, "A lejárt titkot adta ki — a 7 napos határ nem köt.");
+    assert.notStrictEqual(dayAfter.secret, original.secret, "A lejárt titkot adta ki - a 7 napos határ nem köt.");
     assert.strictEqual(openWithPepper(secretsOf(other)[A].secret), dayAfter.secret);
     assert.strictEqual(secretsOf(other)[A].expiresDay, TODAY + LIFETIME + 1 + LIFETIME);
 });
@@ -144,7 +144,7 @@ test("lusta törlés: bármelyik eszköz hívása kiveszi a fiók lejárt és hi
     const user = addUser({deviceSecrets: {
         [B]: entry(TODAY - 1),               // lejárt
         [C]: {expiresDay: TODAY + 3},        // fél-bejegyzés: lejárat van, titok nincs
-        [live]: entry(TODAY + 2),            // él — marad
+        [live]: entry(TODAY + 2),            // él - marad
     }});
 
     await deviceSecretFor(user, 0, A, at(TODAY));
@@ -157,7 +157,7 @@ test("lusta törlés: bármelyik eszköz hívása kiveszi a fiók lejárt és hi
     assert.deepStrictEqual(Object.keys(secretsOf(user)).sort(), [A, live].sort(), "A kitolás nem vette ki a lejárt bejegyzést.");
 });
 
-test("a saját fél- vagy hibás bejegyzés helyére ép titok születik — belőle semmi nem megy ki", async () => {
+test("a saját fél- vagy hibás bejegyzés helyére ép titok születik - belőle semmi nem megy ki", async () => {
     for (const broken of [{expiresDay: TODAY + 3}, {secret: 5, expiresDay: TODAY + 3}, "szemét"]) {
         const user = addUser({deviceSecrets: {[A]: broken}});
 
@@ -169,7 +169,7 @@ test("a saját fél- vagy hibás bejegyzés helyére ép titok születik — bel
 });
 
 test(`a plafon: ${CAP} élő egynapos mellé az új a LEGKORÁBBAN lejárót (a legrégebben születettet) szorítja ki`, async () => {
-    const entries = {[device(0)]: entry(TODAY)};      // a legkorábban lejáró — még él
+    const entries = {[device(0)]: entry(TODAY)};      // a legkorábban lejáró - még él
     for (let index = 1; index < CAP; index++) entries[device(index)] = entry(TODAY + 1 + (index % 5));
     const user = addUser({deviceSecrets: entries});
 
@@ -181,7 +181,7 @@ test(`a plafon: ${CAP} élő egynapos mellé az új a LEGKORÁBBAN lejárót (a 
     assert.ok(kept.includes(device(40)));
 });
 
-test("a plafon döntetlennél a kisebb azonosítót ejti — a tárolás sorrendjétől függetlenül", async () => {
+test("a plafon döntetlennél a kisebb azonosítót ejti - a tárolás sorrendjétől függetlenül", async () => {
     /* A tárolási sorrend SZÁNDÉKOSAN fordított (C a B előtt): a stabil rendezés a döntetlent a beszúrási
        sorrendre hagyná, és akkor ez a teszt a kimondott szabály hiányában is zöld volna. */
     const entries = {[C]: entry(TODAY), [B]: entry(TODAY)};
@@ -195,7 +195,7 @@ test("a plafon döntetlennél a kisebb azonosítót ejti — a tárolás sorrend
 });
 
 /* A „VISSZATÉRŐ" SZABÁLY (deviceSecrets.js RETURN_AFTER_DAYS): visszatérő az az eszköz, amelyik legalább két
-   naptári nappal a születése után újra hív. A privát lap — éjfélen átnyúlva is — egynapos marad. */
+   naptári nappal a születése után újra hív. A privát lap - éjfélen átnyúlva is - egynapos marad. */
 test("éjfélen átnyúló használat: a másnapi hívás nem tesz visszatérővé, és a lejáratot sem tolja ki", async () => {
     const user = addUser();
     const first = await deviceSecretFor(user, 0, A, at(TODAY));
@@ -206,7 +206,7 @@ test("éjfélen átnyúló használat: a másnapi hívás nem tesz visszatérőv
     assert.strictEqual(nextDay.secret, first.secret);
     assert.strictEqual(secretsOf(user)[A].returning, undefined, "Egy éjfélen átnyúló (pl. privát) lap visszatérőnek számított.");
     assert.strictEqual(secretsOf(user)[A].expiresDay, TODAY + LIFETIME,
-        "Az egynapos bejegyzés lejárata kitolódott — a születés napja ebből olvasható ki, nem csúszhat.");
+        "Az egynapos bejegyzés lejárata kitolódott - a születés napja ebből olvasható ki, nem csúszhat.");
     assert.strictEqual(store.counts.updateOne, writesBefore, "Változás nélkül is írt.");
 });
 
@@ -224,7 +224,7 @@ test("a születése után 2 nappal hívó eszköz visszatérő lesz, és onnant�
     assert.strictEqual(secretsOf(user)[A].expiresDay, TODAY + RETURN_AFTER + 1 + LIFETIME, "A visszatérőt a másnapi hívás nem tolta ki.");
 });
 
-test("a plafon az EGYNAPOST ejti — akkor is, ha egy visszatérő korábban jár le", async () => {
+test("a plafon az EGYNAPOST ejti - akkor is, ha egy visszatérő korábban jár le", async () => {
     const regular = device(1);
     const entries = {[regular]: entry(TODAY + 1, {returning: true})};      // a valódi eszköz, régen látva
     for (let index = 2; index <= CAP; index++) entries[device(index)] = entry(TODAY + 3 + (index % 4));
@@ -290,7 +290,7 @@ test("régi fiók tokenVersion mező NÉLKÜL: a 0-s munkamenet érvényes, nem 
     const result = await deviceSecretFor(user, 0, A, at(TODAY));
 
     assert.strictEqual(typeof result.secret, "string",
-        "A mező nélküli régi fiók visszavontnak látszott — élesben minden feloldáskor 401, azaz kiléptetés.");
+        "A mező nélküli régi fiók visszavontnak látszott - élesben minden feloldáskor 401, azaz kiléptetés.");
     assert.strictEqual(openWithPepper(secretsOf(user)[A].secret), result.secret);
 });
 
@@ -316,7 +316,7 @@ test("a söprés az olvasás és a kitolás KÖZÖTT törölte a bejegyzést: ne
     assert.strictEqual(openWithPepper(stored.secret), result.secret, "A kiadott titok nincs a tárban.");
 });
 
-test("ha közben MÁS titok került a bejegyzésbe, nem a régit adja ki — azt, ami a tárban áll", async () => {
+test("ha közben MÁS titok került a bejegyzésbe, nem a régit adja ki - azt, ami a tárban áll", async () => {
     const user = addUser({deviceSecrets: {[A]: entry(TODAY + 3)}});
     store.hooks.beforeUpdate = () => {
         store.hooks.beforeUpdate = null;
@@ -330,10 +330,10 @@ test("ha közben MÁS titok került a bejegyzésbe, nem a régit adja ki — azt
 });
 
 /* IDŐKORLÁTTAL: egy végtelen újrapróbáló ciklus az eseményhurkot folyamatosan dolgoztatja (minden kör
-   olvas és ír), tehát a futtató magától sosem állna meg — a korlát nélkül ez a teszt örökre beragadna. */
-test("tartós közbeszólásnál hangos hiba — nem végtelen ciklus", {timeout: 5000}, async () => {
+   olvas és ír), tehát a futtató magától sosem állna meg - a korlát nélkül ez a teszt örökre beragadna. */
+test("tartós közbeszólásnál hangos hiba - nem végtelen ciklus", {timeout: 5000}, async () => {
     const user = addUser();
-    // Minden írás előtt valaki más egy friss, MÁS titkot tesz a helyére — a feltétel így sosem illeszkedik.
+    // Minden írás előtt valaki más egy friss, MÁS titkot tesz a helyére - a feltétel így sosem illeszkedik.
     store.hooks.beforeUpdate = () => {
         const document = store.documents.get(user);
         document.deviceSecrets = {...document.deviceSecrets, [A]: entry(TODAY + 5)};
@@ -342,7 +342,7 @@ test("tartós közbeszólásnál hangos hiba — nem végtelen ciklus", {timeout
     await assert.rejects(() => deviceSecretFor(user, 0, A, at(TODAY)), /kísérletből sem illeszkedett/);
 });
 
-test("párhuzamos első hívások ugyanarra az eszközre: egy titok, egy születés — zár nélkül is, a szűrő véd", async () => {
+test("párhuzamos első hívások ugyanarra az eszközre: egy titok, egy születés - zár nélkül is, a szűrő véd", async () => {
     const user = addUser();
 
     const results = await Promise.all([1, 2, 3].map(() => deviceSecretFor(user, 0, A, at(TODAY))));
@@ -362,7 +362,7 @@ test("érvénytelen azonosítóból nem lesz adatbázis-útvonal: a függvény m
     assert.strictEqual(store.counts.findOne + store.counts.updateOne, 0);
 });
 
-test("nem egész munkamenet-verzióval hangos hiba — a kijelentkezés feltétele nem gyengülhet csendben", async () => {
+test("nem egész munkamenet-verzióval hangos hiba - a kijelentkezés feltétele nem gyengülhet csendben", async () => {
     const user = addUser();
 
     for (const invalid of [undefined, null, "0", 0.5]) {
@@ -379,13 +379,13 @@ test("az idegen alakú kulcshoz nem nyúl, és a plafonba sem számolja", async 
     await deviceSecretFor(user, 0, A, at(TODAY));
 
     const kept = Object.keys(secretsOf(user));
-    assert.ok(kept.includes("rossz.kulcs"), "Egy idegen kulcsot törölt — abból útvonalat épített.");
+    assert.ok(kept.includes("rossz.kulcs"), "Egy idegen kulcsot törölt - abból útvonalat épített.");
     assert.strictEqual(kept.filter((key) => key !== "rossz.kulcs").length, CAP, "Az idegen kulcs beleszámított a plafonba.");
     assert.ok(store.writes.every((write) => !JSON.stringify(write.update).includes("rossz.kulcs")),
         "Az írásban ott az idegen kulcsból épített útvonal.");
 });
 
-test("ha a tárolt titok nem nyitható (más bors), hiba — és a lejáratát sem tolja ki", async () => {
+test("ha a tárolt titok nem nyitható (más bors), hiba - és a lejáratát sem tolja ki", async () => {
     const original = process.env.E2EE_PEPPER;
     let foreign;
     try {
@@ -402,7 +402,7 @@ test("ha a tárolt titok nem nyitható (más bors), hiba — és a lejáratát s
     assert.strictEqual(store.counts.updateOne, 0);
 });
 
-/* A VÉGPONT — a valódi routes.js láncán át. A kérések a valódi órával futnak, tehát a tárolt bejegyzések
+/* A VÉGPONT - a valódi routes.js láncán át. A kérések a valódi órával futnak, tehát a tárolt bejegyzések
    lejárata a MAI naphoz igazodik. */
 const app = express();
 app.use(express.json());
@@ -418,7 +418,7 @@ test("végpont: token nélkül 401, és a titok-logikáig sem jut", async () => 
     assert.strictEqual(store.counts.findOne + store.counts.updateOne, 0);
 });
 
-test("végpont: csak a kanonikus, 22 karakteres base64url azonosító megy át — minden más 400", async () => {
+test("végpont: csak a kanonikus, 22 karakteres base64url azonosító megy át - minden más 400", async () => {
     const user = addUser();
     const invalid = {
         "hiányzik": {},
@@ -442,7 +442,7 @@ test("végpont: csak a kanonikus, 22 karakteres base64url azonosító megy át �
     assert.strictEqual(store.counts.findOne, 0, "Érvénytelen kérés jutott el az adatbázisig.");
 });
 
-test("végpont: a válasz a PUSZTA titok — se bors-boríték, se lejárat, se a többi eszköz; új és meglévő is 200", async () => {
+test("végpont: a válasz a PUSZTA titok - se bors-boríték, se lejárat, se a többi eszköz; új és meglévő is 200", async () => {
     const user = addUser({deviceSecrets: {[B]: entry(realToday() + 3)}});
 
     const first = await post(user, {deviceId: A});
@@ -474,7 +474,7 @@ test("végpont: ha a kérés közben kijelentkeztek, 401 „A munkamenet visszav
     assert.strictEqual(secretsOf(user), undefined);
 });
 
-test("végpont: két párhuzamos új eszköz mellett is pontos a plafon — a zár sorosít", async () => {
+test("végpont: két párhuzamos új eszköz mellett is pontos a plafon - a zár sorosít", async () => {
     const entries = {};
     for (let index = 1; index < CAP; index++) entries[device(index)] = entry(realToday() + 1 + (index % 5));
     const user = addUser({deviceSecrets: entries});
@@ -483,10 +483,10 @@ test("végpont: két párhuzamos új eszköz mellett is pontos a plafon — a z�
 
     assert.deepStrictEqual(responses.map((response) => response.status), [200, 200]);
     assert.strictEqual(Object.keys(secretsOf(user)).length, CAP,
-        "A párhuzamos születések átlépték a plafont — a végpont láncából hiányzik a zár (serializePerUser).");
+        "A párhuzamos születések átlépték a plafont - a végpont láncából hiányzik a zár (serializePerUser).");
 });
 
-test("végpont: fiókonként 60 kérés / 10 perc — a 61. 429, és nem jut el az adatbázisig", async () => {
+test("végpont: fiókonként 60 kérés / 10 perc - a 61. 429, és nem jut el az adatbázisig", async () => {
     const user = addUser();
     for (let index = 0; index < 60; index++) {
         assert.strictEqual((await post(user, {deviceId: A})).status, 200, `a(z) ${index + 1}. kérés`);

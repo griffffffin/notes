@@ -8,7 +8,7 @@ import {requireElement} from "../../test/dom";
 /* A jsdom (29.1.1) nem implementálja a <dialog> showModal()/close() metódusait,
    ezért a prototípuson pótoljuk őket. Csak annyit modellezünk a natív
    viselkedésből, amire a komponens logikája épül: az `open` attribútum állítását.
-   A valódi top-layer/backdrop a böngészőé — a teszt a nyit/zár LOGIKÁT és a
+   A valódi top-layer/backdrop a böngészőé - a teszt a nyit/zár LOGIKÁT és a
    gombok visszahívásait ellenőrzi, nem a natív renderelést.
 
    A `this` KIMONDVA `HTMLDialogElement`: prototípus-metódusként a hívás
@@ -69,7 +69,7 @@ describe("Törlés-modal", () => {
     it("a gombok type=button-ok, nem sütik el a körülvevő Save-űrlapot", () => {
         // Ha submit-ok lennének, a törlés-kattintás a körülvevő <form>-ot is
         // elsütné: az azonnal navigálna és a törlés BEFEJEZÉSE ELŐTT töltené újra
-        // a listát — ettől ragadt bent a törölt to-do "szelleme".
+        // a listát - ettől ragadt bent a törölt to-do "szelleme".
         renderModal();
         expect(screen.getByRole("button", {name: "Törlés"})).toHaveAttribute("type", "button");
         expect(screen.getByRole("button", {name: "Vissza"})).toHaveAttribute("type", "button");
@@ -91,8 +91,8 @@ describe("Törlés-modal", () => {
 
 /* A TÖRLÉS VÁRAKOZÓ ÉS BUKOTT ÁLLAPOTA. Korábban a dialógus a kattintás
    pillanatában bezárult, tehát a sikeres és a sikertelen törlés PONTOSAN ugyanúgy
-   nézett ki — a felhasználó nem tudta eldönteni, megtörtént-e a művelet. */
-describe("Törlés-modal — folyamatban és bukás", () => {
+   nézett ki - a felhasználó nem tudta eldönteni, megtörtént-e a művelet. */
+describe("Törlés-modal - folyamatban és bukás", () => {
     const deleteButton = () => screen.queryByRole("button", {name: "Törlés"});
 
     it("alapállapot: kérdez, és ott a Törlés gomb (kontroll)", () => {
@@ -109,11 +109,11 @@ describe("Törlés-modal — folyamatban és bukás", () => {
         expect(screen.getByRole("heading")).toHaveTextContent("Törlés…");
         expect(screen.queryByText("Biztosan törlöd?")).not.toBeInTheDocument();
         /* Nincs törzs, tehát gomb sincs: a Törlésen nincs mit nyomni, a "Vissza"
-           felirat pedig megszakítást ígérne — olyat, amit nem tudunk betartani.
+           felirat pedig megszakítást ígérne - olyat, amit nem tudunk betartani.
            ÉS AZ X SINCS OTT: a művelet fut, megszakítani nem tudjuk, tehát nincs
            mit felkínálni. Egy jól látható, de halott X pont az a "kattinthatónak
            látszik, közben néma" vezérlő, amit ez az app kerül. A dialógus így a
-           törlés idejére EGYETLEN sorrá zsugorodik — maga a méret a jelzés. */
+           törlés idejére EGYETLEN sorrá zsugorodik - maga a méret a jelzés. */
         expect(deleteButton()).not.toBeInTheDocument();
         expect(screen.queryByRole("button", {name: "Vissza"})).not.toBeInTheDocument();
         expect(screen.queryByRole("button", {name: "Bezárás"})).not.toBeInTheDocument();
@@ -122,7 +122,7 @@ describe("Törlés-modal — folyamatban és bukás", () => {
     it("bukás után a TÖRLÉS gombon a fókusz (a következő lépés az újrapróbálás)", () => {
         /* Megnyitáskor a Vissza kapja a fókuszt, hogy egy véletlen Enter ne
            töröljön. A bukás után viszont a felhasználó MÁR döntött: törölni
-           akart — a következő lépése az újrapróbálás, tehát az legyen kéznél. */
+           akart - a következő lépése az újrapróbálás, tehát az legyen kéznél. */
         /* A szín SZÁNDÉKOSAN "danger": ilyenkor a Vissza gomb IS `btn-danger`
            osztályt kap (piros to-do szerkesztésekor ez a valóság), tehát egy
            szín-alapú szelektor a rossz gombot találná meg. Élőben mérve pontosan
@@ -149,7 +149,7 @@ describe("Törlés-modal — folyamatban és bukás", () => {
         /* Nem külön hibasor a kérdés mellé: a dialógusnak egyszerre egy
            mondanivalója van. Ha kettő látszana, a felhasználó nem tudná, melyikre
            válaszol a gombokkal. (A folyamatban-állapot ezekhez képest a FEJLÉCBE
-           került — ott nincs is mire válaszolni.) */
+           került - ott nincs is mire válaszolni.) */
         const {rerender} = render(<Modal isShow={true} handleClose={vi.fn()} handleDelete={vi.fn()}
                                          color="warning" isDeleting={false} deleteFailed={false}/>);
         const line = screen.getByText("Biztosan törlöd?");
@@ -157,7 +157,7 @@ describe("Törlés-modal — folyamatban és bukás", () => {
         rerender(<Modal isShow={true} handleClose={vi.fn()} handleDelete={vi.fn()}
                         color="warning" isDeleting={false} deleteFailed={true}/>);
 
-        // UGYANAZ a DOM-elem, csak más szöveggel — nem egy második, ráépülő sor.
+        // UGYANAZ a DOM-elem, csak más szöveggel - nem egy második, ráépülő sor.
         expect(line).toHaveTextContent("A törlés nem sikerült!");
         expect(line.className).toBe("ms-2 pb-3");
     });
@@ -165,18 +165,18 @@ describe("Törlés-modal — folyamatban és bukás", () => {
 
 /* TÖRLÉS KÖZBEN NINCS KIÚT A DIALÓGUSBÓL.
 
-   A művelet fut, megszakítani nem tudjuk — ugyanaz az érv, amiért a "Vissza" gomb
+   A művelet fut, megszakítani nem tudjuk - ugyanaz az érv, amiért a "Vissza" gomb
    is eltűnik ilyenkor: hazug ígéret volna. Korábban HÁROM kiút maradt (backdrop-
    kattintás, X, ESC), és mindhárom ugyanoda vezetett: a felhasználó visszakerült a
    szerkesztőbe, ahol a navbaron akár ki is jelentkezhetett egy futó törlés közben.
 
    A három őr három külön helyen ül (handleDialogClick, a feltételes X, handleCancel),
-   tehát három külön teszt jár nekik — egy közös teszt egy őr kivételét elrejtené. */
-describe("Törlés-modal — a folyamatban lévő törlés nem szakítható félbe", () => {
+   tehát három külön teszt jár nekik - egy közös teszt egy őr kivételét elrejtené. */
+describe("Törlés-modal - a folyamatban lévő törlés nem szakítható félbe", () => {
     it("a backdrop-kattintás NEM zár (törlés közben)", async () => {
         const props = renderModal({isDeleting: true});
 
-        /* A ::backdrop-ra eső kattintás célpontja maga a <dialog> — a komponens
+        /* A ::backdrop-ra eső kattintás célpontja maga a <dialog> - a komponens
            ebből ismeri fel a "tartalmon kívüli" kattintást. */
         await userEvent.click(dialog());
 
@@ -198,7 +198,7 @@ describe("Törlés-modal — a folyamatban lévő törlés nem szakítható fél
 
         /* A natív <dialog> az ESC-re "cancel" eseményt küld a bezárás ELŐTT, és az
            megelőzhető. A jsdom nem implementálja az ESC → cancel utat, ezért az
-           eseményt magunk küldjük — a vizsgált viselkedés a komponens kezelője. */
+           eseményt magunk küldjük - a vizsgált viselkedés a komponens kezelője. */
         const cancelled = dialog().dispatchEvent(new Event("cancel", {cancelable: true, bubbles: true}));
 
         expect(cancelled).toBe(false);

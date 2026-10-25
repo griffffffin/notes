@@ -1,4 +1,4 @@
-/* A TÖRLÉS KÖNYVELÉSÉNEK tesztjei — sírkő, szándék-napló, feltámadás-őr, a sírkövek korlátja.
+/* A TÖRLÉS KÖNYVELÉSÉNEK tesztjei - sírkő, szándék-napló, feltámadás-őr, a sírkövek korlátja.
    Adatbázis nélkül: a felhasználó a közös számláló-pótlék (test/userCounterStub.js), a sírkő és a
    szekció a végrehajtó memóriamodell (test/memoryModel.js). Ugyanez a valódi FerretDB-n is lefut
    (a repón kívüli ellenőrző szkripttel).
@@ -6,7 +6,7 @@
    A LÉNYEG A MEGSZAKADÁS. Tranzakció nincs (MÉRVE, FerretDB v2.7), tehát a törlés két írása
    (az elem, a sírkő) között félbeszakadhat. A tesztek minden pontot végigpróbálnak, és mindegyik
    után azt kérik számon, hogy a felhasználó KÖVETKEZŐ írása a szekcióban befejezi a törlést: az
-   elem nincs, a sírköve megvan — friss seq-kel —, és a szándék-napló üres. */
+   elem nincs, a sírköve megvan - friss seq-kel -, és a szándék-napló üres. */
 const test = require("node:test");
 const assert = require("node:assert");
 const {userCounterStub} = require("./test/userCounterStub");
@@ -51,7 +51,7 @@ test("a törlés: az elem eltűnik, a sírköve a törlés seq-jével megszület
     assert.deepStrictEqual(pendingOf(user), []);
 });
 
-test("a szándék az ELSŐ léptetéssel kerül fel, és a MÁSODIKKAL kerül le — ugyanabban a parancsban", async () => {
+test("a szándék az ELSŐ léptetéssel kerül fel, és a MÁSODIKKAL kerül le - ugyanabban a parancsban", async () => {
     const user = freshUser();
     await deleteItem(section([{_id: id(1), user, order: GAP}]), user, id(1));
 
@@ -61,7 +61,7 @@ test("a szándék az ELSŐ léptetéssel kerül fel, és a MÁSODIKKAL kerül le
     ]);
 });
 
-test("ELŐBB az elem, AZTÁN a sírkő — fordítva egy félbeszakadás „zombit” hagyna", async () => {
+test("ELŐBB az elem, AZTÁN a sírkő - fordítva egy félbeszakadás „zombit” hagyna", async () => {
     const user = freshUser();
     const Quotes = section([{_id: id(1), user, order: GAP}]);
     const order = [];
@@ -78,7 +78,7 @@ test("ELŐBB az elem, AZTÁN a sírkő — fordítva egy félbeszakadás „zomb
     assert.deepStrictEqual(order, ["elem", "sírkő"]);
 });
 
-/* A MEGSZAKADÁS PONTJAI — mindegyik után a következő írás fejezi be. */
+/* A MEGSZAKADÁS PONTJAI - mindegyik után a következő írás fejezi be. */
 async function interruptedThenRecovered(breakIt) {
     const user = freshUser();
     const Quotes = section([{_id: id(1), user, order: GAP}, {_id: id(2), user, order: 2 * GAP}]);
@@ -88,14 +88,14 @@ async function interruptedThenRecovered(breakIt) {
     assert.deepStrictEqual(pendingOf(user), [`quotes:${id(1)}`], "a félbemaradt törlés szándéka bent marad");
     const counterBefore = counterOf(user);
 
-    // A következő írás ugyanebben a szekcióban — egy MÁSIK elem módosítása.
+    // A következő írás ugyanebben a szekcióban - egy MÁSIK elem módosítása.
     await writeItem(Quotes, user, id(2), {ciphertext: "e2ee1.x"});
 
     assert.strictEqual(Quotes.state.some((item) => item._id === id(1)), false, "az elem törölve");
     const tombstone = tombstoneOf(user, id(1));
     assert.ok(tombstone, "a sírkő megszületett");
     assert.ok(tombstone.seq > counterBefore, `friss seq (${tombstone.seq} > ${counterBefore}): az is megkapja, akinek a kurzora túlment`);
-    /* SAJÁT seq: nem az épp futó írásé — két rekord seq-je sosem egyezhet (a szinkron kurzora). */
+    /* SAJÁT seq: nem az épp futó írásé - két rekord seq-je sosem egyezhet (a szinkron kurzora). */
     assert.notStrictEqual(tombstone.seq, Quotes.state.find((item) => item._id === id(2)).seq);
     assert.deepStrictEqual(pendingOf(user), [], "a szándék-napló kiürült");
 }
@@ -119,7 +119,7 @@ test("megszakad az ELEM törlésénél: a következő írás befejezi", async ()
 test("„összeomlás” a szándék feljegyzése UTÁN, a munka előtt: a következő írás törli az elemet és sírkövet ír", async () => {
     const user = freshUser();
     const Quotes = section([{_id: id(1), user, order: GAP}, {_id: id(2), user, order: 2 * GAP}]);
-    // A szándék fent van, az elem és a sírkő érintetlen — mintha a folyamat itt halt volna meg.
+    // A szándék fent van, az elem és a sírkő érintetlen - mintha a folyamat itt halt volna meg.
     counter.pending.set(user, {[`quotes:${id(1)}`]: true});
 
     await writeItem(Quotes, user, id(2), {ciphertext: "e2ee1.x"});
@@ -131,7 +131,7 @@ test("„összeomlás” a szándék feljegyzése UTÁN, a munka előtt: a köve
 
 test("a befejezés csak a SAJÁT elemet törli: a szűrő a tulajdonosra szűkít (több-bérlős védőháló)", async () => {
     /* A normál úton ilyen bejegyzés nem keletkezhet (a törlés előtt a requireOwnership áll), de a
-       befejezés előtt nincs tulajdon-ellenőrzés — a szűrőnek magának kell a kérőre szűkítenie. */
+       befejezés előtt nincs tulajdon-ellenőrzés - a szűrőnek magának kell a kérőre szűkítenie. */
     const user = freshUser(), stranger = freshUser();
     const Quotes = section([{_id: id(1), user, order: GAP}, {_id: id(3), user: stranger, order: GAP}]);
     counter.pending.set(user, {[`quotes:${id(3)}`]: true});
@@ -156,7 +156,7 @@ const createQuote = (Quotes, user, itemId) => createOnce({
     Model: Quotes, userId: user, document: {_id: itemId, user, ciphertext: "e2ee1.x"}, placement: {after: null, before: null},
 });
 
-test("a már törölt azonosító létrehozás-ismétlése NEM hozza vissza — és nem is léptet", async () => {
+test("a már törölt azonosító létrehozás-ismétlése NEM hozza vissza - és nem is léptet", async () => {
     const user = freshUser();
     const Quotes = section([{_id: id(1), user, order: GAP}]);
     await deleteItem(Quotes, user, id(1));
@@ -180,7 +180,7 @@ test("a nagybetűs alakkal ismételt létrehozás sem kerüli meg az őrt (kanon
 test("ha épp ennek az azonosítónak a törlése maradt félbe, a létrehozás a befejezés UTÁN dönt: nem hozza vissza", async () => {
     const user = freshUser();
     const Quotes = section([]);
-    // Az elem már törölve, a sírköve még nincs — a szándék fent maradt.
+    // Az elem már törölve, a sírköve még nincs - a szándék fent maradt.
     counter.pending.set(user, {[`quotes:${id(5)}`]: true});
 
     const created = await createQuote(Quotes, user, id(5));

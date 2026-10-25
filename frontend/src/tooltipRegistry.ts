@@ -4,7 +4,7 @@ import {useCallback, useSyncExternalStore} from "react";
 
    Miért kell ehhez külön nyilvántartás? Mert a react-tooltip minden buborékja
    önállóan él: nem tudnak egymásról, tehát a hibabuborék nyugodtan ott maradhat,
-   miközben a sorszám-léptető súgója is felnyílik — két buborék takarja egymást és
+   miközben a sorszám-léptető súgója is felnyílik - két buborék takarja egymást és
    a szerkesztőt. A "csak egy" szabály nem egy komponens ügye, hanem a LAPÉ, ezért
    a nyitott tooltip azonosítója itt, egyetlen modulszintű értékben él.
 
@@ -13,12 +13,12 @@ import {useCallback, useSyncExternalStore} from "react";
    tooltip UGYANAZT az egy értéket nézi. A React erre ad kész eszközt:
    a useSyncExternalStore egy React-en KÍVÜLI tárolóra iratkozik fel, és
    újrarajzolja azt a komponenst, amelyik figyeli. Cserébe a tároló modulszintű
-   (globális) állapot — ezért a tesztek a resetTooltips()-szal állítják alaphelyzetbe,
+   (globális) állapot - ezért a tesztek a resetTooltips()-szal állítják alaphelyzetbe,
    nehogy az egyik teszt nyitva hagyott buborékja átszivárogjon a következőbe. */
 
 /* A típus KIMONDOTTAN `string | null`, nem csak `null`-ból következtetve: e nélkül
    a fordító a kezdőértékből azt hinné, hogy ez a változó örökre null marad, és a
-   nyitáskori értékadást hibának venné. Ez a "szűk kezdőérték" csapdája — az egyik
+   nyitáskori értékadást hibának venné. Ez a "szűk kezdőérték" csapdája - az egyik
    leggyakoribb első TypeScript-meglepetés. */
 let openId: string | null = null;
 const listeners = new Set<() => void>();
@@ -34,12 +34,12 @@ const subscribe = (listener: () => void) => {
 
 /* Melyik tooltip van nyitva (vagy null). A komponensek a lenti hookot használják;
    ez a getter a useSyncExternalStore snapshot-forrása. (Korábban exportált is volt a
-   navbar-kereső tesztjeinek — az a kereső az E2EE-vel megszűnt, így már csak belül kell.) */
+   navbar-kereső tesztjeinek - az a kereső az E2EE-vel megszűnt, így már csak belül kell.) */
 const getOpenTooltipId = (): string | null => openId;
 
 /* Egy tooltip nyitása/zárása. Nyitáskor a korábban nyitott MAGÁTÓL becsukódik
    (az érték csak egy azonosítót tud tárolni). Záráskor csak akkor nullázunk, ha
-   tényleg a hívó volt nyitva — különben egy távozó buborék becsukná az épp
+   tényleg a hívó volt nyitva - különben egy távozó buborék becsukná az épp
    megnyílt másikat (a react-tooltip a "bezárás" eseményét késleltetve is küldheti). */
 export function setTooltipOpen(id: string, isOpen: boolean): void {
     const next = isOpen ? id : (openId === id ? null : openId);

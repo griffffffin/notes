@@ -2,7 +2,7 @@
 
    A `document.querySelector("dialog")` típusa `Element | null`, és ezen sem
    `.open`, sem `.value` nincs. A kényelmes megoldás egy `as HTMLDialogElement`
-   vagy egy `querySelector<HTMLDialogElement>(…)` volna — csakhogy egyik sem
+   vagy egy `querySelector<HTMLDialogElement>(…)` volna - csakhogy egyik sem
    ellenőriz semmit: közlik a fordítóval, hogy higgyen nekünk. Ha a szelektor
    egyszer mást talál (vagy semmit), a hiba nem ott jelentkezik, ahol keletkezett,
    hanem valahol lejjebb, egy értelmezhetetlen "cannot read property of null"
@@ -11,7 +11,7 @@
    Itt a típus a KONSTRUKTORBÓL jön, és futásidejű `instanceof` igazolja: a
    `requireElement("dialog", HTMLDialogElement)` vagy tényleg egy dialógust ad,
    vagy azonnal dob, a szelektort és a várt típust megnevezve. A tesztben egy
-   dobás pontosan olyan jó, mint egy bukott állítás — csak beszédesebb.
+   dobás pontosan olyan jó, mint egy bukott állítás - csak beszédesebb.
 
    A `type` paraméter `abstract new (…)`, mert a DOM-osztályok (HTMLElement és
    társai) absztraktként vannak deklarálva a lib.dom.d.ts-ben: a `new

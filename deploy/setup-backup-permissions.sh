@@ -10,12 +10,12 @@
 # postgres csoportját öröklik, hanem a megadott olvasó-csoportot. E nélkül a heti
 # mentés a bejelentkező user számára elérhetetlen (Permission denied), és így nem
 # lehet lementeni egy másik gépre sem. Világra olvashatóvá SEMMI nem válik: a
-# mappa 2750, a fájlok 640 maradnak — a dump a teljes adatbázist tartalmazza.
+# mappa 2750, a fájlok 640 maradnak - a dump a teljes adatbázist tartalmazza.
 #
 # Futtatás:  sudo ./setup-backup-permissions.sh [olvasó-user]
 # Az olvasó-user alapértelmezésben az, aki a sudo-t indította. Idempotens:
 # nyugodtan újrafuttatható, és futtatni KELL, ha a mentés-könyvtárak valaha
-# újra létrejönnek (törlés, új telepítés) — a weekly-backup.sh maga csak az
+# újra létrejönnek (törlés, új telepítés) - a weekly-backup.sh maga csak az
 # umaskot tudja beállítani, a csoportot nem.
 set -e
 
@@ -29,7 +29,7 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 # Az a user, aki a mentéseket olvassa: az app/export user-e, egyben a gépre
-# belépő fiók. Gépspecifikus, ezért nincs beleégetve — paraméterből vagy a
+# belépő fiók. Gépspecifikus, ezért nincs beleégetve - paraméterből vagy a
 # sudo-t indító felhasználóból jön.
 READER="${1:-${SUDO_USER:-}}"
 if [ -z "$READER" ]; then

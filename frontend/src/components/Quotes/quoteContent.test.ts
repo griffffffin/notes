@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from "vitest";
 
-/* LOOPBACK KÖR-MÉRÉS a VALÓDI titkosítással — a terv záró lépése (E2EE.md 10.,
+/* LOOPBACK KÖR-MÉRÉS a VALÓDI titkosítással - a terv záró lépése (E2EE.md 10.,
    e2ee-implementation-plan). A read.test.tsx és a save.test.tsx MOCKOLJA a
    quoteContentet (hogy a szerkesztő-/lista-tesztet ne terhelje a kriptó); ITT viszont
    a VALÓDI encryptQuote/decryptQuote fut, a valódi e2ee/content + aead réteggel. Ez
@@ -8,7 +8,7 @@ import {describe, expect, it, vi} from "vitest";
    visszaolvasva a kliens PONTOSAN ugyanazt a tartalmat fejti vissza.
 
    A MESTERKULCS FORRÁSÁT fixáljuk (getMasterKey), hogy ne kelljen a lassú Argon2id-t
-   futtatni — a mérés tárgya a tartalom-titkosítás köre, nem a kulcs-származtatás (azt a
+   futtatni - a mérés tárgya a tartalom-titkosítás köre, nem a kulcs-származtatás (azt a
    masterKeySession/masterKey tesztjei fedik). A titkosítás maga VALÓDI. */
 const MASTER_KEY = new Uint8Array(32).map((_, index) => (index * 7 + 3) % 256);
 vi.mock(import("../../masterKeySession"), () => ({getMasterKey: () => MASTER_KEY}));
@@ -22,7 +22,7 @@ const CONTENT = {
     createdAt: "2026-01-01T12:34:56.000Z",
 };
 
-describe("quoteContent — loopback kör-mérés (valódi titkosítással)", () => {
+describe("quoteContent - loopback kör-mérés (valódi titkosítással)", () => {
     it("titkosít → (tárolt boríték) → visszafejt: UGYANAZ a tartalom", () => {
         const ciphertext = encryptQuote(ID, CONTENT);
         expect(decryptQuote(ID, ciphertext)).toEqual(CONTENT);
@@ -54,7 +54,7 @@ describe("quoteContent — loopback kör-mérés (valódi titkosítással)", () 
         const ciphertext = encryptQuote(ID, CONTENT);
         /* A titkos rész (base64) ELSŐ karakterének billentése egy bájtot megváltoztat
            → a GCM-hitelesítés elhasal. (A base64 UTOLSÓ karaktere padding-biteket is
-           hordozhat, aminek a cseréje azonos bájtot adhat — ezért az elejét rontjuk.) */
+           hordozhat, aminek a cseréje azonos bájtot adhat - ezért az elejét rontjuk.) */
         const parts = ciphertext.split(".");
         const secret = parts[2] ?? "";
         parts[2] = (secret[0] === "A" ? "B" : "A") + secret.slice(1);

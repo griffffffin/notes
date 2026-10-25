@@ -6,7 +6,7 @@
 # Mert a systemd csak azt látja, FUT-e a folyamat. Azt nem, hogy "fut, de nem
 # válaszol" (befagyott esemény-ciklus) vagy "fut, de az adatbázist nem éri el".
 # Ezekben az esetekben a Restart=always néma marad, miközben az app
-# használhatatlan — épp ezt a rést tömi be ez a szkript.
+# használhatatlan - épp ezt a rést tömi be ez a szkript.
 #
 # ŐSZINTE KORLÁT: az újraindítás CSAK akkor gyógyít, ha a baj magában az app
 # folyamatában van. Ha a FerretDB vagy a Postgres áll, az újraindítás nem
@@ -29,12 +29,12 @@ RESTART_COOLDOWN=600
 
 # Frissen indult appot nem vizsgálunk: az Express felállása, a .env beolvasása és
 # az adatbázis-kapcsolat együtt néhány másodperc, ez alatt a /health még nem felel.
-# A timer OnBootSec=2min-je csak a BOOT utáni indulást fedi le — egy kézi
+# A timer OnBootSec=2min-je csak a BOOT utáni indulást fedi le - egy kézi
 # újraindítást (nálunk minden élesítés az) nem, tehát a percenkénti próba simán
 # beleeshet az indulásba. Enélkül a szonda egy egészséges, épp induló appot ver
 # agyon egy fölösleges újraindítással, és riasztó levelet is küld róla; ez 2026-08-01
 # és 08-02 folyamán valóban megtörtént. Ára: egy tényleg induláskor elhaló app
-# felfedezése egy körrel (egy perccel) később derül ki — ezt megéri.
+# felfedezése egy körrel (egy perccel) később derül ki - ezt megéri.
 START_GRACE=60
 
 # A /run tmpfs: rebootkor ürül, tehát újraindulás után az első hiba azonnal
@@ -42,12 +42,12 @@ START_GRACE=60
 STATE_DIR="/run"
 LAST_RESTART_FILE="$STATE_DIR/notes-health.last-restart"
 # Ennek a LÉTEZÉSE jelzi, hogy a mostani hibáról MÁR küldtünk levelet. Enélkül
-# percenként érkezne ugyanaz az üzenet, amíg a baj tart — egy éjszaka alatt
+# percenként érkezne ugyanaz az üzenet, amíg a baj tart - egy éjszaka alatt
 # több száz levél, amitől a következő valódi riasztás elveszne a zajban.
 NOTIFIED_FILE="$STATE_DIR/notes-health.notified"
 
 # Az SMTP-adatok egy gitignore-olt env-fájlból jönnek (600-as jogok, a
-# titkosított köteten) — verziókezelésbe soha nem kerülnek. A fájl a szkript
+# titkosított köteten) - verziókezelésbe soha nem kerülnek. A fájl a szkript
 # mellett keresendő; ha hiányzik, a szkript a levélküldésen kívül mindent
 # ugyanúgy elvégez (naplóz, újraindít), csak szól, hogy nem tud értesíteni.
 ENV_FILE="$(dirname "$(readlink -f "$0")")/health.env"
@@ -58,7 +58,7 @@ fi
 
 log() { echo "$@"; }
 
-# A levélküldő (send_mail) a KÖZÖS mail-lib.sh-ból jön — egy forrás, hogy a
+# A levélküldő (send_mail) a KÖZÖS mail-lib.sh-ból jön - egy forrás, hogy a
 # curl-SMTP logika ne csússzon el az error-digest.sh-étól (l. mail-lib.sh).
 # Ha a lib hiányzik, NEM esünk el: a szkript fő dolga (naplózás + újraindítás)
 # e nélkül is elvégzi, csak levelet nem küld. A mail-lib a szkript mellett van
@@ -87,7 +87,7 @@ service_age() {
     started_us=$(systemctl show -p ActiveEnterTimestampMonotonic --value "$SERVICE" 2>/dev/null)
     # Ha a systemd nem tud indulási időt mondani (üres, 0 vagy nem szám), akkor a
     # türelmi idővel PONT egyenlő kort adunk vissza: az alábbi "-lt" így hamis
-    # lesz, tehát inkább vizsgálunk. A türelmi idő kényelmi szolgáltatás — ha nem
+    # lesz, tehát inkább vizsgálunk. A türelmi idő kényelmi szolgáltatás - ha nem
     # tudjuk megalapozni, ne az életjel vesszen el miatta.
     case "$started_us" in
         ''|0|*[!0-9]*) echo "$START_GRACE"; return;;
@@ -107,7 +107,7 @@ code=$(curl -s -m "$CURL_TIMEOUT" -o /dev/null -w "%{http_code}" "$HEALTH_URL" 2
 # ---------------------------------------------------------------- egészséges
 if [ "$code" = "200" ]; then
     # Ha az előző körben riasztottunk, most jelezzük, hogy rendbe jött.
-    # Enélkül sosem tudnád meg, hogy vége a bajnak — csak azt, hogy volt.
+    # Enélkül sosem tudnád meg, hogy vége a bajnak - csak azt, hogy volt.
     if [ -e "$NOTIFIED_FILE" ]; then
         log "Az app újra válaszol."
         if send_mail "Notes: az app újra rendben van" \
@@ -169,7 +169,7 @@ Amit érdemes megnézni:
 Erről a hibáról ez az EGYETLEN levél; a következőt akkor kapod, ha az app
 újra válaszol."; then
     # A jelzőt CSAK sikeres küldés után tesszük ki: ha a levél most nem ment
-    # el (pl. nincs net), a következő perc újrapróbálja — különben némán
+    # el (pl. nincs net), a következő perc újrapróbálja - különben némán
     # elveszne a riasztás.
     touch "$NOTIFIED_FILE"
     log "Értesítő levél elküldve."

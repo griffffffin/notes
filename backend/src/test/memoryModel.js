@@ -1,4 +1,4 @@
-/* MEMÓRIABELI MODELL a sorszám-tesztekhez — a Mongo-lekérdezéseknek AZT a részhalmazát
+/* MEMÓRIABELI MODELL a sorszám-tesztekhez - a Mongo-lekérdezéseknek AZT a részhalmazát
    hajtja végre, amit az ordering.js és az írás-segédek használnak.
 
    MIÉRT VÉGREHAJTÓ, és nem csak jegyzetelő pótlék. A hely-számítás (ordering.js)
@@ -8,7 +8,7 @@
    EREDMÉNYT kéri számon: a lista sorrendjét.
 
    A pótlék az én művem, tehát tévedhet: ugyanez a próba valódi FerretDB-n is lefut
-   (eldobható adatbázisban, a repón kívüli ellenőrző szkripttel — l. E2EE.md 6.6 F3-0).
+   (eldobható adatbázisban, a repón kívüli ellenőrző szkripttel - l. E2EE.md 6.6 F3-0).
 
    NEM tesztfájl (nincs `.test.` a nevében), így a `node --test` nem futtatja
    önmagában; a tesztek importálják, mint a test/authStub.js-t. */
@@ -23,7 +23,7 @@ const ops = {
 
 /* Egy dokumentum illeszkedik-e a szűrőre. A szűrő mezői: egyenlőség (a `user`), vagy
    operátoros objektum ({$gte, $lte…}, {$ne}). Ismeretlen operátor: HIBA, nem csendes
-   „illeszkedik" — különben egy új lekérdezés-alak észrevétlenül mindent visszaadna. */
+   „illeszkedik" - különben egy új lekérdezés-alak észrevétlenül mindent visszaadna. */
 function matches(document, filter) {
     return Object.entries(filter).every(([field, condition]) => {
         const value = document[field];
@@ -38,9 +38,9 @@ function matches(document, filter) {
     });
 }
 
-/* A vetítés (projection) — a Mongo szabálya szerint: a felsorolt mezők, és az `_id`
+/* A vetítés (projection) - a Mongo szabálya szerint: a felsorolt mezők, és az `_id`
    ALAPBÓL MINDIG, hacsak a vetítés kimondottan ki nem zárja (`_id: 0`). Egy `{user: 1,
-   order: 1}` vetítés tehát azonosítót is ad — a pótlék korábban nem adott, és egy így
+   order: 1}` vetítés tehát azonosítót is ad - a pótlék korábban nem adott, és egy így
    olvasó kód (scripts/spread-ordering.js) azonosító nélkül írt volna, csak a teszten. */
 function project(document, projection) {
     const fields = Object.keys(projection).filter((field) => projection[field]);
@@ -63,10 +63,10 @@ const compareBy = (spec) => (first, second) => {
 
 /**
  * @param documents  kezdő dokumentumok ({_id, user, order, …})
- * @returns a modell — `documents` a ÉLŐ állapot, `queries` a lekérdezések naplója
+ * @returns a modell - `documents` a ÉLŐ állapot, `queries` a lekérdezések naplója
  */
 /* `schemaPaths` (opcionális): a séma mezői. Ha megadjuk, a bulkWrite a Mongoose `strict`
-   viselkedését utánozza — a sémán kívüli mező `$set`-jét és `$unset`-jét CSENDBEN eldobja,
+   viselkedését utánozza - a sémán kívüli mező `$set`-jét és `$unset`-jét CSENDBEN eldobja,
    hacsak a hívó `{strict: false}`-t nem ad (MÉRVE 2026-10-05, mongoose 8.24, valódi FerretDB-n:
    a sémából kikerült `updatedAt` `$unset`-je alapból hatástalan volt). Megadás nélkül a pótlék
    mindent végrehajt, mint eddig. */
@@ -104,7 +104,7 @@ function memoryModel(documents = [], {exportName = "quotes", modelName = "Memory
         findById: async (id) => state.find((document) => String(document._id) === String(id)) ?? null,
         countDocuments: async (filter) => state.filter((document) => matches(document, filter)).length,
         /* Az aggregáció AZON részhalmaza, amit a szinkron használ (controllers/sync.js): `$match`, majd
-           `$project` mezőkkel és a dokumentum méretével (`$bsonSize: "$$ROOT"` — itt a JSON-alak
+           `$project` mezőkkel és a dokumentum méretével (`$bsonSize: "$$ROOT"` - itt a JSON-alak
            hossza, a valódi BSON-méret jó közelítése). Más szakasz vagy kifejezés HIBA. */
         aggregate: async (pipeline) => {
             let rows = state.map((document) => ({...document}));
@@ -191,15 +191,15 @@ function memoryModel(documents = [], {exportName = "quotes", modelName = "Memory
     return Model;
 }
 
-/* A lista a tárolt kulcs szerint, (order, _id) — a teszt ebből olvassa ki a sorrendet. */
+/* A lista a tárolt kulcs szerint, (order, _id) - a teszt ebből olvassa ki a sorrendet. */
 const listOf = (Model, user) => [...Model.state]
     .filter((document) => !user || document.user === user)
     .sort(compareBy({order: 1, _id: 1}))
     .map((document) => String(document._id));
 
 /* A SÍRKŐ-MODELL memóriabeli pótléka (models/tombstones.js), a require.cache-be téve. MIELŐTT a
-   törlés-könyvelés (deletions.js) — és vele a changes.js, az itemWrite.js, a createOnce.js vagy a
-   routes.js — betöltődne, KELL hívni: a valódi modell adatbázis nélkül pufferelve várna, és a
+   törlés-könyvelés (deletions.js) - és vele a changes.js, az itemWrite.js, a createOnce.js vagy a
+   routes.js - betöltődne, KELL hívni: a valódi modell adatbázis nélkül pufferelve várna, és a
    teszt nem a logikát mérné, hanem az időkorlátot. Az útvonalat e fájl helyéhez képest oldjuk fel,
    így bármelyik tesztfájlból ugyanazt a modult cseréli. */
 function stubTombstones() {

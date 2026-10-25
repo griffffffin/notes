@@ -1,9 +1,9 @@
-/* A NAPLÓZÁS TESZTJEI — a napló ne szivárogtasson titkot.
+/* A NAPLÓZÁS TESZTJEI - a napló ne szivárogtasson titkot.
 
    A SORREND ITT SZÁNDÉKOS: elöl a KONTROLL áll ("egyáltalán naplózunk-e, és
    benne van-e a hasznos tartalom"), és csak utána a "nem tartalmazza" állítások.
    Enélkül minden tiltó teszt attól is zöld lenne, hogy a naplózó semmit nem ír ki
-   — ez a projekt egyik visszatérő csapdája (l. CLAUDE.md, "némán elromló minták"). */
+   - ez a projekt egyik visszatérő csapdája (l. CLAUDE.md, "némán elromló minták"). */
 const test = require("node:test");
 const assert = require("node:assert");
 const {readdirSync, readFileSync} = require("node:fs");
@@ -11,7 +11,7 @@ const {basename, join} = require("node:path");
 
 const {logInfo, logError, redactSecrets, describeError, neutralizeControls, STDERR_PRIORITY} = require("./log");
 
-// Valósághű alakok — a formájuk számít, mert a redaktor a FORMÁRA illeszt.
+// Valósághű alakok - a formájuk számít, mert a redaktor a FORMÁRA illeszt.
 const HASH = "$2b$11$abcdefghijklmnopqrstuvABCDEFGHIJKLMNOPQRSTUVWXYZ01234";
 const DRAFT_KEY = "TvVn6r3o9dQ2sK8mYb1eXw4uZp7cLh0jNfAg5tRi3sE=";
 const TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjY2NiJ9.Zm9vYmFyc2lnbmF0dXJl";
@@ -33,7 +33,7 @@ function captureLog(action) {
 test("KONTROLL: a teszt-fixtúrák valódi alakúak", () => {
     /* EZT A TESZTET EGY BUKÁS ÍRATTA MEG. Az első fixtúrám két karakterrel
        hosszabb volt egy valódi bcrypt-hashnél, és a redaktor emiatt csak a
-       szabályos ELEJÉT cserélte ki — a maradék két karakter bent maradt a
+       szabályos ELEJÉT cserélte ki - a maradék két karakter bent maradt a
        szövegben. Itt ez hangos hiba volt, de egy elnézőbb állításnál (`includes`)
        némán "zöld" fixtúrán teszteltem volna a redaktort.
 
@@ -60,14 +60,14 @@ test("KONTROLL: a naplósor időbélyeget, kontextust, üzenetet és vermet tart
 });
 
 test("a hibasor systemd err-prefixet kap (a -p err ettől lát), az info NEM", () => {
-    /* A hiba (console.error) az err-prefixszel megy — enélkül a journalctl -p err
+    /* A hiba (console.error) az err-prefixszel megy - enélkül a journalctl -p err
        VAK volt rá (mérve 2026-09-17). Az info (console.log) prefix nélkül marad: az
        info a helyes prioritása, egy téves <3> hamis err-riasztást adna. Ez a két
        állítás EGYÜTT őrzi a szétválasztást: a prefix elhagyása vagy az infóra
        tévedése pontosan itt bukik. */
     const errLines = captureLog(() => logError("Users.create", new Error("bumm")));
     assert.ok(errLines[0].startsWith(STDERR_PRIORITY),
-        "a hibasor nem kapta meg az err-prefixet — a journalctl -p err vak marad rá");
+        "a hibasor nem kapta meg az err-prefixet - a journalctl -p err vak marad rá");
 
     // Az info a console.log-ra megy; külön kapjuk el.
     const original = console.log;
@@ -79,16 +79,16 @@ test("a hibasor systemd err-prefixet kap (a -p err ettől lát), az info NEM", (
         console.log = original;
     }
     assert.ok(!infoLines[0].startsWith(STDERR_PRIORITY),
-        "az info-sor err-prefixet kapott — az info nem hiba, ez hamis riasztás lenne");
+        "az info-sor err-prefixet kapott - az info nem hiba, ez hamis riasztás lenne");
 });
 
 test("KONTROLL: EGYETLEN argumentumot adunk át, nem a hibaobjektumot", () => {
     /* Ez a teszt a mérésből született. A projekt napló-tesztjei `args.join(" ")`-szel
-       gyűjtenek, ami `String(error)`-t hív — az pedig CSAK a "Név: üzenet" sort adja,
+       gyűjtenek, ami `String(error)`-t hív - az pedig CSAK a "Név: üzenet" sort adja,
        a mély mezőket nem. A valódi napló ellenben `util.inspect`-tel írja ki az
        objektumot, mindenestül. Mérve (2026-08-24): ugyanazon a hibán a gyűjtő szerint
        nem volt benne a jelszó-hash, a valódi napló szerint benne volt. Ha egyetlen,
-       KÉSZ szöveget adunk át, a kettő nem tud elválni — ezért állítjuk itt. */
+       KÉSZ szöveget adunk át, a kettő nem tud elválni - ezért állítjuk itt. */
     let received = [];
     const original = console.error;
     console.error = (...args) => { received = args; };
@@ -104,7 +104,7 @@ test("KONTROLL: EGYETLEN argumentumot adunk át, nem a hibaobjektumot", () => {
 
 test("a hibaobjektum EXTRA mezői nem kerülnek a naplóba (whitelist)", () => {
     /* Így néz ki egy bulkWrite/insertMany hibája: az `err.op` MAGA a dokumentum,
-       benne a jelszó-hash és a piszkozat-kulcs. Ma nincs ilyen hívásunk (mérve) —
+       benne a jelszó-hash és a piszkozat-kulcs. Ma nincs ilyen hívásunk (mérve) -
        a lényeg épp az, hogy a napló tartalma NE függjön attól, milyen mezőket
        akaszt a hibára egy külső könyvtár. */
     const error = new Error("E11000 duplicate key error collection: to-do.users");
@@ -117,7 +117,7 @@ test("a hibaobjektum EXTRA mezői nem kerülnek a naplóba (whitelist)", () => {
     assert.ok(!lines[0].includes(HASH), "a jelszó-hash a naplóba került");
     assert.ok(!lines[0].includes(DRAFT_KEY), "a piszkozat-kulcs a naplóba került");
     assert.ok(!lines[0].includes("writeErrors"), "a hiba extra mezői a naplóba kerültek");
-    // A hasznos rész viszont megmarad — enélkül a fenti három állítás semmit sem ér.
+    // A hasznos rész viszont megmarad - enélkül a fenti három állítás semmit sem ér.
     assert.match(lines[0], /E11000 duplicate key/);
     assert.match(lines[0], /code: 11000/);
 });
@@ -147,7 +147,7 @@ test("a JWT eltűnik", () => {
 
 test("a kapcsolati URI jelszava eltűnik, a HOSZT viszont megmarad", () => {
     /* A hoszt és a port nem titok, viszont pont az mondja meg, hova nem sikerült
-       csatlakozni — ha azt is levágnánk, használhatatlan lenne a naplósor. */
+       csatlakozni - ha azt is levágnánk, használhatatlan lenne a naplósor. */
     const uri = "mongodb://notes:SzuperTitkosJelszo123@127.0.0.1:27017/to-do";
     const lines = captureLog(() => logError("Adatbázis-kapcsolat", new Error(`connect failed: ${uri}`)));
 
@@ -173,7 +173,7 @@ test("nem Error típusú érték: nem dob, és a típusát is naplózza", () => 
 
 test("dobó getterű hibaobjektumon sem száll el", () => {
     /* A naplózót 55 hívási hely éri el, mind `catch` ágból. Ha maga dobna, a
-       hibakezelésből összeomlás lenne — vagyis egy 500-as válasz helyett elszállna
+       hibakezelésből összeomlás lenne - vagyis egy 500-as válasz helyett elszállna
        a kérés (a Node pedig a `unhandledRejection`-nel akár a folyamatot is viheti). */
     const hostile = new Error("nem érdekes");
     Object.defineProperty(hostile, "stack", {get() { throw new Error("ez a getter dob"); }});
@@ -211,7 +211,7 @@ test("logInfo: időbélyeggel, egyetlen szövegként naplóz", () => {
 });
 
 test("logInfo: a redaktor ezen az úton is lefut", () => {
-    /* Az üzenet interpolált értéket is hordozhat, és az hozhat titkot — pl. egy
+    /* Az üzenet interpolált értéket is hordozhat, és az hozhat titkot - pl. egy
        "a(z) X felhasználó kulcsa megújult" alakú sor. A hiba-ág redakciója
        önmagában nem véd meg ettől: ez másik csatorna (console.log). */
     const original = console.log;
@@ -229,7 +229,7 @@ test("logInfo: a redaktor ezen az úton is lefut", () => {
 
 test("napló-injekció: a hibaüzenet sortörése nem nyit új sort, a verem viszont ép marad", () => {
     /* MÉRVE (2026-09-13): az express.json a hibás törzs egy darabját idézi a
-       SyntaxError üzenetébe, sortörésestül — ez a serverError → logError úton,
+       SyntaxError üzenetébe, sortörésestül - ez a serverError → logError úton,
        HITELESÍTÉS NÉLKÜL a journalba kerülne, és a sortörés hamis bejegyzést
        nyitna. A beidézett sortörést semlegesítjük; a verem KERET-sorai (a mi
        tartalmunk) viszont ép sortöréssel maradnak. */
@@ -240,14 +240,14 @@ test("napló-injekció: a hibaüzenet sortörése nem nyit új sort, a verem vis
     assert.ok(!lines[0].includes("\nHAMIS"), "a beinjektált sortörés a naplóban maradt");
     assert.match(lines[0], /garbage\\x0aHAMIS naplósor/, "a beidézett tartalom láthatóan escape-elve kell maradjon");
     /* KONTROLL a TÚL-semlegesítés ellen: a verem keret-sorai ép sortöréssel
-       maradnak — enélkül a fenti állítások egy „mindent ellapítunk" megoldásra is
+       maradnak - enélkül a fenti állítások egy „mindent ellapítunk" megoldásra is
        zöldek lennének, az viszont olvashatatlanná tenné a stacket. */
     assert.ok(lines[0].includes("\n    at "), "a verem keret-sorainak sortörései elvesztek");
 });
 
 test("logInfo: a vezérlőkaraktert semlegesíti (napló-injekció ellen)", () => {
     /* A logInfo interpolált külső értéket hordozhat (pl. egy jövőbeli
-       felhasználónév), és NINCS benne verem — ezért az egész sor egyetlen sor
+       felhasználónév), és NINCS benne verem - ezért az egész sor egyetlen sor
        kell maradjon. */
     const original = console.log;
     const lines = [];
@@ -272,11 +272,11 @@ test("neutralizeControls: a vezérlőket escape-eli, a többit békén hagyja", 
 /* ───────────────────────── AZ ŐR ─────────────────────────
 
    A naplózás egyetlen kapuja a log.js legyen. Ez ma fegyelem kérdése: bárki
-   írhat egy közvetlen console-hívást, és attól semmi nem hibázik — csak a titok
+   írhat egy közvetlen console-hívást, és attól semmi nem hibázik - csak a titok
    kikerül. Ez tehát GÉPI KAPU egy néma visszacsúszás ellen.
 
    MIÉRT TILOS MINDEN CONSOLE-HÍVÁS, és nem csak a hibás. Az őr korábban azt
-   nézte, szerepel-e a hívásban az `error` szó — de egy `console.log(user)`
+   nézte, szerepel-e a hívásban az `error` szó - de egy `console.log(user)`
    ugyanúgy kiírja a jelszó-hasht, és abban nincs benne az a szó. A szűkebb
    szabály tehát nem kevesebbet védett, hanem rosszabbul: pont a legártatlanabbnak
    látszó alakot engedte át.
@@ -289,7 +289,7 @@ test("neutralizeControls: a vezérlőket escape-eli, a többit békén hagyja", 
    `console.<bármi>(`. A soron átnyúlás kérdése ezzel megszűnt.
 
    AMI MARADT A RÉGI TANULSÁGBÓL: a kommentben idézett alak továbbra is illeszkedne,
-   ezért a magyarázó kommentek a hívást ZÁRÓJEL NÉLKÜL írják — az őr hibaüzenete meg
+   ezért a magyarázó kommentek a hívást ZÁRÓJEL NÉLKÜL írják - az őr hibaüzenete meg
    is mondja ezt annak, aki belefut.
 
    A KIVÉTELEK okkal vannak, és ha bővül a lista, azt indokolni kell.
@@ -316,8 +316,8 @@ test("ŐR: a forrásban nincs közvetlen console-hívás", () => {
 
     /* A GYŰJTŐ-CSAPDA ELLEN: ha a felderítés elromlik (rossz glob, átrendezett
        mappák), a lista ÜRESEN maradna, és a teszt némán zöld lenne. Ezért előbb
-       azt állítjuk, hogy egyáltalán találtunk forrást — és egy KONKRÉTAT is. */
-    assert.ok(files.length >= 20, `csak ${files.length} forrásfájlt találtam — a felderítés romlott el`);
+       azt állítjuk, hogy egyáltalán találtunk forrást - és egy KONKRÉTAT is. */
+    assert.ok(files.length >= 20, `csak ${files.length} forrásfájlt találtam - a felderítés romlott el`);
     assert.ok(files.includes("serverError.js"), "a serverError.js kimaradt a felderítésből");
 
     /* KONTROLL: a minta felismeri MINDKÉT csatornát (a `console.log` volt a rés),
@@ -328,6 +328,6 @@ test("ŐR: a forrásban nincs közvetlen console-hívás", () => {
 
     const offenders = files.filter((name) => CONSOLE_CALL.test(readFileSync(join(__dirname, name), "utf8")));
     assert.deepStrictEqual(offenders, [],
-        "ezek a fájlok közvetlenül naplóznak — a log.js-en át menjenek (logInfo/logError): " + offenders.join(", ") +
-        ". (Ha KOMMENTBEN idéznéd a tiltott alakot, hagyd el a zárójelet — a minta a hívásra illeszt.)");
+        "ezek a fájlok közvetlenül naplóznak - a log.js-en át menjenek (logInfo/logError): " + offenders.join(", ") +
+        ". (Ha KOMMENTBEN idéznéd a tiltott alakot, hagyd el a zárójelet - a minta a hívásra illeszt.)");
 });

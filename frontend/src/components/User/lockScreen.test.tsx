@@ -11,19 +11,19 @@ import {expectPrivateForm} from "../../test/privateFields";
 /* A ZÁROLT MUNKAMENET FELOLDÓ KÉPERNYŐJE. A tét itt a képernyő VISELKEDÉSE: a beírt
    jelszóval és a fiók beiratkozásával old fel, a rossz jelszót kimondja és újra
    próbálhatóvá teszi, a kiút a kijelentkezés. Maga a kulcs-származtatás a
-   masterKeySession.test.ts tárgya — itt csak azt bizonyítjuk, hogy a HELYES ponton, a
+   masterKeySession.test.ts tárgya - itt csak azt bizonyítjuk, hogy a HELYES ponton, a
    HELYES adattal hívjuk. */
 
 /* A MESTERKULCS-SESSION KIVÁLTVA: a valódi `unlock` Argon2id-t futtat (MÉRVE ~1,2 s), ami
    ezt a felület-tesztet lassúvá és a kriptóhoz kötötté tenné. Az `importOriginal` spread a
    modul valódi alakját tartja meg (a fordító ezt a `vi.mock(import(...))` alakban számon is
-   kéri), csak az `unlock`-ot cseréli kémre — l. vi-mock memória. */
+   kéri), csak az `unlock`-ot cseréli kémre - l. vi-mock memória. */
 vi.mock(import("../../masterKeySession"), async (importOriginal) => ({
     ...(await importOriginal()),
     unlock: vi.fn(async () => {}),
 }));
 
-/* A HITELESÍTÉSI CONTEXT PÓTLÉKA — a közös, VALÓDI alakhoz mért segéddel (test/mockAuth.ts).
+/* A HITELESÍTÉSI CONTEXT PÓTLÉKA - a közös, VALÓDI alakhoz mért segéddel (test/mockAuth.ts).
    A képernyőnek csak a `logout` kell belőle; a `vi.hoisted` kell, mert a mock-gyár a fájl
    tetejére emelődik, a segéd elé. */
 const {auth} = await vi.hoisted(async () => {
@@ -32,7 +32,7 @@ const {auth} = await vi.hoisted(async () => {
 });
 vi.mock(import("../../contexts/auth-context"), () => ({useAuth: () => auth}));
 
-// A beiratkozás alakja a valódi Enrollment-hez mérve (satisfies) — a becsomagolt MK + só + KDF.
+// A beiratkozás alakja a valódi Enrollment-hez mérve (satisfies) - a becsomagolt MK + só + KDF.
 const ENROLLMENT = {
     wrappedMk: "e2ee1.aaaa.bbbb",
     kdfSalt: "c2FsdA==",
@@ -60,7 +60,7 @@ afterEach(() => {
     document.cookie = "token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
 });
 
-describe("LockScreen — feloldás", () => {
+describe("LockScreen - feloldás", () => {
     it("üres mezőn a Feloldás tiltott, jelszóval engedélyeződik", async () => {
         renderLock();
         expect(unlockButton()).toBeDisabled();
@@ -80,7 +80,7 @@ describe("LockScreen — feloldás", () => {
     });
 
     it("rossz jelszónál kimondja a hibát, és a gomb újra aktív", async () => {
-        // A GCM-kicsomagolás rossz jelszóra DOB (a címke nem stimmel) — ez maga a jelszó-próba.
+        // A GCM-kicsomagolás rossz jelszóra DOB (a címke nem stimmel) - ez maga a jelszó-próba.
         vi.mocked(unlock).mockRejectedValue(new Error("A kicsomagolás elhasalt."));
         renderLock();
         await userEvent.type(screen.getByLabelText("Jelszó"), "rossz-jelszo");
@@ -105,7 +105,7 @@ describe("LockScreen — feloldás", () => {
     it("a Kijelentkezés gomb a logout-ot hívja, és NEM süti el a feloldó űrlapot", async () => {
         renderLock();
         // Kitöltött jelszó mellett is: ha a gomb submitelne (nem type=button), az elindítaná
-        // a feloldást — épp ezt a nested-submit csapdát zárja ki az állítás.
+        // a feloldást - épp ezt a nested-submit csapdát zárja ki az állítás.
         await userEvent.type(screen.getByLabelText("Jelszó"), "Teszt1234");
         await userEvent.click(screen.getByRole("button", {name: "Kijelentkezés"}));
 
@@ -131,7 +131,7 @@ describe("LockScreen — feloldás", () => {
 });
 
 /* A láthatóvá tett jelszó se kerüljön a munkamenet-fájlba (privateFields.ts, l. entry.test.tsx). */
-describe("LockScreen — a jelszó a böngésző munkamenet-fájljából kimarad", () => {
+describe("LockScreen - a jelszó a böngésző munkamenet-fájljából kimarad", () => {
     it("a form kizárja a mezőjét, a mező a meglévő jelszó jelzését viseli", () => {
         renderLock();
 

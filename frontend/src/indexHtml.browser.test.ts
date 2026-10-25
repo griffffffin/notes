@@ -1,7 +1,7 @@
 import {describe, expect, it} from "vitest";
 import indexHtml from "../index.html?raw";
 
-/* AZ INDEX.HTML BÖNGÉSZŐ-SZINTŰ KAPCSOLÓI — valódi Chromiumban (vitest.config.js, `chromium`
+/* AZ INDEX.HTML BÖNGÉSZŐ-SZINTŰ KAPCSOLÓI - valódi Chromiumban (vitest.config.js, `chromium`
    projekt).
 
    Az index.html <html> elemén álló három attribútum (spellcheck, translate,
@@ -19,7 +19,7 @@ const effectiveState = (field: HTMLElement) => ({
     writingSuggestions: field.writingSuggestions,
 });
 
-describe("index.html — a böngésző saját szolgáltatásai az egész appra ki vannak kapcsolva", () => {
+describe("index.html - a böngésző saját szolgáltatásai az egész appra ki vannak kapcsolva", () => {
     it("a fordítás felajánlását a <head> notranslate-metája tiltja", () => {
         expect(page.head.querySelector('meta[name="google"]')?.getAttribute("content")).toBe("notranslate");
     });

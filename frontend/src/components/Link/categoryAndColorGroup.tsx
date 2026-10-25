@@ -11,7 +11,7 @@ export type CategoryAndColorGroupProps = {
     categoriesLoading: CategoryGroupProps["categoriesLoading"];
     onRetryCategories: CategoryGroupProps["onRetry"];
     /* A kategória-kattintás LINKRE megy (szűrt nézetre navigál), a szín-kattintás
-       GOMBRA — ezért különbözik a két eseménykezelő elem-típusa. */
+       GOMBRA - ezért különbözik a két eseménykezelő elem-típusa. */
     handleCategoryClick: CategoryGroupProps["onClick"];
     handleColorClick: MouseEventHandler<HTMLButtonElement>;
 };

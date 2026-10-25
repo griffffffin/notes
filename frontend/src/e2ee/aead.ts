@@ -1,4 +1,4 @@
-/* AEAD-BORÍTÉK az E2EE-hez — AES-256-GCM a @noble/ciphers-ből, AAD-támogatással.
+/* AEAD-BORÍTÉK az E2EE-hez - AES-256-GCM a @noble/ciphers-ből, AAD-támogatással.
 
    Ez a KÖZÖS titkosító primitív: erre épül a mesterkulcs becsomagolása (masterKey.ts)
    ÉS a szekció-tartalom titkosítása (content.ts) is. Egy helyen a formátum, az IV
@@ -13,7 +13,7 @@
    (2. előfordulás), a kiszervezés a 3.-nál esedékes (l. abstraction-schedule memória).
 
    AZ AAD NEM MEGY A BORÍTÉKBA. A hitelesített, de nem titkosított adatot (AAD) a hívó
-   a visszafejtésnél ÚJRAÉPÍTI a kontextusból (a tárolt _id/section/user mezőkből) — ha
+   a visszafejtésnél ÚJRAÉPÍTI a kontextusból (a tárolt _id/section/user mezőkből) - ha
    a szerver bármelyiket elrontja vagy kicseréli, a GCM-címke nem stimmel, és az `open`
    DOB. Ezért az AAD-t itt nem tároljuk. */
 
@@ -24,27 +24,27 @@ import {base64ToBytes, bytesToBase64} from "./base64";
    draftCrypto.ts-ben): ennél a hossznál használja a GCM az IV-t közvetlenül. */
 const IV_BYTES = 12;
 
-/* A TÁROLT ALAK ELSŐ TAGJA a formátum neve — a lemezen/DB-ben fekvő érték minket túlél.
+/* A TÁROLT ALAK ELSŐ TAGJA a formátum neve - a lemezen/DB-ben fekvő érték minket túlél.
    Ha a titkosítás egyszer változik, a régi bejegyzéseket meg kell tudni különböztetni,
    különben a visszafejtés értelmetlen hibába fut. */
 const FORMAT = "e2ee1";
 const SEPARATOR = ".";
 
-/* TITKOSÍTÁS. Minden hívás FRISS, véletlen IV-t kap — a GCM legfontosabb szabálya: ha
+/* TITKOSÍTÁS. Minden hívás FRISS, véletlen IV-t kap - a GCM legfontosabb szabálya: ha
    ugyanazzal a kulccsal kétszer ugyanaz az IV áll elő, a támadó a hitelesítő kulcsot is
    ki tudja számolni. A `crypto.getRandomValues` a kriptográfiai véletlenforrás, 12
    bájton az ismétlődés esélye a gyakorlatban nulla. Az IV nem titok: a borítékban
    tároljuk, mert a visszafejtéshez kell.
 
    Az AAD (opcionális) a HITELESÍTETT, de nem titkosított adat: a GCM-címke lefedi, tehát
-   ha visszafejtéskor más AAD-t adunk, a `decrypt` dob — de a boríték nem tartalmazza. */
+   ha visszafejtéskor más AAD-t adunk, a `decrypt` dob - de a boríték nem tartalmazza. */
 export function seal(key: Uint8Array, plaintext: Uint8Array, aad?: Uint8Array): string {
     const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
     const ciphertext = gcm(key, iv, aad).encrypt(plaintext);
     return [FORMAT, bytesToBase64(iv), bytesToBase64(ciphertext)].join(SEPARATOR);
 }
 
-/* VISSZAFEJTÉS. DOB, ha bármi nem stimmel — és ez a lényeg. A GCM a titkos szöveg végére
+/* VISSZAFEJTÉS. DOB, ha bármi nem stimmel - és ez a lényeg. A GCM a titkos szöveg végére
    egy 16 bájtos hitelesítő címkét tesz; a `decrypt` ezt ellenőrzi, és ha a ciphertexten,
    az IV-n VAGY az AAD-n egy bájt is más, kivételt dob. Ezt a hibát SOHA nem nyeljük el
    itt: a hívó dolga eldönteni, mit kezd vele (rossz jelszó, megbuherált tárolt érték,

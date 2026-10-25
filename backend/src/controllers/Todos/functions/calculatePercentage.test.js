@@ -1,4 +1,4 @@
-/* A százalék-számítás tesztjei — tiszta függvény, adatbázis nélkül vizsgálható.
+/* A százalék-számítás tesztjei - tiszta függvény, adatbázis nélkül vizsgálható.
    A kártyán megjelenő "hány százalék kész" ebből jön. */
 const test = require("node:test");
 const assert = require("node:assert");

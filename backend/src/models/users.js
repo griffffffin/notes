@@ -14,11 +14,11 @@ const Users = mongoose.model("Users", new Schema({
     /* MUNKAMENET-VISSZAVONÁS. A kiadott JWT ezt a számot is magával viszi (token.js),
        és az auth middleware minden kérésnél összeveti a tárolttal. Kijelentkezéskor
        eggyel nő (controllers/Users/logout.js), amitől MINDEN korábban kiadott token
-       azonnal érvénytelenné válik — minden eszközön, egyszerre.
+       azonnal érvénytelenné válik - minden eszközön, egyszerre.
 
        Miért fér bele: az auth MÁR MA IS kiolvassa a felhasználót minden védett
        kérésnél (a törölt fiók miatt), tehát az összevetés nem jelent új
-       adatbázis-fordulót — csak egy mezővel többet olvas ugyanabból a sorból.
+       adatbázis-fordulót - csak egy mezővel többet olvas ugyanabból a sorból.
 
        A `default: 0` a MEGLÉVŐ fiókok miatt lényeges, és MÉRVE van (2026-08-24,
        élő FerretDB-n): a mező nélkül tárolt régi dokumentumokra a `findById` is
@@ -31,14 +31,14 @@ const Users = mongoose.model("Users", new Schema({
         default: 0,
         required: true
     },
-    /* A SZEKCIÓNKÉNTI VÁLTOZÁS-SZÁMLÁLÓ (l. changes.js): minden elem-írás —
-       létrehozás, módosítás, átsorolás, TÖRLÉS — lépteti a saját szekciójáét. A kulcs
+    /* A SZEKCIÓNKÉNTI VÁLTOZÁS-SZÁMLÁLÓ (l. changes.js): minden elem-írás -
+       létrehozás, módosítás, átsorolás, TÖRLÉS - lépteti a saját szekciójáét. A kulcs
        a szekció neve (Model.exportName: "to-dos", "quotes"). A napi mentés ebből
        dönti el, változott-e egy szekció a legutóbbi mentése óta
        (scripts/daily-export.js).
 
        MAP, nem szekciónként felsorolt almezők. Egy kézi mezőlista egy új szekciónál
-       elfelejthető volna — és akkor nem hiba keletkezne, hanem a `strict` séma a fel
+       elfelejthető volna - és akkor nem hiba keletkezne, hanem a `strict` séma a fel
        nem sorolt kulcs `$inc`-jét NÉMÁN eldobná: a számláló nem mozdulna, és az új
        szekció mentése elmaradna. A Map bármely kulcsot számként fogad.
 
@@ -49,8 +49,8 @@ const Users = mongoose.model("Users", new Schema({
         type: Map,
         of: Number
     },
-    /* A TÖRLÉS SZÁNDÉK-NAPLÓJA (l. src/deletions.js, changes.js). Egy törlés két írás — az
-       elem törlése és a sírkő —, tranzakció pedig nincs (MÉRVE: a FerretDB v2.7 a
+    /* A TÖRLÉS SZÁNDÉK-NAPLÓJA (l. src/deletions.js, changes.js). Egy törlés két írás - az
+       elem törlése és a sírkő -, tranzakció pedig nincs (MÉRVE: a FerretDB v2.7 a
        `commitTransaction`-t sem ismeri). Ezért a törlés a seq-foglalással EGY atomi írásban
        feljegyzi ide, hogy „ez az elem törlés alatt áll" (kulcs: `<szekció>:<azonosító>`), és a
        sikeres végén kiveszi. Ha félbeszakad, a bejegyzés itt marad, és a felhasználó következő,
@@ -62,7 +62,7 @@ const Users = mongoose.model("Users", new Schema({
         of: Boolean
     },
     /* A SÍRKŐ-PADLÓ szekciónként (l. src/deletions.js): a legnagyobb seq, ameddig a régi
-       sírkövek már törölve lehetnek — a sírkövek száma fiókonként és szekciónként korlátos.
+       sírkövek már törölve lehetnek - a sírkövek száma fiókonként és szekciónként korlátos.
        Az ennél régebbi kurzorú eszköz a szinkronban teljes újraszinkront kap, mert a közben
        törölt elemekről már nem biztos, hogy van sírkő. A mező nélküli fiók padlója 0. */
     syncFloors: {
@@ -70,24 +70,24 @@ const Users = mongoose.model("Users", new Schema({
         of: Number
     },
     /* A SZINKRON GENERÁCIÓJA szekciónként (l. src/syncGeneration.js): 16 véletlen bájt
-       base64url-ben, ami egy adatbázis-visszaállítás után forog — az eltérő generációjú kliens-
+       base64url-ben, ami egy adatbázis-visszaállítás után forog - az eltérő generációjú kliens-
        kurzor teljes újraszinkront kap. Lustán születik, az első szinkronnál. */
     syncGenerations: {
         type: Map,
         of: String
     },
-    /* A PISZKOZAT-TITKOSÍTÁS KULCSA — 32 véletlen bájt base64-ben. A miértje (mit
+    /* A PISZKOZAT-TITKOSÍTÁS KULCSA - 32 véletlen bájt base64-ben. A miértje (mit
        véd, mit nem, és miért lustán születik) a draftKey.js élén.
 
        NEM `required`, és ez szándékos: a mező LUSTÁN keletkezik, az első
        kulcs-kérésnél (POST /drafts/key). Kötelezővé téve a már létező fiókok
-       minden mentése elszállna — beleértve a bejelentkezéskori jelszó-
-       áthashelést is (controllers/Users/login.js) —, vagyis egy tárolási
+       minden mentése elszállna - beleértve a bejelentkezéskori jelszó-
+       áthashelést is (controllers/Users/login.js) -, vagyis egy tárolási
        részlet döntené el, be tud-e lépni valaki.
 
        A `select: false` SZÁNDÉKOSAN NINCS rajta. Csábító volna (a kulcs titok),
        de itt épp ellenkezőleg működne: a kulcsot a saját végpontja ADJA KI a
-       tulajdonosának, tehát minden olvasáshoz külön `+draftKey`-t kellene kérni —
+       tulajdonosának, tehát minden olvasáshoz külön `+draftKey`-t kellene kérni -
        egy elfelejtett `+` pedig nem hibázna, csak `undefined`-ot adna, amiből a
        kódunk azt hinné, "még nincs kulcs", és GENERÁLNA egy újat. Az pedig
        felülírná a régit, és minden addigi piszkozat olvashatatlanná válna, némán.
@@ -99,11 +99,11 @@ const Users = mongoose.model("Users", new Schema({
     /* AZ ESZKÖZ-TITKOK (l. src/deviceSecrets.js): a helyi, titkosított gyorsítótár kulcsának
        szerver-oldali fele, eszközönként egy (E2EE.md 6.5 O6). A kulcs a kliens eszköz-azonosítója,
        az érték a titok BORSOZVA (e2ee/pepper.js), a lejárati NAP, és hogy az eszköz VISSZATÉRŐ-e (legalább két
-       nappal az első napja után is hívott — a plafon előbb az egynaposakat szorítja ki).
+       nappal az első napja után is hívott - a plafon előbb az egynaposakat szorítja ki).
 
        A FELHASZNÁLÓ-DOKUMENTUMON él, nem külön gyűjteményben: a kijelentkezés UGYANABBAN az atomi
        írásban törli mindet, amelyikben a tokenVersion-t növeli (controllers/Users/logout.js).
-       Két gyűjteményhez két írás kellene, tranzakció pedig nincs (MÉRVE) — egy közbeeső összeomlás
+       Két gyűjteményhez két írás kellene, tranzakció pedig nincs (MÉRVE) - egy közbeeső összeomlás
        titkot hagyhatna életben egy „mindenhonnan" kijelentkezett fiókon.
 
        MAP, mint a `changes`: a kulcs adatból jön. Nem `required`, alapértéke sincs: lustán
@@ -121,7 +121,7 @@ const Users = mongoose.model("Users", new Schema({
             returning: {type: Boolean},
         }, {_id: false}),
     },
-    /* AZ E2EE-BEIRATKOZÁS mezői — a végpontok közötti titkosítás kulcs-hierarchiája
+    /* AZ E2EE-BEIRATKOZÁS mezői - a végpontok közötti titkosítás kulcs-hierarchiája
        (l. frontend e2ee/masterKey.ts, backend e2ee/enrollment.js). A `wrappedMk` a
        jelszóból származtatott kulccsal becsomagolt mesterkulcs, a szerveren még egyszer
        BORSOZVA (e2ee/pepper.js); a `kdfSalt` és a `kdf` a kliens KDF-jének sója és
@@ -150,11 +150,11 @@ const Users = mongoose.model("Users", new Schema({
     }
 }));
 
-/* SOHA ne exportáld — ezért kimondott `null`, nem hiányzó nyilatkozat. A napi
+/* SOHA ne exportáld - ezért kimondott `null`, nem hiányzó nyilatkozat. A napi
    export (scripts/exportSections.js) a modellek mappáját fésüli át, tehát ide is
    betévedne: a fájl a JELSZÓ-HASHEKET írná ki sima szöveges JSON-ba, amit a napi
    mentés-lehúzás egy másik gépre is átmásol. A hash nem jelszó, de offline
-   törésnek kitett adat — a mentés-láncban semmi keresnivalója. A `draftKey` óta
+   törésnek kitett adat - a mentés-láncban semmi keresnivalója. A `draftKey` óta
    ez a tiltás még súlyosabb: az MÁR NEM hash, hanem maga a titok, amivel a
    felhasználó gépén fekvő piszkozatok visszafejthetők.
 
@@ -163,7 +163,7 @@ const Users = mongoose.model("Users", new Schema({
    maradhat "véletlenül" kimondatlan. */
 Users.exportName = null;
 
-/* NINCS elem-kvóta — kimondott `null`, nem hiányzó nyilatkozat. A kvóta a
+/* NINCS elem-kvóta - kimondott `null`, nem hiányzó nyilatkozat. A kvóta a
    FELHASZNÁLÓI TARTALOM szekcióira való (to-do, idézet…); a felhasználói fiók nem
    ilyen, a létrehozását a /user/create saját rate limitje fogja (routes.js). A
    `null` itt ugyanaz a „VÉGIGGONDOLTUK", mint az exportName-nél: a gate

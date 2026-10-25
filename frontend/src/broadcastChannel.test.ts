@@ -27,7 +27,7 @@ describe("openBroadcastChannel", () => {
         expect(openBroadcastChannel("broadcast-channel-test")).toBeNull();
     });
 
-    it("ha a csatornának van `unref`-je (Node), meghívja — különben a teszt-folyamat nem engedné el", () => {
+    it("ha a csatornának van `unref`-je (Node), meghívja - különben a teszt-folyamat nem engedné el", () => {
         const unref = vi.fn();
         vi.stubGlobal("BroadcastChannel", class { unref = unref; });
 

@@ -1,4 +1,4 @@
-/* A NAPI MENTÉS EMLÉKEZETÉNEK tesztjei — a döntés („mozdult-e a szekció?") és az
+/* A NAPI MENTÉS EMLÉKEZETÉNEK tesztjei - a döntés („mozdult-e a szekció?") és az
    állapotfájl kezelése. A döntés tiszta függvény, a fájl-kezelés egy ideiglenes
    könyvtárban fut.
 
@@ -38,15 +38,15 @@ test("változatlan számláló: nincs változás", () => {
     assert.strictEqual(sectionChanged(state, "quotes", {[A]: 4}), false);
 });
 
-test("mozdult számláló: változás — és a KÜLÖNBSÉG dönt, nem a növekedés", () => {
+test("mozdult számláló: változás - és a KÜLÖNBSÉG dönt, nem a növekedés", () => {
     const state = withSection(null, "quotes", {[A]: 4});
 
     assert.strictEqual(sectionChanged(state, "quotes", {[A]: 5}), true);
-    // Egy adatbázis-visszaállítás után a számláló VISSZAESHET — az is változás.
+    // Egy adatbázis-visszaállítás után a számláló VISSZAESHET - az is változás.
     assert.strictEqual(sectionChanged(state, "quotes", {[A]: 2}), true);
 });
 
-test("a hiányzó és a 0 egyenértékű — egy írás nélküli új fiók nem változás, az első írása igen", () => {
+test("a hiányzó és a 0 egyenértékű - egy írás nélküli új fiók nem változás, az első írása igen", () => {
     const state = withSection(null, "quotes", {[A]: 4});
 
     assert.strictEqual(sectionChanged(state, "quotes", {[A]: 4, [B]: 0}), false, "új fiók, írás nélkül");
@@ -74,7 +74,7 @@ test("nincs állapotfájl: \"missing\" (első futás, várt)", () => {
     assert.deepStrictEqual(readState(freshDir()), {state: null, status: "missing"});
 });
 
-test("olvashatatlan vagy nem a várt alakú állapot: \"corrupt\" — és minden mentődik", () => {
+test("olvashatatlan vagy nem a várt alakú állapot: \"corrupt\" - és minden mentődik", () => {
     const cases = [
         "nem JSON {",
         JSON.stringify({sections: {}}),                                    // nincs verzió
@@ -97,6 +97,6 @@ test("olvashatatlan vagy nem a várt alakú állapot: \"corrupt\" — és minden
 test("az állapotfájl neve nem illeszkedhet egy szekció retenciós mintájára", () => {
     /* A retenció (daily-export.js) a `<szekció>-*.json` fájlokat kezeli. Egy
        `.json`-ra végződő állapotot egy „export" nevű szekció a sajátjának hihetne, és
-       letörölhetne — ezért az állapotnak nincs `.json` kiterjesztése. */
+       letörölhetne - ezért az állapotnak nincs `.json` kiterjesztése. */
     assert.strictEqual(STATE_FILE.endsWith(".json"), false);
 });

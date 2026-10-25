@@ -7,7 +7,7 @@ import {at} from "./test/at";
 
 /* A SZERZŐDÉS-HIBA gépezetének tesztjei.
 
-   Amit bizonyítani kell, az három, egymástól független állítás — és mindegyik
+   Amit bizonyítani kell, az három, egymástól független állítás - és mindegyik
    elromlása NÉMA volna:
 
      1. a séma bukása MEGKÜLÖNBÖZTETHETŐ lesz a hálózati hibától (különben nem
@@ -15,11 +15,11 @@ import {at} from "./test/at";
      2. a jelentés ELMEGY a szervernek, a helyes címre és a helyes törzzsel (ha
         nem megy el, a napló üres marad, és semmi nem szól);
      3. a jelentés NEM ismétlődik végtelenül (ha ismétlődik, mi magunk árasztjuk
-        el a szerver naplóját — és a saját korlátozónkba futunk bele).
+        el a szerver naplóját - és a saját korlátozónkba futunk bele).
 
    A MODUL ÁLLAPOTOT TART (kik iratkoztak fel, miről jelentettünk már), ezért a
    tesztek FRISS PÉLDÁNYT töltenek be: `vi.resetModules()` + dinamikus import.
-   Enélkül a tesztek sorrendje befolyásolná az eredményt — a második teszt már egy
+   Enélkül a tesztek sorrendje befolyásolná az eredményt - a második teszt már egy
    "erről jelentettünk" állapotot örökölne, és a hiányzó jelentést nem venné észre.
    Ugyanígy tesz a backendUrl.test.ts. */
 
@@ -27,7 +27,7 @@ vi.mock(import("axios"));
 
 /* Friss modulpéldány + a HOZZÁ tartozó axios-kém. A sorrend kötött: előbb a
    contractFault töltődik (az importálja az axiost), és utána kérjük el ugyanazt
-   az axios-példányt a modulregiszterből — a `vi.resetModules()` után a fájl
+   az axios-példányt a modulregiszterből - a `vi.resetModules()` után a fájl
    tetején statikusan importált axios MÁR NEM ugyanaz az objektum lenne. */
 async function loadModule() {
     vi.resetModules();
@@ -35,7 +35,7 @@ async function loadModule() {
     const {default: axios} = await import("axios");
     const post = vi.mocked(axios.post);
     /* A kém alapból `undefined`-ot adna vissza, a VALÓDI axios.post viszont
-       mindig promise-t — a jelentés pedig `.catch`-et fűz rá. A mock a valóságot
+       mindig promise-t - a jelentés pedig `.catch`-et fűz rá. A mock a valóságot
        tükrözze, különben nem azt mérnénk, ami élesben történik: a 204-es válasz
        üres törzsű. */
     post.mockResolvedValue(axiosResponse("", 204));
@@ -78,7 +78,7 @@ describe("reportContractFault", () => {
         const [url, body] = at(post.mock.calls, 0, "jelentés-kérés");
         expect(url).toBe(BACKEND_URL + ENDPOINTS.clientError);
         /* A törzs PONTOSAN ennyi: se a valibot üzenete, se a kapott adat nem megy
-           át a dróton. A `toEqual` itt szigorúbb, mint amilyennek látszik —
+           át a dróton. A `toEqual` itt szigorúbb, mint amilyennek látszik -
            minden további mező megbuktatná. */
         expect(body).toEqual({endpoint: ENDPOINTS.quotes});
     });
@@ -87,7 +87,7 @@ describe("reportContractFault", () => {
         const {reportContractFault, post} = await loadModule();
 
         /* Kontroll: ha ezek bármelyike jelentést váltana ki, minden hálózati
-           zökkenő a szerver naplójába kerülne — és a napló pont attól válna
+           zökkenő a szerver naplójába kerülne - és a napló pont attól válna
            használhatatlanná, amitől hasznos lenne: a ritkaságától. */
         reportContractFault(new Error("Network Error"));
         reportContractFault({response: {status: 401}});
@@ -110,7 +110,7 @@ describe("reportContractFault", () => {
 
         /* Egy elromlott szerződés nem egyszer sül el: a lista minden szűrő-
            váltásnál újratölt, a szerkesztő autosave-je percenként ír. A naplóba
-           egy bejegyzés kell — a többi ugyanazt mondaná, csak elfedné a többi
+           egy bejegyzés kell - a többi ugyanazt mondaná, csak elfedné a többi
            üzenetet, és a saját korlátozónkba futnánk bele. */
         expect(post).toHaveBeenCalledTimes(1);
     });
@@ -138,7 +138,7 @@ describe("reportContractFault", () => {
         post.mockRejectedValueOnce(new Error("a szerver sem elérhető"));
 
         /* Épp amikor baj van, a jelentés maga is elbukhat (a szerver nem válaszol).
-           Ha ezt nem kapnánk el, egy "unhandled rejection" kerülne a konzolba —
+           Ha ezt nem kapnánk el, egy "unhandled rejection" kerülne a konzolba -
            éles buildben is, ott, ahol szándékosan nem naplózunk. */
         expect(() => {
             try {

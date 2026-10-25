@@ -26,10 +26,10 @@ const idOf = (data: unknown): string => {
    A route-fa renderelésének kerete a közös test/renderRoutes segédben van. */
 
 /* A /quotes/edit válasza a VÉGPONTOK KÖZÖTTI TITKOSÍTÁS (E2EE) után: CSAK a titkosított
-   BORÍTÉK (`ciphertext`) — a sorszám nem jön (a léptető pozíciója a rendezett
+   BORÍTÉK (`ciphertext`) - a sorszám nem jön (a léptető pozíciója a rendezett
    azonosító-listából származik, l. QUOTE_IDS). A tartalmi mezőket (szöveg, szerző,
    betűméret, createdAt) a szerkesztő fejti vissza a mesterkulccsal; itt a quoteContent
-   modult MOCKOLJUK (lentebb), hogy a boríték egyszerűen a tartalom JSON-ja legyen — így a
+   modult MOCKOLJUK (lentebb), hogy a boríték egyszerűen a tartalom JSON-ja legyen - így a
    szerkesztő-tesztet nem terheli a valódi kriptó (a kör-mérés az e2ee/content.test.ts-ben).
 
    A `QUOTE_CONTENT` a DEKÓDOLT blob (amit a boríték rejt); az `editResponse` ebből
@@ -42,11 +42,11 @@ const editResponse = (content: Partial<typeof QUOTE_CONTENT> = {}): QuoteForEdit
     ({ciphertext: JSON.stringify({...QUOTE_CONTENT, ...content})});
 
 /* A RENDEZETT AZONOSÍTÓ-LISTA (/quotes/order): három idézet, a szerkesztett q-1 az ELSŐ
-   helyen — a piszkozat-tesztek pillanatképei ezért mondanak `order: 1`-et (a látható
+   helyen - a piszkozat-tesztek pillanatképei ezért mondanak `order: 1`-et (a látható
    pozíció). */
 const QUOTE_IDS = ["q-1", "q-2", "q-3"];
 
-/* A törzs borítékának visszafejtése — VALÓDI vizsgálattal (a kém felől `unknown`).
+/* A törzs borítékának visszafejtése - VALÓDI vizsgálattal (a kém felől `unknown`).
    A mock encryptQuote a tartalom JSON-ját teszi a ciphertextbe, ezt parse-oljuk vissza. */
 const decodeCiphertext = (data: unknown): Partial<typeof QUOTE_CONTENT> => {
     if (typeof data === "object" && data !== null && "ciphertext" in data && typeof data.ciphertext === "string")
@@ -55,7 +55,7 @@ const decodeCiphertext = (data: unknown): Partial<typeof QUOTE_CONTENT> => {
 };
 
 /* A tartalom-titkosítás mockja: a boríték a tartalom JSON-ja (encrypt), a visszafejtés
-   pedig visszaparse-olja (decrypt). Hibás JSON-nál a decrypt DOB — mint a valódi. */
+   pedig visszaparse-olja (decrypt). Hibás JSON-nál a decrypt DOB - mint a valódi. */
 vi.mock(import("./quoteContent"), () => ({
     encryptQuote: (_id: string, content: unknown) => JSON.stringify(content),
     decryptQuote: (_id: string, ciphertext: string) => JSON.parse(ciphertext),
@@ -81,17 +81,17 @@ beforeEach(() => {
     window.history.pushState({}, "", "/");
     /* A piszkozat CSAK titkosítva íródik ki, tehát kulcs nélkül meg sem születne
        (drafts.ts). Élesben a bejelentkezés szerzi meg; itt a mockolt auth miatt
-       kézzel adjuk oda — l. test/draftKey.ts. */
+       kézzel adjuk oda - l. test/draftKey.ts. */
     giveDraftKey();
     handleAxios.mockReset();
     handleAxios.mockImplementation((url, data, then) => {
         if (url === "/quotes/edit") then(axiosResponse(editResponse()));
         else if (url === "/quotes/order") then(axiosResponse(QUOTE_IDS));
-        /* A mentés utáni leaveEditor a /quotes listát tölti — az tömböt vár. (A
+        /* A mentés utáni leaveEditor a /quotes listát tölti - az tömböt vár. (A
            korábbi szerző-javaslat /quotes/authors az E2EE-vel megszűnt.) */
         else if (url === "/quotes") then(axiosResponse([]));
         /* Ami marad, az az ÍRÁS-műveletek (create/update/delete) válasza: azokból
-           a kód csak a státuszt nézi, törzset nem olvas — ezért marad a `{}`. */
+           a kód csak a státuszt nézi, törzset nem olvas - ezért marad a `{}`. */
         else then(axiosResponse({}));
         return Promise.resolve();
     });
@@ -104,7 +104,7 @@ afterEach(() => {
 const quoteField = () => screen.getByPlaceholderText("Idézet szövege");
 
 /* A SORSZÁM-léptető gombja. Az idézet-szerkesztőben KÉT léptető van (sorszám és
-   betűméret), ugyanazokkal az ikonokkal — ezért a gombot a sorszám-kijelző saját
+   betűméret), ugyanazokkal az ikonokkal - ezért a gombot a sorszám-kijelző saját
    konténeréből vesszük, nem az első találatot a lapról. */
 const orderStepperButton = (direction: "plus" | "dash"): SVGSVGElement => {
     const container = requireElement('[data-tooltip-id="order-tooltip"]', HTMLElement).parentElement;
@@ -113,7 +113,7 @@ const orderStepperButton = (direction: "plus" | "dash"): SVGSVGElement => {
     return button;
 };
 
-describe("QuoteSave — create", () => {
+describe("QuoteSave - create", () => {
     it("idézet mentése a /quotes/create-et hívja a szöveggel, szerzővel, alap hellyel és betűmérettel", async () => {
         window.history.pushState({}, "", "/quotes/create");
         renderRoutes();
@@ -124,13 +124,13 @@ describe("QuoteSave — create", () => {
         handleAxios.mockClear();
         await userEvent.click(screen.getByRole("button", {name: "Mentés"}));
 
-        // A léptető alapból 1 (a lista eleje), pontosan a to-do mintájára — az új
+        // A léptető alapból 1 (a lista eleje), pontosan a to-do mintájára - az új
         // idézet az első elé kerül, hacsak a felhasználó nem lépteti lejjebb. A fontSize
         // alapból 155 (a Szerző-mező mérete), a "Betűméret"-stepperrel állítható.
         await waitFor(() => {
             const call = handleAxios.mock.calls.find((c) => c[0] === "/quotes/create");
             /* A nyílt mezők (id, a kért hely) a payloadon; a tartalom a titkosított
-               borítékban. Sorszámot a kliens nem küld — azt a szerver számolja. */
+               borítékban. Sorszámot a kliens nem küld - azt a szerver számolja. */
             expect(call?.[1]).toMatchObject({after: null, before: "q-1"});
             expect(call?.[1]).not.toHaveProperty("order");
             expect(decodeCiphertext(call?.[1])).toMatchObject({quote: "Új idézet", author: "Én", fontSize: 155});
@@ -165,13 +165,13 @@ describe("QuoteSave — create", () => {
         await userEvent.keyboard("{Control>}b{/Control}");
         await waitFor(() => expect(field).toHaveValue("**szép**"));
 
-        // A kijelölés a "szép"-en maradt (a ** kívül) — újabb Ctrl+B leveszi.
+        // A kijelölés a "szép"-en maradt (a ** kívül) - újabb Ctrl+B leveszi.
         await userEvent.keyboard("{Control>}b{/Control}");
         await waitFor(() => expect(field).toHaveValue("szép"));
     });
 
     /* A Mentés gomb a to-do mintájára addig TILTOTT, amíg a kötelező mező (az
-       idézet szövege) üres — a szerző opcionális, az nem oldja fel. Az üres
+       idézet szövege) üres - a szerző opcionális, az nem oldja fel. Az üres
        űrlapról tehát nem a Mentés visz ki (mint a to-dónál sem), hanem a logó
        vagy a Vissza gomb. */
     it("üres idézetnél a Mentés TILTOTT, a szerző beírása nem oldja fel", async () => {
@@ -199,7 +199,7 @@ describe("QuoteSave — create", () => {
     });
 });
 
-describe("QuoteSave — update", () => {
+describe("QuoteSave - update", () => {
     it("betölti a szerkesztendő idézetet a /quotes/edit-ről", async () => {
         window.history.pushState({}, "", "/quotes/update/q-1");
         renderRoutes();
@@ -257,7 +257,7 @@ describe("QuoteSave — update", () => {
             fireEvent.change(requireElement("#quoteField", HTMLTextAreaElement), {target: {value: "Módosítva."}});
             handleAxios.mockClear();
 
-            // 9 perc tétlenség, egy billentyű, majd újabb 9 perc — összesen 18 perc, de
+            // 9 perc tétlenség, egy billentyű, majd újabb 9 perc - összesen 18 perc, de
             // tétlenül csak 9 → NEM autosave-el, és bent maradunk a szerkesztőben.
             await act(async () => { await vi.advanceTimersByTimeAsync(9 * 60 * 1000); });
             await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown")); });
@@ -297,17 +297,17 @@ describe("QuoteSave — update", () => {
     });
 });
 
-/* A BETÖLTÉS HIBAÁGA — a SZERVER VÁLASZA dönt, nem a hiba puszta ténye.
+/* A BETÖLTÉS HIBAÁGA - a SZERVER VÁLASZA dönt, nem a hiba puszta ténye.
 
    A to-do szerkesztőjének AZONOS blokkja (Todos/save.test.tsx) a részletes
    indoklás helye; itt azért áll meg a saját párja, mert a két szerkesztő
    viselkedése nem csúszhat szét némán. A backend szabálya is azonos: a
    readForEdit.js 403-at ad a nem létező ÉS az idegen idézetre egyaránt, 500-at a
-   saját hibájára — a hálózati hibának pedig egyáltalán nincs státusza.
+   saját hibájára - a hálózati hibának pedig egyáltalán nincs státusza.
 
    A tétel: a kinavigálás azt ÁLLÍTJA, hogy nincs mit szerkeszteni. Ezt csak a
    403-ból tudjuk; minden másra maradunk és újrapróbálást kínálunk. */
-describe("QuoteSave — az idézet betöltése elbukik", () => {
+describe("QuoteSave - az idézet betöltése elbukik", () => {
     const failQuoteLoad = (error: unknown) =>
         handleAxios.mockImplementation((url, data, then, catchError) => {
             if (url === "/quotes/edit") catchError(error);
@@ -378,11 +378,11 @@ describe("QuoteSave — az idézet betöltése elbukik", () => {
 });
 
 /* A szerkesztő ELHAGYÁSA (logóra kattintás, Vissza gomb, bármely navigáció) a
-   szerkesztő leválását (unmount) jelenti — ilyenkor ugyanaz a mentés fusson le, mint
+   szerkesztő leválását (unmount) jelenti - ilyenkor ugyanaz a mentés fusson le, mint
    a Mentés/Escape-nél, csak navigáció nélkül. A leválást a teszt az unmount()-tal
    modellezi. A legfontosabb a NEGATÍV eset: a Mentés utáni leválás ne mentsen újra
    (create-nél nehogy DUPLÁN hozzon létre). */
-describe("QuoteSave — mentés leváláskor (logó/Vissza/navigáció)", () => {
+describe("QuoteSave - mentés leváláskor (logó/Vissza/navigáció)", () => {
     it("módosított idézet a szerkesztő leválásakor (unmount) mentődik", async () => {
         window.history.pushState({}, "", "/quotes/update/q-1");
         const view = renderRoutes();
@@ -416,7 +416,7 @@ describe("QuoteSave — mentés leváláskor (logó/Vissza/navigáció)", () => 
         await userEvent.type(quoteField(), "Új idézet");
         handleAxios.mockClear();
         await userEvent.click(screen.getByRole("button", {name: "Mentés"}));
-        // A Mentés ment (create), majd a /quotes-ra navigál — a szerkesztő leválik.
+        // A Mentés ment (create), majd a /quotes-ra navigál - a szerkesztő leválik.
         await waitFor(() => expect(handleAxios.mock.calls.some((c) => c[0] === "/quotes/create")).toBe(true));
         view.unmount();
 
@@ -430,9 +430,9 @@ describe("QuoteSave — mentés leváláskor (logó/Vissza/navigáció)", () => 
    visszalépést (proceed); érvénytelennél a helyén marad (reset). A böngésző Vissza
    gombját a teszt a window.history.back()-kal modellezi (a data router popstate-re
    ugyanazt az utat futtatja). */
-describe("QuoteSave — Vissza gomb (böngésző POP) a blockeren át", () => {
+describe("QuoteSave - Vissza gomb (böngésző POP) a blockeren át", () => {
     it("érvényes módosítást MENT, majd visszaenged az előző oldalra", async () => {
-        // Előzmény: a lista, majd a szerkesztő — így van hová visszalépni.
+        // Előzmény: a lista, majd a szerkesztő - így van hová visszalépni.
         window.history.pushState({}, "", "/quotes");
         window.history.pushState({}, "", "/quotes/update/q-1");
         renderRoutes();
@@ -468,7 +468,7 @@ describe("QuoteSave — Vissza gomb (böngésző POP) a blockeren át", () => {
    ellenőrzés+mentést fut: érvénytelennél MARAD a szerkesztőben (nem enged a listára),
    érvényesnél MENT, majd a mentés BEFEJEZŐDÉSE UTÁN navigál (friss lista). A logó
    felirata az aktuális szekció ("Quotes"). */
-describe("QuoteSave — logóra kattintás a szerkesztőben (ellenőrzés + mentés)", () => {
+describe("QuoteSave - logóra kattintás a szerkesztőben (ellenőrzés + mentés)", () => {
     it("ÉRVÉNYTELEN idézettel a logó NEM enged a listára, és nem ment", async () => {
         window.history.pushState({}, "", "/quotes/create");
         renderRoutes();
@@ -497,21 +497,21 @@ describe("QuoteSave — logóra kattintás a szerkesztőben (ellenőrzés + ment
     });
 });
 
-/* VERSENYHELYZET a betöltő effektben — a save.tsx `active` zászlójának őre, a to-do
+/* VERSENYHELYZET a betöltő effektben - a save.tsx `active` zászlójának őre, a to-do
    szerkesztőjének tesztjével azonos felállásban (Todos/save.test.tsx). A
    /quotes/update/:id route-on a szerkesztő NEM mountol újra, ha csak az :id
    változik (a route key="quote-update" mindkét címen ugyanaz), tehát az effekt fut
    le megint. A két betöltés válasza fordított sorrendben is visszaérhet, és a
    LEJÁRT kérés callbackje felülírhatná a friss mezőket ÉS a `loaded` pillanatképet
-   is — az utóbbi a súlyosabb: a "változott-e?" ellenőrzés attól kezdve a MÁSIK
+   is - az utóbbi a súlyosabb: a "változott-e?" ellenőrzés attól kezdve a MÁSIK
    idézethez hasonlítana. Néma hiba: semmi nem dob, a szerkesztő kitöltve áll, csak
    nem azzal, amit megnyitottunk.
 
    Amit ez a három teszt rögzít: a betöltés sikeres és hibás ága, és az azonosító-
    lista visszahívásáé. (A lista régi elődjének, a /last/order-nek nem volt tesztje: a
    két válasza ugyanabból a listahosszból jött. A lista viszont a mentéskori
-   szomszédokat is adja — a lejárt felülírása ma már valódi kárt okozhatna.) */
-describe("QuoteSave — versenyhelyzet a betöltésben", () => {
+   szomszédokat is adja - a lejárt felülírása ma már valódi kárt okozhatna.) */
+describe("QuoteSave - versenyhelyzet a betöltésben", () => {
     /* A /quotes/edit hívások callbackjeit összegyűjti ahelyett, hogy válaszolna; a
        többi végpont marad automatikus, különben a szerkesztő a betöltőn ragadna. */
     const capturePendingLoads = () => {
@@ -551,7 +551,7 @@ describe("QuoteSave — versenyhelyzet a betöltésben", () => {
 
         // Előbb a FRISS (q-1) válasza érkezik meg, és csak utána a lejárt q-2-é.
         act(() => at(pending, 1).then(axiosResponse(editResponse({quote: "A friss idézet."}))));
-        // A lejárt (q-2) válasza más tartalommal — ez NEM írhatja felül a frisset.
+        // A lejárt (q-2) válasza más tartalommal - ez NEM írhatja felül a frisset.
         act(() => at(pending, 0).then(axiosResponse(
             editResponse({quote: "A lejárt idézet.", author: "Másvalaki"}))));
 
@@ -569,7 +569,7 @@ describe("QuoteSave — versenyhelyzet a betöltésben", () => {
 
         act(() => at(pending, 1).then(axiosResponse(editResponse({quote: "A friss idézet."}))));
         await waitFor(() => expect(quoteField()).toHaveValue("A friss idézet."));
-        /* A lejárt kérés elszáll (idegen vagy közben törölt idézet: 403) — az ő
+        /* A lejárt kérés elszáll (idegen vagy közben törölt idézet: 403) - az ő
            hiba-ága a listára navigálna. Ez az az eset, amit a save.tsx komment a
            "leválás" alatt ír le: törlés után dupla, félrevezető navigáció lenne. */
         act(() => staleError({response: {status: 403}}));
@@ -612,10 +612,10 @@ describe("QuoteSave — versenyhelyzet a betöltésben", () => {
     });
 });
 
-/* A LÉPTETŐ MINT ÁTHELYEZÉS — a to-do szerkesztőjének azonos blokkja szerint
+/* A LÉPTETŐ MINT ÁTHELYEZÉS - a to-do szerkesztőjének azonos blokkja szerint
    (Todos/save.test.tsx): a léptető a LÁTHATÓ POZÍCIÓT mutatja, a mentés a két szomszédot
    küldi, és változatlan pozíciónál helyet sem kér. */
-describe("QuoteSave — a léptető helyet kér, nem sorszámot", () => {
+describe("QuoteSave - a léptető helyet kér, nem sorszámot", () => {
     const orderValue = () => requireElement('[data-tooltip-id="order-tooltip"]', HTMLElement).textContent;
     const stepTo = async (direction: "plus" | "dash", target: string) => {
         const button = orderStepperButton(direction);
@@ -644,7 +644,7 @@ describe("QuoteSave — a léptető helyet kér, nem sorszámot", () => {
         await waitFor(() => expect(sentBody("/quotes/create")).toMatchObject({after: "q-3", before: null}));
     });
 
-    it("ha a szerkesztett idézet NINCS a rendezett listában, az betöltési hiba — nem „1. hely”", async () => {
+    it("ha a szerkesztett idézet NINCS a rendezett listában, az betöltési hiba - nem „1. hely”", async () => {
         handleAxios.mockImplementation((url, data, then) => {
             if (url === "/quotes/edit") then(axiosResponse(editResponse()));
             else if (url === "/quotes/order") then(axiosResponse(["q-2", "q-3"]));
@@ -685,7 +685,7 @@ describe("QuoteSave — a léptető helyet kér, nem sorszámot", () => {
     });
 });
 
-/* A PISZKOZAT — a néma adatvesztés ellen (2026-08-18).
+/* A PISZKOZAT - a néma adatvesztés ellen (2026-08-18).
 
    A leváláskori mentés (kijelentkezés) a legkockázatosabb út: a képernyő épp
    megszűnik, tehát ha a kérés elbukik, NINCS kinek szólni, és a beírt szöveg
@@ -693,9 +693,9 @@ describe("QuoteSave — a léptető helyet kér, nem sorszámot", () => {
    szerkesztő legközelebbi megnyitásakor felajánlunk.
 
    A tesztek a VALÓDI localStorage-ot használják (a jsdom ad ilyet), és minden
-   eset után ürítik — a piszkozat modul-szintű állapotot nem tart, a tároló
+   eset után ürítik - a piszkozat modul-szintű állapotot nem tart, a tároló
    viszont igen. */
-describe("QuoteSave — piszkozat sikertelen mentés után", () => {
+describe("QuoteSave - piszkozat sikertelen mentés után", () => {
     const DRAFT_KEY = "notes-draft:quotes:q-1";
     const failSave = () => handleAxios.mockImplementation((url, data, then, catchError) => {
         if (url === "/quotes/update" || url === "/quotes/create") catchError(new Error("Network Error"));
@@ -715,7 +715,7 @@ describe("QuoteSave — piszkozat sikertelen mentés után", () => {
 
         failSave();
         /* A PISZKOZAT CSAK A HÁROM PRÓBA UTÁN születik meg (saveRetry.ts: 1 s,
-           majd 3 s várakozás). Az órát ezért előretekerjük — valódi várakozás
+           majd 3 s várakozás). Az órát ezért előretekerjük - valódi várakozás
            négy másodpercig lassú lenne, és a gép terhelésétől függene. */
         vi.useFakeTimers();
         view.unmount();
@@ -724,7 +724,7 @@ describe("QuoteSave — piszkozat sikertelen mentés után", () => {
 
         /* A TARTALMAT kérdezzük, nem a nyers tárolt értéket: az titkosítva fekszik
            ott (drafts.ts). Hogy a lemezen tényleg olvashatatlan, azt a
-           drafts.test.ts vizsgálja — ott az a tárgy, itt az, hogy MI került bele. */
+           drafts.test.ts vizsgálja - ott az a tárgy, itt az, hogy MI került bele. */
         expect(readStoredDraft(DRAFT_KEY)).toMatchObject({payload: {quote: "Az élet szép. Tényleg."}});
     });
 
@@ -740,7 +740,7 @@ describe("QuoteSave — piszkozat sikertelen mentés után", () => {
         await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
         vi.useRealTimers();
 
-        /* A `base` a BETÖLTÉSKORI szerver-állapot — ehhez képest dől el a
+        /* A `base` a BETÖLTÉSKORI szerver-állapot - ehhez képest dől el a
            legközelebbi megnyitáskor, hogy a piszkozat magától visszaállhat-e. */
         expect(readStoredDraft(DRAFT_KEY)).toMatchObject({base: {quote: "Az élet szép."}});
     });
@@ -763,7 +763,7 @@ describe("QuoteSave — piszkozat sikertelen mentés után", () => {
 
     it("SIKERES mentés TÖRLI a korábbi piszkozatot", async () => {
         /* A kiinduló helyzet: egy korábbi bukás piszkozatot hagyott. A felhasználó
-           most újranyitja, dolgozik, és a mentés SIKERÜL — innentől a szerveren van
+           most újranyitja, dolgozik, és a mentés SIKERÜL - innentől a szerveren van
            a friss tartalom. Ha a régi piszkozat bent maradna, a következő
            megnyitáskor egy ELAVULT szöveget ajánlanánk fel, ami felülírná a
            frissebb, mentett változatot. */
@@ -797,10 +797,10 @@ describe("QuoteSave — piszkozat sikertelen mentés után", () => {
 /* AZ ÚJRAPRÓBÁLÁS A PISZKOZAT ELŐTT (2026-08-19).
 
    A háttérben futó mentés bukása nagyrészt MÚLÓ ok miatt történik. Ilyenkor a
-   helyes válasz még egy próba — a piszkozat csak akkor kerüljön elő, ha tényleg
+   helyes válasz még egy próba - a piszkozat csak akkor kerüljön elő, ha tényleg
    nincs kapcsolat. E nélkül a felhasználó minden wifi-zökkenő után egy felajánlott
    piszkozattal találkozna, ami zaj, nem segítség. */
-describe("QuoteSave — a leváláskori mentés újrapróbál", () => {
+describe("QuoteSave - a leváláskori mentés újrapróbál", () => {
     const DRAFT_KEY = "notes-draft:quotes:q-1";
 
     afterEach(() => localStorage.clear());
@@ -835,9 +835,9 @@ describe("QuoteSave — a leváláskori mentés újrapróbál", () => {
 
    Eddig a kijelentkezés azonnal törölte a tokent, a szerkesztő azonnal levált, és
    a mentése a háttérben, a leválás pillanatában indult el. Most ugyanaz a szabály
-   érvényes rá, mint a navigációra: előbb a mentés, aztán a kilépés — így a kérés
+   érvényes rá, mint a navigációra: előbb a mentés, aztán a kilépés - így a kérés
    még a teljes jogú munkamenetben fut le, és a piszkozatra ritkábban van szükség. */
-describe("QuoteSave — kijelentkezéskor előbb ment", () => {
+describe("QuoteSave - kijelentkezéskor előbb ment", () => {
     afterEach(() => localStorage.clear());
 
     it("a kijelentkezés BEVÁRJA a mentést (a token törlése előtt fut le)", async () => {
@@ -861,16 +861,16 @@ describe("QuoteSave — kijelentkezéskor előbb ment", () => {
     });
 });
 
-/* A PISZKOZAT MAGÁTÓL VISSZAÁLL — ha nincs mivel ütköznie (2026-08-19).
+/* A PISZKOZAT MAGÁTÓL VISSZAÁLL - ha nincs mivel ütköznie (2026-08-19).
 
    A user kérése: ne kelljen a felhasználónak döntenie, ha nincs miről. A
-   feltétel: a szerveren azóta SEMMI nem változott, hogy a piszkozat készült — ezt
+   feltétel: a szerveren azóta SEMMI nem változott, hogy a piszkozat készült - ezt
    a piszkozatban őrzött `base` (a betöltéskori szerver-állapot) és a most
    betöltött állapot összevetése dönti el.
 
    Ha viszont eltér (másik eszközön módosították), marad a felajánlás: ott
    emberi döntés kell, mert két érvényes változat van. */
-describe("QuoteSave — a piszkozat magától visszaáll", () => {
+describe("QuoteSave - a piszkozat magától visszaáll", () => {
     const DRAFT_KEY = "notes-draft:quotes:q-1";
     const SERVER = {quote: "Az élet szép.", author: "Valaki", order: 1, fontSize: 155};
 
@@ -893,7 +893,7 @@ describe("QuoteSave — a piszkozat magától visszaáll", () => {
     });
 
     it("ha a szerver MÁR A PISZKOZAT tartalmát mutatja, nincs mit visszaállítani", async () => {
-        /* A mentés valójában átment, csak a válasz veszett el — ezért hittük
+        /* A mentés valójában átment, csak a válasz veszett el - ezért hittük
            bukásnak, és ezért készült piszkozat. A szerveren már a mi szövegünk
            van: a visszaállítás ugyanazt írná be, a piszkozat pedig okafogyott. */
         localStorage.setItem(DRAFT_KEY, JSON.stringify({
@@ -910,7 +910,7 @@ describe("QuoteSave — a piszkozat magától visszaáll", () => {
     });
 
     it("ha a szerveren KÖZBEN változott valami, a SZERVER nyer, a piszkozat elvész", async () => {
-        /* A `base` egy RÉGEBBI szerver-állapotot őriz, mint amit most kaptunk —
+        /* A `base` egy RÉGEBBI szerver-állapotot őriz, mint amit most kaptunk -
            tehát más eszközön MENTETTEK azóta. A user döntése: a tudatosan
            elvégzett, mentett módosítás többet ér, mint egy el nem mentett szöveg.
            Kérdés sincs, és a piszkozat sem marad ott kísérteni. */
@@ -928,13 +928,13 @@ describe("QuoteSave — a piszkozat magától visszaáll", () => {
     });
 });
 
-/* A LAP BEZÁRÁSA — itt a mentésre már nincs idő (2026-08-19).
+/* A LAP BEZÁRÁSA - itt a mentésre már nincs idő (2026-08-19).
 
    A böngésző a lap eltűnésekor eldobja a függő kéréseket: az újrapróbálás
    második-harmadik köre biztosan nem fut le. Ezért a `beforeunload` nem mentést
-   indít, hanem AZONNAL kiírja a piszkozatot — az localStorage-írás, tehát
+   indít, hanem AZONNAL kiírja a piszkozatot - az localStorage-írás, tehát
    szinkron, még a bezárás előtt megtörténik. */
-describe("QuoteSave — a lap bezárása", () => {
+describe("QuoteSave - a lap bezárása", () => {
     const DRAFT_KEY = "notes-draft:quotes:q-1";
 
     afterEach(() => localStorage.clear());
@@ -964,7 +964,7 @@ describe("QuoteSave — a lap bezárása", () => {
     });
 });
 
-/* MENTÉS KÖZBEN A SZERKESZTŐ NEM HAGYHATÓ EL — az idézet-szerkesztő oldala.
+/* MENTÉS KÖZBEN A SZERKESZTŐ NEM HAGYHATÓ EL - az idézet-szerkesztő oldala.
 
    A mechanizmus és az indoklás a to-do szerkesztőjével AZONOS (l.
    Todos/save.test.tsx ugyanezt a blokkot): a `savingRef` tart bent, amíg a kérés
@@ -975,7 +975,7 @@ describe("QuoteSave — a lap bezárása", () => {
 /* A LÁNCRA VÁRÁS TÜRELME. Az alábbi próbák nem egy renderre várnak, hanem egy
    TÖBB LÉPÉSES LÁNCRA: kattintás → űrlap-beküldés → navigáció → a blocker
    közbelép → effekt → mentés-állapot → újrarajzolás. A `waitFor` alapértelmezett
-   EGY másodperce ehhez terhelt gépen kevés — 2026-08-21-én ez a tesztsor
+   EGY másodperce ehhez terhelt gépen kevés - 2026-08-21-én ez a tesztsor
    pontosan így bukott el kétszer, miközben a Pi négy magján párhuzamos
    commit-ellenőrzés futott (izoláltan 45/45 zöld).
 
@@ -984,7 +984,7 @@ describe("QuoteSave — a lap bezárása", () => {
    terheltsége dönti el, zöld-e a tesztsor. */
 const CHAIN = {timeout: 5000};
 
-describe("QuoteSave — mentés közben nem lehet elhagyni a szerkesztőt", () => {
+describe("QuoteSave - mentés közben nem lehet elhagyni a szerkesztőt", () => {
     const pendingSave = () => {
         const pending: Array<{ok: () => void; fail: () => void}> = [];
         handleAxios.mockImplementation((url, data, then, catchError) => {
@@ -1030,7 +1030,7 @@ describe("QuoteSave — mentés közben nem lehet elhagyni a szerkesztőt", () =
         /* EZ A TESZT MÉRI A `savingRef`-ET (a fenti logós nem): amíg az űrlap eltér
            a szerverétől, a shouldBlock a dirty jelző miatt amúgy is blokkolna. Itt a
            felhasználó a mentés MEGINDÍTÁSA UTÁN visszaírja az eredeti szöveget,
-           tehát az űrlap újra érintetlennek látszik — pedig a kérés úton van.
+           tehát az űrlap újra érintetlennek látszik - pedig a kérés úton van.
            A to-do oldalán a mutáció-próba pontosan ezt a rést mutatta meg. */
         const pending = pendingSave();
         await openAndEdit();
@@ -1100,11 +1100,11 @@ describe("QuoteSave — mentés közben nem lehet elhagyni a szerkesztőt", () =
     });
 });
 
-/* A VISSZATÖLTÖTT PISZKOZATOT MENTENI IS LEHET — l. a Todos/save.test.tsx azonos
+/* A VISSZATÖLTÖTT PISZKOZATOT MENTENI IS LEHET - l. a Todos/save.test.tsx azonos
    blokkját az indoklásért. Create-nél nincs szerver-betöltés, ami az idézet
    érvényesség-jelzőjét igazra állítaná, a piszkozat pedig programból tölti ki a
    mezőt: a jelző nélkül a Mentés a kitöltött mező fölé írt hibabuborékot. */
-describe("QuoteSave — a visszatöltött create-piszkozat menthető", () => {
+describe("QuoteSave - a visszatöltött create-piszkozat menthető", () => {
     afterEach(() => localStorage.clear());
 
     it("érintetlen visszatöltés után a Mentés MENT, nem hibabuborékot ad", async () => {
@@ -1124,18 +1124,18 @@ describe("QuoteSave — a visszatöltött create-piszkozat menthető", () => {
     });
 });
 
-/* A PISZKOZAT-KULCS KAPUJA — a szerkesztő csak védett munkához nyílik meg.
+/* A PISZKOZAT-KULCS KAPUJA - a szerkesztő csak védett munkához nyílik meg.
 
    MIÉRT KAPU, ÉS NEM FIGYELMEZTETÉS: kulcs nélkül nincs piszkozat (drafts.ts),
    tehát egy elbukott mentés után a beírt szöveg SEHOL nem létezne. És a kulcs-
-   lekérés pontosan akkor bukik el, amikor a mentés is el fog — ugyanaz a
+   lekérés pontosan akkor bukik el, amikor a mentés is el fog - ugyanaz a
    hálózat, ugyanaz a szerver. A "van szövegem, de nincs másolata" állapot ezért
    nem üzenetet kap, hanem nem jön létre.
 
    A GLOBÁLIS beforeEach ad kulcsot (l. test/draftKey.ts), ezért ezek a tesztek
-   előbb ELVESZIK — pont az az állapot érdekes, ami akkor van, amikor a lekérés
+   előbb ELVESZIK - pont az az állapot érdekes, ami akkor van, amikor a lekérés
    még nem ért be, vagy elbukott. */
-describe("QuoteSave — a piszkozat-kulcs kapuja", () => {
+describe("QuoteSave - a piszkozat-kulcs kapuja", () => {
     it("kulcs nélkül NEM nyílik meg a szerkesztő, a kulcs megérkezésekor viszont igen", async () => {
         clearDraftKey();
         window.history.pushState({}, "", "/quotes/update/q-1");
@@ -1150,10 +1150,10 @@ describe("QuoteSave — a piszkozat-kulcs kapuja", () => {
         await waitFor(() => expect(quoteField()).toHaveValue("Az élet szép."), CHAIN);
     });
 
-    it("ha a kulcs nem szerezhető meg, a hibakártya jön — és az újrapróbálás megnyitja", async () => {
+    it("ha a kulcs nem szerezhető meg, a hibakártya jön - és az újrapróbálás megnyitja", async () => {
         /* A SORREND A VALÓSÁGOT KÖVETI: a szerkesztő megnyílik (karika), a
            kulcs-lekérés fut, és csak AZUTÁN derül ki, hogy nem sikerül. A kapu
-           ugyanis megnyitáskor magától újrapróbál — ha a bukást a render ELÉ
+           ugyanis megnyitáskor magától újrapróbál - ha a bukást a render ELÉ
            tennénk, azt az első próbálkozás azonnal törölné, és a teszt egy soha
            be nem következő állapotot várna. (Az első változatom pont ezen
            bukott el.) */
@@ -1167,7 +1167,7 @@ describe("QuoteSave — a piszkozat-kulcs kapuja", () => {
         expect(screen.queryByPlaceholderText("Idézet szövege")).not.toBeInTheDocument();
 
         /* A gomb a kulcs-lekérést is újraindítja. Itt nincs valódi hálózat (a
-           handleAxios mockolt, a kulcsot az app a saját útján kapná) — a
+           handleAxios mockolt, a kulcsot az app a saját útján kapná) - a
            lényeg, hogy a hibaállapotból KIVEZET, és amint a kulcs megvan, a
            szerkesztő megnyílik. */
         await userEvent.click(screen.getByRole("button", {name: "Adatok ismételt lekérése"}));
@@ -1178,11 +1178,11 @@ describe("QuoteSave — a piszkozat-kulcs kapuja", () => {
 
     it("KÉSVE érkező kulcs mellett is VISSZATÖLTI a piszkozatot", async () => {
         /* A LEGALATTOMOSABB ESET, és a titkosítás hozta magával. A szerkesztő a
-           piszkozatot a LEGELSŐ renderben olvassa ki (lusta kezdőérték) — a
+           piszkozatot a LEGELSŐ renderben olvassa ki (lusta kezdőérték) - a
            kulcs viszont csak egy kérésnyivel később érkezik meg (mérve: 61 ms
            medián). Ha a komponens belseje már a kulcs ELŐTT lefut, a piszkozat
            "nincs"-nek látszik, és a szerkesztő a szerver tartalmát mutatja:
-           a mentetlen munka némán elvész — pontosan az, amiért az egész
+           a mentetlen munka némán elvész - pontosan az, amiért az egész
            mechanizmus van.
 
            Ezért a kapu nem a renderben, hanem a komponens ELŐTT áll: a
@@ -1199,10 +1199,10 @@ describe("QuoteSave — a piszkozat-kulcs kapuja", () => {
         await waitFor(() => expect(quoteField()).toHaveValue("A mentetlen szövegem"), CHAIN);
     });
 
-    it("ÍRHATATLAN tároló mellett a szerkesztő használható — csak a piszkozat esik ki", async () => {
+    it("ÍRHATATLAN tároló mellett a szerkesztő használható - csak a piszkozat esik ki", async () => {
         /* A MENTÉSHEZ NEM KELL localStorage: az csak egy EXTRA réteg (a
            piszkozat). Volt egy változat, ami a tároló írhatóságát is a kapu
-           feltételévé tette — privát ablakban vagy tele kvótánál elvette volna
+           feltételévé tette - privát ablakban vagy tele kvótánál elvette volna
            magát a szerkesztést is. Aránytalan: a felhasználó ilyenkor is tud
            dolgozni és menteni, csak a háló hiányzik alóla. */
         const setItem = vi.spyOn(Storage.prototype, "setItem")
@@ -1223,7 +1223,7 @@ describe("QuoteSave — a piszkozat-kulcs kapuja", () => {
 
 /* A BÖNGÉSZŐ NE MENTSE EL és ne adja tovább a beírt szöveget (privateFields.ts): a Chrome a
    munkamenet-fájlba nyíltan írná a mezőket (mérve), Androidon pedig a billentyűzet javasolna. */
-describe("QuoteSave — a beírt szöveg a szerkesztőben marad", () => {
+describe("QuoteSave - a beírt szöveg a szerkesztőben marad", () => {
     it("a form és minden szövegmező kikapcsolja a böngésző mentéseit és a billentyűzet-javaslatokat", async () => {
         window.history.pushState({}, "", "/quotes/create");
         renderRoutes();

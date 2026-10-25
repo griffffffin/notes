@@ -6,14 +6,14 @@ import {logDev} from "../log";
    (üres képernyős) összeomlás helyett kiírja őket.
 
    Osztálykomponens, mert a React ezt a képességet (componentDidCatch) máig
-   csak osztályon kínálja — hookos megfelelője nincs.
+   csak osztályon kínálja - hookos megfelelője nincs.
 
    A stílusok SZÁNDÉKOSAN inline-ok, nem a téma osztályai: a hibaképernyő akkor
    is működjön, ha épp a ThemeProvider (vagy a CSS) az, ami elromlott. Egy
    hibakezelőnek nem lehetnek függőségei.
 
    Fejlesztésben megmutatja a hibaüzenetet és a komponens-hívási láncot;
-   élesben csak barátságos üzenetet — a részletek a konzolba mennek. */
+   élesben csak barátságos üzenetet - a részletek a konzolba mennek. */
 
 /* Az `as const` nem állítás egy értékről, hanem a literálok megőrzése: enélkül a
    `flexDirection: "column"` sima `string`-gé szürkülne, amit a React
@@ -39,7 +39,7 @@ const styles = {
 } as const;
 
 /* A hibahatár BÁRMIT elkaphat: JavaScriptben nem csak Error-t lehet dobni,
-   ezért az `error` típusa `unknown`. A megjelenítés a `describeError`-ral megy —
+   ezért az `error` típusa `unknown`. A megjelenítés a `describeError`-ral megy -
    az minden értékre működik, míg egy `error.message` `undefined`-ot adna egy
    dobott stringre. */
 type ErrorBoundaryProps = {
@@ -52,7 +52,7 @@ type ErrorBoundaryState = {
 };
 
 /* A HIBA OLVASHATÓ ALAKJA a fejlesztői részletekhez. A `String(error)` egy
-   sima objektumra "[object Object]"-et ad — ami pont akkor mond semmit, amikor a
+   sima objektumra "[object Object]"-et ad - ami pont akkor mond semmit, amikor a
    legjobban kellene. Az `Error` a stack trace-t adja (abban benne van az üzenet
    is), minden másra JSON-t próbálunk, és ha az sem megy (körkörös hivatkozás),
    marad a szöveggé alakítás. */

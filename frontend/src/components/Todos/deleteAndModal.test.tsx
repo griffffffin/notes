@@ -8,8 +8,8 @@ import {requireElement} from "../../test/dom";
 import {axiosResponse} from "../../test/axiosResponse";
 import {at} from "../../test/at";
 
-/* A jsdom nem implementálja a <dialog> showModal()/close() metódusait — a
-   megerősítő modál ezekre épül —, ezért a prototípuson pótoljuk (mint a
+/* A jsdom nem implementálja a <dialog> showModal()/close() metódusait - a
+   megerősítő modál ezekre épül -, ezért a prototípuson pótoljuk (mint a
    modal.test.tsx). Csak az `open` állítását modellezzük; a natív top-layer a
    böngészőé, a teszt a törlés-LOGIKÁT vizsgálja. */
 beforeAll(() => {
@@ -29,7 +29,7 @@ vi.mock(import("../../contexts/auth-context"), () => ({useAuth: () => auth}));
 
    Egy VILLANÁST nem lehet "egy pillanat" vizsgálatával elkapni: mire a teszt a
    DOM-ra néz, a React már túl van rajta. Ezért a modál propjait renderenként
-   FELÍRJUK, és utólag a SOROZATRÓL állítunk — arról, ami sosem fordulhat elő.
+   FELÍRJUK, és utólag a SOROZATRÓL állítunk - arról, ami sosem fordulhat elő.
 
    A pótlék a VALÓDI komponenst rendereli tovább (importOriginal), tehát a fájl
    összes többi tesztje változatlanul a valódi modállal fut: ez jegyzőkönyv, nem
@@ -39,7 +39,7 @@ vi.mock(import("./modal"), async (importOriginal) => {
     const actual = await importOriginal();
     return {
         default: (props: ModalProps) => {
-            /* A LÁTHATÓSÁGOT A `open` ATTRIBÚTUM DÖNTI, NEM AZ `isShow` PROP — és a
+            /* A LÁTHATÓSÁGOT A `open` ATTRIBÚTUM DÖNTI, NEM AZ `isShow` PROP - és a
                kettő EGY RENDERREL EL VAN CSÚSZVA. A dialógust a komponens effektben
                nyitja/zárja (showModal/close), az effekt pedig a render UTÁN fut:
                abban a köztes képkockában a törzs már az új propok szerint van
@@ -109,13 +109,13 @@ describe("Törlés folyamata", () => {
     });
 });
 
-/* A TÖRLÉS HIBAÁGA — az átvizsgálás nyomán (2026-08-18).
+/* A TÖRLÉS HIBAÁGA - az átvizsgálás nyomán (2026-08-18).
 
    Korábban a modal a kattintás pillanatában bezárult, a kérés pedig a háttérben
    elszállhatott: a felhasználó azt látta, hogy semmi nem történik. Két
    következtetés adódott, mindkettő rossz: "elromlott a gomb" vagy "biztos
    töröltem, csak nem frissült". */
-describe("Törlés — sikertelen kérés", () => {
+describe("Törlés - sikertelen kérés", () => {
     const failDelete = () => handleAxios.mockImplementation((url, data, then, catchError) => {
         if (url === "/to-dos/delete") catchError(new Error("Network Error"));
         else then(axiosResponse({}));
@@ -154,15 +154,15 @@ describe("Törlés — sikertelen kérés", () => {
     });
 });
 
-/* AZ ELEM MÁR NINCS MEG (403) — a törlés CÉLJA teljesült.
+/* AZ ELEM MÁR NINCS MEG (403) - a törlés CÉLJA teljesült.
 
    A szerver szándékosan nem különbözteti meg a nem létező elemet az idegentől
    (backend/src/ownership.js: mindkettő 403), hogy ne áruljon el semmit egy
    azonosítóról. A szerkesztőt viszont csak a saját elemeidre lehet megnyitni,
    tehát ez a válasz a gyakorlatban azt jelenti: az elem időközben megszűnt (pl.
    másik eszközön törölted). Hibát írni és Törlés gombot kínálni félrevezető
-   lenne — a következő próbálkozás is 403-at kapna. */
-describe("Törlés — az elem már nincs meg", () => {
+   lenne - a következő próbálkozás is 403-at kapna. */
+describe("Törlés - az elem már nincs meg", () => {
     it("403-nál a listára navigál, hibaüzenet nélkül", async () => {
         handleAxios.mockImplementation((url, data, then, catchError) => {
             if (url === "/to-dos/delete") catchError({response: {status: 403, data: "Nincs jogosultságod."}});
@@ -185,17 +185,17 @@ describe("Törlés — az elem már nincs meg", () => {
    Bejelentett hiba (2026-08-20): a "Törlés…" után egy pillanatra megjelent a
    bezáró X és a "Biztosan törlöd?" kérdés, mielőtt a lista betöltött volna. Az ok
    nem a modálban volt, hanem a sorrendben: a siker ágán ELŐBB állítottuk vissza a
-   "folyamatban" jelzőt, és csak UTÁNA zártuk a dialógust és navigáltunk — a React
+   "folyamatban" jelzőt, és csak UTÁNA zártuk a dialógust és navigáltunk - a React
    pedig a kettő között kirajzolta a teljes, kérdéses dialógust.
 
    Amit itt kimondunk, az egy TILTOTT ÁLLAPOT: nyitott dialógus úgy, hogy a törlés
-   már nincs folyamatban — a megerősítés megtörténte UTÁN. Ez a sorozatról szóló
+   már nincs folyamatban - a megerősítés megtörténte UTÁN. Ez a sorozatról szóló
    állítás akkor is fog, ha a villanás egyetlen képkockányi. */
-describe("Törlés — a kérdés nem villanhat vissza a siker után", () => {
+describe("Törlés - a kérdés nem villanhat vissza a siker után", () => {
     it("a megerősítés után a modál SOHA nem renderelődik nyitva, törlés nélkül", async () => {
         /* A VÁLASZT VISSZATARTJUK. Azonnali válasznál a React egyetlen renderbe
            vonná össze a "folyamatban" és a "kész" állapotot, tehát a villanás elő
-           sem állhatna — a teszt zöld lenne, de semmit nem mérne. (Az első
+           sem állhatna - a teszt zöld lenne, de semmit nem mérne. (Az első
            változata pontosan ezen bukott el: a kontroll-állítás leplezte le.)
            Élesben a válaszra várni kell, és a villanás épp abban az ablakban él. */
         const pending: Array<() => void> = [];
@@ -211,7 +211,7 @@ describe("Törlés — a kérdés nem villanhat vissza a siker után", () => {
         const modalBody = requireElement(".modal-body", HTMLElement);
         modalRenders.length = 0;
         await userEvent.click(within(modalBody).getByRole("button", {name: "Törlés"}));
-        // A "Törlés…" állapot itt tényleg kirajzolódik — ez a villanás előzménye.
+        // A "Törlés…" állapot itt tényleg kirajzolódik - ez a villanás előzménye.
         await waitFor(() => expect(screen.getByRole("heading")).toHaveTextContent("Törlés…"));
 
         act(() => at(pending, 0, "függő törlés")());
@@ -222,7 +222,7 @@ describe("Törlés — a kérdés nem villanhat vissza a siker után", () => {
            az a képkocka, amiben a kérdés és az X visszavillan. */
         const forbidden = modalRenders.filter((r) => r.dialogOpen && !r.isDeleting);
         expect(forbidden).toEqual([]);
-        // Kontroll: tényleg volt NYITOTT, "folyamatban" render — különben a fenti üresen is igaz.
+        // Kontroll: tényleg volt NYITOTT, "folyamatban" render - különben a fenti üresen is igaz.
         expect(modalRenders.some((r) => r.dialogOpen && r.isDeleting)).toBe(true);
     });
 });

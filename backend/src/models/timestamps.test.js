@@ -3,13 +3,13 @@
    UPDATEDAT NINCS (E2EE.md 6.3/D7). Korábban minden modellnek kötelező, magától beálló
    `updatedAt`-je volt: a napi mentés ebből döntötte el, volt-e változás. Azóta a mentés a
    felhasználó változás-számlálójából dönt (src/changes.js), a szinkron pedig a dokumentumok
-   változás-jeléből (`seq`, l. models/seq.test.js) — óra nélkül, és úgy, hogy az adatbázis-
+   változás-jeléből (`seq`, l. models/seq.test.js) - óra nélkül, és úgy, hogy az adatbázis-
    dumpból nem olvasható ki, MIKOR szerkesztettek egy elemet, csak az írások egymáshoz képesti
    sorrendje. Ez az őr derived (a modellek mappájából): egy új szekció se hozhassa vissza a
    mezőt, és vele az elemenkénti szerkesztési időt.
 
    A CREATEDAT NEM EGYSÉGES: a to-dónál nyílt, KÖTELEZŐ oszlop, az idézetnél az E2EE-átállással
-   a TITKOSÍTOTT tartalmi blobba költözött (a kliens állítja, l. models/quotes.js) — a szervernek
+   a TITKOSÍTOTT tartalmi blobba költözött (a kliens állítja, l. models/quotes.js) - a szervernek
    nincs is createdAt oszlopa. Ezért a createdAt-ellenőrzés modellenkénti.
 
    A validáció adatbázis NÉLKÜL fut (validateSync), tehát ez a teszt gyors és független a
@@ -30,13 +30,13 @@ test("van legalább két szekció-modell (különben az őr üresen zöldülne)"
 });
 
 for (const [file, Model] of sections) {
-    test(`${file}: nincs updatedAt — az elemenkénti szerkesztési idő nem kerül a tárba`, () => {
+    test(`${file}: nincs updatedAt - az elemenkénti szerkesztési idő nem kerül a tárba`, () => {
         assert.strictEqual(Model.schema.path("updatedAt"), undefined,
-            "updatedAt a sémában: a változás-jel a seq (D7) — az időbélyeg a dumpból a szerkesztés idejét adná ki");
+            "updatedAt a sémában: a változás-jel a seq (D7) - az időbélyeg a dumpból a szerkesztés idejét adná ki");
     });
 }
 
-// A to-do törzse — csak annyi mező, amennyi a séma required-jeit kielégíti.
+// A to-do törzse - csak annyi mező, amennyi a séma required-jeit kielégíti.
 const TODO_BODY = {user: "u1", title: "Cím", category: "otthon", color: "warning", order: 1, percentage: 0, seq: 1};
 
 test("to-do: a createdAt magától beáll, ha nem adjuk meg", () => {

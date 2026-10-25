@@ -3,7 +3,7 @@
    1. SZIVÁRGÁS-KAPU: a mentésbe kerülő rekord PONTOSAN a három beiratkozás-mező, és a
       `password` (hash) meg a `draftKey` (a piszkozat-titok) SOHA nem szivárog bele. Ez a
       szerver-vakság session.test.js-ének a mintája: alakra illesztünk, nem remélünk.
-   2. KÖR B↔F2: a kivett rekord a decrypt-export.js BEMENETE — egy user-dokumentumból
+   2. KÖR B↔F2: a kivett rekord a decrypt-export.js BEMENETE - egy user-dokumentumból
       készült rekord + a JELSZÓ visszaadja a mesterkulcsot. Ez köti B kimenetét F2
       bemenetéhez (kétoldali szerződés); ha a mezőnevek elcsúsznának, ez pirosra váltana. */
 const test = require("node:test");
@@ -16,7 +16,7 @@ const GOLDEN = require("../src/test/goldenVector.fixture");
 // 32 bájt base64 bors-titok a borsozott rekordhoz.
 const TEST_PEPPER = Buffer.alloc(32, 7).toString("base64");
 
-/* Egy TELJES user-dokumentum, a titkokkal EGYÜTT — ezt kapja a napi export a DB-ből
+/* Egy TELJES user-dokumentum, a titkokkal EGYÜTT - ezt kapja a napi export a DB-ből
    (`findById(...).lean()`), és ebből kell a rekordnak KIZÁRÓLAG a három mezőt kivennie.
    A `wrappedMk` itt borsozott ("pepper1…"), ahogy a szerver tárolja. */
 function fullUserDoc(pepperedWrappedMk) {
@@ -25,7 +25,7 @@ function fullUserDoc(pepperedWrappedMk) {
         name: "owner",
         password: "$2b$11$THIS_IS_A_BCRYPT_HASH_NEVER_EXPORT",
         draftKey: "DRAFT_SECRET_NEVER_EXPORT",
-        // Az eszköz-titkok (deviceSecrets.js) — borsozva, de a mentésbe akkor sem valók.
+        // Az eszköz-titkok (deviceSecrets.js) - borsozva, de a mentésbe akkor sem valók.
         deviceSecrets: {["A".repeat(21) + "A"]: {secret: "pepper1.DEVICE_SECRET_NEVER_EXPORT", expiresDay: 20000}},
         tokenVersion: 3,
         wrappedMk: pepperedWrappedMk,
@@ -43,9 +43,9 @@ test("SZIVÁRGÁS-KAPU: a rekord PONTOSAN a három mező, titok nélkül", () =>
     } finally {
         delete process.env.E2EE_PEPPER;
     }
-    // Felső szint: pontosan wrappedMk, kdfSalt, kdf — semmi más.
+    // Felső szint: pontosan wrappedMk, kdfSalt, kdf - semmi más.
     assert.deepStrictEqual(Object.keys(record).sort(), ["kdf", "kdfSalt", "wrappedMk"]);
-    // A kdf: pontosan a négy KDF-paraméter — a becsempészett `secretExtra` kiesik.
+    // A kdf: pontosan a négy KDF-paraméter - a becsempészett `secretExtra` kiesik.
     assert.deepStrictEqual(Object.keys(record.kdf).sort(),
         ["algorithm", "iterations", "memorySize", "parallelism"]);
     // Alakra illesztve: a jelszó-hash és a draftKey SEHOL a sorosított rekordban.
@@ -57,7 +57,7 @@ test("SZIVÁRGÁS-KAPU: a rekord PONTOSAN a három mező, titok nélkül", () =>
     assert.ok(!serialized.includes("secretExtra"));
 });
 
-test("a borsozott wrappedMk NYERSEN (pepper1…) kerül a rekordba — nem szedjük le itt a borsot", () => {
+test("a borsozott wrappedMk NYERSEN (pepper1…) kerül a rekordba - nem szedjük le itt a borsot", () => {
     process.env.E2EE_PEPPER = TEST_PEPPER;
     try {
         const peppered = sealWithPepper(GOLDEN.wrappedMk);

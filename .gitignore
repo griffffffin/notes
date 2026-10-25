@@ -1,10 +1,10 @@
-# Függőségek — az npm a package-lock.json alapján bármikor újraépíti
+# Függőségek - az npm a package-lock.json alapján bármikor újraépíti
 node_modules/
 
 # JetBrains IDE munkafájlok (gépspecifikus, nem a projekt része)
 .idea/
 
-# Gépspecifikus Claude Code kontextus (IP, user, útvonalak — publikus repóba nem való)
+# Gépspecifikus Claude Code kontextus (IP, user, útvonalak - publikus repóba nem való)
 CLAUDE.local.md
 # Claude Code helyi jogosultság-beállítások (session-specifikus, nem a projekt része)
 .claude/settings.local.json

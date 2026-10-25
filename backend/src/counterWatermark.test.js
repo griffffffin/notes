@@ -1,4 +1,4 @@
-/* A SZÁMLÁLÓK VÍZJELÉNEK tesztjei (counterWatermark.js) — valódi ideiglenes könyvtárral.
+/* A SZÁMLÁLÓK VÍZJELÉNEK tesztjei (counterWatermark.js) - valódi ideiglenes könyvtárral.
 
    A vízjel a DB-n KÍVÜL jegyzi a valaha látott legnagyobb számláló-értékeket, és ha egy
    számláló alájuk esik (egy adatbázis-visszaállítás jele), a szekció szinkron-generációját
@@ -31,7 +31,7 @@ test("könyvtár nélkül CSENDBEN kikapcsol (extra réteg): semmit nem forgat, 
     assert.strictEqual(await watermark.observe("u1", "quotes", 1, {written: true}), undefined);
 });
 
-test("HIÁNYZÓ fájl (ismeretlen múlt): minden felhasználó-szekció az ELSŐ megfigyelésekor egyszer forog — utána nem", async () => {
+test("HIÁNYZÓ fájl (ismeretlen múlt): minden felhasználó-szekció az ELSŐ megfigyelésekor egyszer forog - utána nem", async () => {
     const {rotations, lines, make} = setup();
     const watermark = make();
 
@@ -44,7 +44,7 @@ test("HIÁNYZÓ fájl (ismeretlen múlt): minden felhasználó-szekció az ELSŐ
     assert.strictEqual(lines.info.length, 1, "egy sor a hiányzó fájlról, betöltéskor");
 });
 
-test("ismert múlt: az írás utáni értéknek SZIGORÚAN nagyobbnak kell lennie — az egyenlő is visszaesés", async () => {
+test("ismert múlt: az írás utáni értéknek SZIGORÚAN nagyobbnak kell lennie - az egyenlő is visszaesés", async () => {
     const {rotations, lines, make} = setup({seed: seeded({u1: {quotes: 100}})});
     const watermark = make();
 
@@ -65,7 +65,7 @@ test("ismert múlt: OLVASÁSNÁL az egyenlő érték rendben van, a kisebb vissz
 });
 
 test("visszaesés UTÁN a jel az új értékre áll: a következő lépések NEM forgatnak újra", async () => {
-    /* Különben amíg a számláló túl nem nő a régi maximumon, minden lépés újra forgatna — és a
+    /* Különben amíg a számláló túl nem nő a régi maximumon, minden lépés újra forgatna - és a
        kliensek minden szinkronnál teljes újraszinkront kapnának. */
     const {rotations, make} = setup({seed: seeded({u1: {quotes: 1000}})});
     const watermark = make();
@@ -77,7 +77,7 @@ test("visszaesés UTÁN a jel az új értékre áll: a következő lépések NEM
     assert.deepStrictEqual(rotations, ["u1/quotes"]);
 });
 
-test("RESTART: amit az előző példány látott és kiírt, azt a következő betölti — és a visszaesést felismeri", async () => {
+test("RESTART: amit az előző példány látott és kiírt, azt a következő betölti - és a visszaesést felismeri", async () => {
     const {stateDir, rotations, make} = setup({seed: seeded({})});
     const first = make();
     await first.observe("u1", "quotes", 500, {written: true});
@@ -102,7 +102,7 @@ test("a kötegelt írás magától is lemezre kerül (leállás nélkül is)", a
     assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(stateDir, FILE), "utf8")), {version: 1, users: {u1: {quotes: 7}}});
 });
 
-test("SÉRÜLT fájl (rossz JSON vagy rossz alak): ismeretlen múlt — egyszer forog, és a hibakövetőbe jelez", async () => {
+test("SÉRÜLT fájl (rossz JSON vagy rossz alak): ismeretlen múlt - egyszer forog, és a hibakövetőbe jelez", async () => {
     for (const seed of ["{nem json", JSON.stringify({version: 2, users: {}}), JSON.stringify(seeded({u1: {quotes: -1}})),
         JSON.stringify(seeded({u1: {quotes: 1.5}})), JSON.stringify(seeded({u1: []})), JSON.stringify(seeded([]))]) {
         const {rotations, lines, make} = setup({seed});
@@ -113,7 +113,7 @@ test("SÉRÜLT fájl (rossz JSON vagy rossz alak): ismeretlen múlt — egyszer 
     }
 });
 
-test("leálláskor (SIGTERM, SIGINT) a vízjel a lemezre kerül, és a folyamat kilép — az írás hibája nem tartja vissza", () => {
+test("leálláskor (SIGTERM, SIGINT) a vízjel a lemezre kerül, és a folyamat kilép - az írás hibája nem tartja vissza", () => {
     for (const signal of ["SIGTERM", "SIGINT"]) {
         const handlers = new Map();
         const exits = [];

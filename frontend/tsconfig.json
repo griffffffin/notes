@@ -1,10 +1,10 @@
 {
-  /* A TypeScript BEÁLLÍTÁSAI — nem fordítunk vele, csak ELLENŐRZÜNK.
+  /* A TypeScript BEÁLLÍTÁSAI - nem fordítunk vele, csak ELLENŐRZÜNK.
 
      Fontos, hogy tiszta legyen a munkamegosztás: a kódból a JavaScriptet a Vite
      (benne az esbuild) gyártja, az pedig a típusannotációkat CSAK KITÖRLI, nem
      nézi meg. Vagyis a `vite build` típushibás kódot is boldogan lefordít. A
-     valódi kapu az `npm run typecheck` (tsc --noEmit) és annak CI-lépése —
+     valódi kapu az `npm run typecheck` (tsc --noEmit) és annak CI-lépése -
      enélkül a .ts kiterjesztés díszlet lenne. */
   "compilerOptions": {
     "target": "ES2023",
@@ -14,7 +14,7 @@
        szerint keressük a fájlokat (kiterjesztés nélküli importok, package.json
        "exports" mezője). A backend majd "nodenext"-et kap: ott a Node old fel. */
     "moduleResolution": "bundler",
-    // A JSX-et a React 19 automatikus futásideje fordítja — nem kell minden
+    // A JSX-et a React 19 automatikus futásideje fordítja - nem kell minden
     // fájl tetejére `import React`.
     "jsx": "react-jsx",
 
@@ -22,7 +22,7 @@
     /* A `strict` FÖLÖTTI RÉTEG (2026-08-18). A `strict` mellett is `T` a `tömb[i]`
        típusa: a fordító elhiszi, hogy az index érvényes. Ezzel a kapcsolóval
        `T | undefined` lesz, vagyis KIKÉNYSZERÍTI a tartományon kívüli eset
-       kezelését — pontosan az a fajta néma hiba, ami ellen ez a projekt a
+       kezelését - pontosan az a fajta néma hiba, ami ellen ez a projekt a
        legtöbbet teszi: a `tomb[0]` egy üres listán `undefined`, és a hiba nem ott
        robban, ahol keletkezett, hanem valahol lentebb, más néven.
 
@@ -32,24 +32,24 @@
        AMIT NEM CSINÁL: a `tomb.at(-1)`-et és a destrukturálást amúgy is
        ellenőrizte; és nem érinti a FIX hosszú tuple-öket (`[a, b]` első két
        eleme továbbra is biztos). A felgyulladó helyeket VALÓDI őrrel rendezzük
-       (`if (!x) return`, `??`), nem `!`-lel vagy `as`-szal — az visszacsempészné
+       (`if (!x) return`, `??`), nem `!`-lel vagy `as`-szal - az visszacsempészné
        ugyanazt a hitet, amit ez a kapcsoló kiirt. */
     "noUncheckedIndexedAccess": true,
 
     /* A HARMADIK RÉTEG (2026-08-19): a `strict`-en KÍVÜL álló kapcsolók, egyenként
        lemérve a valódi kódbázison. Ami itt szerepel, az MIND 0 hibát adott a
-       bekapcsoláskor (a noImplicitOverride hármat, azok javítva) — vagyis nem a
+       bekapcsoláskor (a noImplicitOverride hármat, azok javítva) - vagyis nem a
        meglévő kódot rendezik, hanem a JÖVŐT zárják: mostantól az az alak, amit
        tiltanak, be sem kerülhet. Az ilyen szigorítás a legolcsóbb fajta, ezért
        érdemes akkor meglépni, amikor a kód épp tiszta.
 
        Ami MÉRVE nem fért bele: a `noUnusedParameters` 72 találatot adott, mind
-       tesztfájlban, mind mock-callback fel nem használt paramétere — a "javítás"
+       tesztfájlban, mind mock-callback fel nem használt paramétere - a "javítás"
        72 `_` előtag lenne, nulla elkapott hibáért. */
 
     /* Kötelezővé teszi az `override` kulcsszót az ősosztály tagját felülíró
        metódusra. Amit véd: ha az ős egyszer átnevezi a metódust (React-frissítés),
-       a mienk NÉMÁN csak egy sose hívott metódus lesz — a hibakezelő ErrorBoundary
+       a mienk NÉMÁN csak egy sose hívott metódus lesz - a hibakezelő ErrorBoundary
        esetében ez azt jelentené, hogy a hibák elnyelődnek. Az `override` szóval a
        fordító megkövetelné, hogy tényleg legyen mit felülírni. */
     /* Különbséget tesz "a kulcs NINCS ott" és "a kulcs ott van, `undefined` értékkel"
@@ -57,7 +57,7 @@
 
        AHOL SZÁMÍT: minden olyan objektum, amit VÉGIGJÁRUNK vagy TOVÁBBKÜLDÜNK. Egy
        kérés törzsében a hiányzó mező azt jelenti, "ne nyúlj hozzá", az `undefined`
-       értékű pedig azt, "töröld" — a JSON.stringify ráadásul az `undefined` mezőket
+       értékű pedig azt, "töröld" - a JSON.stringify ráadásul az `undefined` mezőket
        elhagyja, tehát a kettő NÉMÁN ugyanoda fut össze, amíg valaki nem `Object.keys`-zel
        nézi. Itt a fordító mostantól kikényszeríti a döntést: vagy tedd bele, vagy
        hagyd ki (`...(x && {mezo: x})`).
@@ -65,11 +65,11 @@
        AHOL NEM SZÁMÍT: a React-propok többsége. A `color ?? theme.color` ugyanazt
        csinálja a hiányra és az `undefined`-ra, és a továbbadó komponensek (`Omit<…>`
        + `props.color` átadása) szükségszerűen explicit `undefined`-ot adnak át.
-       Ilyenkor a HELYES alak a kimondott `color?: BootstrapColor | undefined` — ez
+       Ilyenkor a HELYES alak a kimondott `color?: BootstrapColor | undefined` - ez
        nem kibúvó a szabály alól, hanem a szándék rögzítése: "ez a prop átadható
        undefined-ként is, és ugyanazt jelenti, mint a hiánya". Hat propunk kapott
        ilyet (filterLink color, sectionSwitcher onClick, authorInput onSubmit,
-       deleteAndModal itemId/todoId, useSortableCards filter) — mindegyik
+       deleteAndModal itemId/todoId, useSortableCards filter) - mindegyik
        továbbadott, egyik sem megy szerver felé. Ahol a `| undefined` NINCS kiírva,
        ott a fordító ezentúl tiltja az explicit undefined-ot. */
     "exactOptionalPropertyTypes": true,
@@ -77,11 +77,11 @@
     /* Ha egy függvény EGYIK ágon értéket ad vissza, a másikon nem, akkor ott
        csendben `undefined` szivárog ki. */
     "noImplicitReturns": true,
-    // `break` nélkül átcsorgó `case` — majdnem mindig elfelejtett sor, nem szándék.
+    // `break` nélkül átcsorgó `case` - majdnem mindig elfelejtett sor, nem szándék.
     "noFallthroughCasesInSwitch": true,
     /* Elérhetetlen kód (pl. korai `return` után) és nem használt címke: mindkettő
        arról árulkodik, hogy a kód mást csinál, mint amit az író hitt. Ezek NEM a
-       `strict` részei, mert stílus-jellegűnek számítanak — nálunk viszont pont a
+       `strict` részei, mert stílus-jellegűnek számítanak - nálunk viszont pont a
        "semmi nem hibázik, csak az eredmény rossz" osztályba tartoznak. */
     "allowUnreachableCode": false,
     "allowUnusedLabels": false,
@@ -91,13 +91,13 @@
        `obj["kulcs"]` alakot a `obj.kulcs` helyett. A pont-jelölés ott azt sugallja,
        hogy a mező BIZTOSAN létezik, holott csak egy tetszőleges kulcs. */
     "noPropertyAccessFromIndexSignature": true,
-    /* A mellékhatás-import (`import "./valami";` — nincs benne név, amit fel kellene
+    /* A mellékhatás-import (`import "./valami";` - nincs benne név, amit fel kellene
        oldani) ma némán átmegy akkor is, ha a modul nem létezik. Ezzel a fordító a
        LÉTEZÉSÉT is megköveteli.
 
        MÉRVE, KONTROLLAL (2026-08-19), mert a kapcsoló nem azt csinálja, amit elsőre
        hinnénk: egy `import "./nincs-modul"` a kapcsoló NÉLKÜL 0 kilépési kóddal
-       átment, VELE 1-gyel bukott — tehát valódi hasznot ad. A `.css` importokra
+       átment, VELE 1-gyel bukott - tehát valódi hasznot ad. A `.css` importokra
        viszont VAK marad: a `vite/client.d.ts` 43. sora `declare module "*.css" {}`,
        vagyis a fordító szemében MINDEN .css modul létezik, akkor is, ha a fájl
        nincs meg (mérve: `import "./nincs.css"` a kapcsolóval is 0-t adott). A
@@ -111,7 +111,7 @@
        fontos lesz (a Node natív típus-törlése ugyanezt követeli meg). */
     "erasableSyntaxOnly": true,
     /* Az osztálymezők szabvány szerinti (defineProperty-s) szemantikája. A
-       `target: ES2023` mellett ez MA IS az alapérték — kimondva viszont egy
+       `target: ES2023` mellett ez MA IS az alapérték - kimondva viszont egy
        későbbi target-csökkentés nem váltana némán a régi (hozzárendelős)
        viselkedésre, ami az ErrorBoundary állapotmezőjén látszódna meg. */
     "useDefineForClassFields": true,
@@ -127,7 +127,7 @@
 
        Mostantól `false`: a `src` alatt MINDEN fájl TypeScript (a forrás, a
        tesztek és a teszt-segédek is), és egy visszaszivárgó .js/.jsx fájlt a
-       fordító nem is venne fel a programba — a rá hivatkozó import azonnal
+       fordító nem is venne fel a programba - a rá hivatkozó import azonnal
        "cannot find module"-lal bukna. A kaput a CI `npm run typecheck` lépése
        őrzi.
 
@@ -138,12 +138,12 @@
     "checkJs": false,
 
     /* Az esbuild FÁJLONKÉNT fordít, a többi fájl ismerete nélkül. Ez a kapcsoló
-       megtiltja azt, amit ilyen módon nem lehet helyesen lefordítani — így nem
+       megtiltja azt, amit ilyen módon nem lehet helyesen lefordítani - így nem
        írhatunk olyat, amit a tsc megért, a tényleges build viszont elront. */
     "isolatedModules": true,
     /* Kötelezővé teszi az `import type {X} from "..."` alakot a típus-importokra.
        Haszna futásidejű: a fordító így BIZTOSAN tudja, hogy azt a sort ki kell
-       törölni — nem marad utána import egy olyan névre, ami futásidőben nem
+       törölni - nem marad utána import egy olyan névre, ami futásidőben nem
        létezik. */
     "verbatimModuleSyntax": true,
 
@@ -152,17 +152,17 @@
     "skipLibCheck": true,
 
     /* Globális típusok, amiket sehol nem importálunk, mégis kellenek:
-       vite/client — az `import.meta.env` (VITE_BACKEND) típusa;
-       vitest/globals — a `describe`/`test`/`expect` a tesztfájlokban (a
+       vite/client - az `import.meta.env` (VITE_BACKEND) típusa;
+       vitest/globals - a `describe`/`test`/`expect` a tesztfájlokban (a
        vitest.config.js `globals: true` beállítása miatt nem importáljuk őket);
-       node — a `node:fs`/`node:path`/`node:url` MODUL-deklarációi. Ezeket a
+       node - a `node:fs`/`node:path`/`node:url` MODUL-deklarációi. Ezeket a
        @types/node hozza, de a lista jelenléte kikapcsolja az automatikus
        betöltést, ezért itt is meg kell nevezni. Egyetlen fájlnak kell (a
-       todoColors.test.ts a backend forrásából olvassa ki a színlistát —
+       todoColors.test.ts a backend forrásából olvassa ki a színlistát -
        szerződés-teszt), és az a jsdom-projektben, Node alatt fut.
        Az ára, hogy a Node globálisai (process, Buffer) a böngészőnek szánt
        kódban is FORDULNAK: ott nem hiba, hanem hangos futásidejű összeomlás
-       lenne belőlük — a környezet-specifikus értékek helye továbbra is az
+       lenne belőlük - a környezet-specifikus értékek helye továbbra is az
        `import.meta.env` (l. a migrációs buktatók a CLAUDE.md-ben). Ugyanez áll
        a `*.browser.test.ts` fájlokra: azok valódi Chromiumban futnak
        (vitest.config.js), tehát bennük egy Node-modul lefordul, de futáskor

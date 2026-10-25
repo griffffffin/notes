@@ -1,14 +1,14 @@
-/* MENTÉS-VISSZAFEJTŐ — a titkosított napi export nyílt JSON-ná fejtése, APP/BÖNGÉSZŐ/
+/* MENTÉS-VISSZAFEJTŐ - a titkosított napi export nyílt JSON-ná fejtése, APP/BÖNGÉSZŐ/
    SZERVER NÉLKÜL, nyers Node-dal. Ez az [[offline-restorable-backups]] kemény
    követelménye: a mentést az app elérhetetlensége (épp az a fenyegetés, ami ellen a
    mentés van) esetén is vissza lehessen olvasni. A kör-teszt (decrypt-export.test.js)
    bizonyítja, hogy ez TÉNY, nem hit (E2EE.md 7.).
 
-   A VISSZAFEJTŐ LÁNC (l. E2EE.md 3–4.). Két titok kell: a jelszó és — ha a wrappedMk
-   borsozott — a bors (E2EE_PEPPER):
+   A VISSZAFEJTŐ LÁNC (l. E2EE.md 3-4.). Két titok kell: a jelszó és - ha a wrappedMk
+   borsozott - a bors (E2EE_PEPPER):
      a) BORS leszedése:  a tárolt "pepper1…" wrappedMk → kliens-oldali "e2ee1…" wrappedMk
         (a MEGLÉVŐ src/e2ee/pepper.js openWithPepper-jével; nincs másolat).
-     b) KEK:             Argon2id(jelszó, kdfSalt, kdf) → 32 bájt (hash-wasm — UGYANAZ a
+     b) KEK:             Argon2id(jelszó, kdfSalt, kdf) → 32 bájt (hash-wasm - UGYANAZ a
         könyvtár, mint a frontend kliensen, tehát a KEK bájt-azonos).
      c) MK kicsomagolás: AES-256-GCM(KEK, wrappedMk), AAD NÉLKÜL → 32 bájt mesterkulcs.
      d) tartalom:        AES-256-GCM(MK, ciphertext), AAD = `${section}|${_id}` → JSON-szöveg.
@@ -21,13 +21,13 @@
 
    ⚠ A BORÍTÉK-FORMÁTUM a frontend/src/e2ee/aead.ts-ével KÉTOLDALI KÖTÉSBEN áll (a kommentre
    bízott kötés némán elcsúszik, CLAUDE.md 1. pont). A backend oldala EGY helyen él, a közös
-   src/e2ee/envelope.js-ben — ugyanaz az értelmező, ami íráskor a beküldött borítékot is
+   src/e2ee/envelope.js-ben - ugyanaz az értelmező, ami íráskor a beküldött borítékot is
    ellenőrzi, tehát a szkript pontosan azt fogadja el, amit a szerver eltárolhatott. A kötést
    a szerződés-teszt (frontendContract.test.js) és a golden-vektor teszt őrzi: egy VALÓDI
    frontend-kóddal gyártott, befagyasztott minta, amit ennek a szkriptnek ismert nyílt
    szövegre kell fejtenie. Ha bármelyik oldal formátuma elcsúszik, az pirosra vált.
 
-   ⚠ A JELSZÓ SOHA nem parancssori argumentumból jön (a `ps` kilistázná — least-disclosure,
+   ⚠ A JELSZÓ SOHA nem parancssori argumentumból jön (a `ps` kilistázná - least-disclosure,
    CLAUDE.md): interaktívan, elrejtett bevitellel, vagy csővezetéken a stdin-ről. */
 const crypto = require("node:crypto");
 const fs = require("fs");
@@ -36,7 +36,7 @@ const readline = require("node:readline");
 const {argon2id} = require("hash-wasm");
 const {openWithPepper, isPeppered} = require("../src/e2ee/pepper");
 const {parseEnvelope, canonicalBase64, CONTENT_FORMAT, TAG_BYTES} = require("../src/e2ee/envelope");
-/* A kulcs (KEK és MK is) 32 bájt — a frontend masterKey.ts KEY_BYTES-a, amit a beiratkozás
+/* A kulcs (KEK és MK is) 32 bájt - a frontend masterKey.ts KEY_BYTES-a, amit a beiratkozás
    validátora is ugyanígy köt meg (frontendContract.test.js). */
 const {MK_BYTES} = require("../src/e2ee/enrollment");
 
@@ -57,14 +57,14 @@ function openEnvelope(key, envelope, aad) {
     return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
 }
 
-/* AZ AAD a tartalom-borítékhoz: `${section}|${id}` — a HELYÉHEZ köti a ciphertextet, hogy a
+/* AZ AAD a tartalom-borítékhoz: `${section}|${id}` - a HELYÉHEZ köti a ciphertextet, hogy a
    szerver ne cserélhessen ki két elem blobját (swap-támadás). PONTOSAN úgy kell felépíteni,
    mint a frontend content.ts `aadFor`-ja: az `id` a válaszból jövő SZÖVEG-alak (a mentésben
-   az `_id` JSON-ként is szöveg), nem ObjectId — különben az AAD-bájtok eltérnének, és a
+   az `_id` JSON-ként is szöveg), nem ObjectId - különben az AAD-bájtok eltérnének, és a
    GCM-decrypt (helyesen) dobna. */
 const aadFor = (section, id) => Buffer.from(`${section}|${id}`, "utf8");
 
-/* A KEK LEVEZETÉSE — hash-wasm Argon2id, a frontend masterKey.ts `deriveKek`-jével azonos
+/* A KEK LEVEZETÉSE - hash-wasm Argon2id, a frontend masterKey.ts `deriveKek`-jével azonos
    paraméterekkel. A `kdf.algorithm` az egyetlen támogatott érték kell legyen; a többi
    paramétert a tárolt beiratkozásból vesszük, hogy a régi fiók a SAJÁT paramétereivel
    oldódjon fel akkor is, ha az alapérték időközben erősödött. */
@@ -95,7 +95,7 @@ async function recoverMasterKey(enrollment, password) {
         throw new Error("A beiratkozásból hiányzik a kdfSalt vagy a kdf.");
 
     /* A borsozott tárolt alakról leszedjük a borsot. A GCM-throw itt (rossz/hiányzó bors) a
-       nyers node:crypto-üzenetet adná — ez helyi visszaállító eszköz, ahol a felhasználó az
+       nyers node:crypto-üzenetet adná - ez helyi visszaállító eszköz, ahol a felhasználó az
        operátor, ezért érthető okot mondunk (a hibát nem nyeljük el, azonnal továbbdobjuk). */
     let wrapped;
     if (isPeppered(enrollment.wrappedMk)) {
@@ -106,7 +106,7 @@ async function recoverMasterKey(enrollment, password) {
     }
 
     /* A só is szigorúan (l. envelope.js canonicalBase64): a laza dekódolás egy sérült sót vagy
-       csendben ugyanarra a bájtsorra fejtene (a sérülés észrevétlen maradna), vagy másikra —
+       csendben ugyanarra a bájtsorra fejtene (a sérülés észrevétlen maradna), vagy másikra -
        akkor a KEK rossz, és a hiba a félrevezető „rossz jelszó" alakjában jönne elő. */
     const salt = canonicalBase64(enrollment.kdfSalt);
     if (salt === null || salt.length === 0)
@@ -124,7 +124,7 @@ async function recoverMasterKey(enrollment, password) {
 }
 
 /* EGY DOKUMENTUM VISSZAFEJTÉSE. A `ciphertext` mezőt leváltjuk a visszafejtett tartalmi
-   mezőkkel; a SZERKEZETI mezők (_id, user, order, seq, __v) VÁLTOZATLANUL maradnak — a
+   mezőkkel; a SZERKEZETI mezők (_id, user, order, seq, __v) VÁLTOZATLANUL maradnak - a
    kimenet így a régi, nyílt export alakját reprodukálja. Szekció-agnosztikus: nem tudja
    előre, mely tartalmi mezők vannak (idézetnél quote/author/…, később filmnél más), csak
    a borítékból kibontott JSON-t olvassa be. */
@@ -141,7 +141,7 @@ function decryptDocument(masterKey, section, document) {
     return {...structural, ...content};
 }
 
-/* A TELJES MENTÉS VISSZAFEJTÉSE — a tiszta, tesztelhető mag (I/O nélkül). Egyszer nyeri
+/* A TELJES MENTÉS VISSZAFEJTÉSE - a tiszta, tesztelhető mag (I/O nélkül). Egyszer nyeri
    vissza az MK-t (a drága Argon2id EGYSZER fut), majd minden dokumentumot azzal fejt. */
 async function decryptExport({documents, enrollment, password, section}) {
     if (!Array.isArray(documents))
@@ -153,7 +153,7 @@ async function decryptExport({documents, enrollment, password, section}) {
 /* A SZEKCIÓ kitalálása a mentés-fájl nevéből: a napi export "<szekció>-ÉÉÉÉ-HH-NN.json"
    alakú (daily-export.js), tehát a dátum-utótag levágásával megvan a szekció (a "to-dos"
    belső kötőjele nem zavar, mert a dátumra illesztünk). Kézzel felül lehet írni a
-   --section kapcsolóval — a szekció az AAD része, tehát a rossz érték HANGOSAN elhasal. */
+   --section kapcsolóval - a szekció az AAD része, tehát a rossz érték HANGOSAN elhasal. */
 function deriveSection(filename) {
     const match = /^(.+)-\d{4}-\d{2}-\d{2}\.json$/.exec(filename);
     if (!match)
@@ -161,7 +161,7 @@ function deriveSection(filename) {
     return match[1];
 }
 
-/* A JELSZÓ BEOLVASÁSA — SOHA argv-ból. TTY-n elrejtett bevitel; csővezetéken (nem-TTY) az
+/* A JELSZÓ BEOLVASÁSA - SOHA argv-ból. TTY-n elrejtett bevitel; csővezetéken (nem-TTY) az
    egész stdin a jelszó. A magot (decryptExport) ez nem érinti: a teszt közvetlenül a
    jelszó-sztringgel hívja, ezt a CLI-utat kézzel próbáljuk. */
 function readPassword(label = "Jelszó: ") {
@@ -218,7 +218,7 @@ async function main() {
     const json = JSON.stringify(plain, null, 2) + "\n";
 
     if (options.outPath) {
-        /* 0600: a kimenet a felhasználó NYÍLT adata — másnak semmit. (A napi export a
+        /* 0600: a kimenet a felhasználó NYÍLT adata - másnak semmit. (A napi export a
            setgid-es mentés-könyvtár miatt 0640; ez viszont ad-hoc, kézi kimenet.) */
         fs.writeFileSync(options.outPath, json, {mode: 0o600});
         fs.chmodSync(options.outPath, 0o600);
@@ -230,7 +230,7 @@ async function main() {
 
 if (require.main === module) {
     main().catch((error) => {
-        // A részlet a naplóba (stderr), a kilépési kód jelez — néma fél-siker nincs.
+        // A részlet a naplóba (stderr), a kilépési kód jelez - néma fél-siker nincs.
         console.error("Visszafejtés hiba:", error.message);
         process.exit(1);
     });

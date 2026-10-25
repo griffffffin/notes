@@ -1,21 +1,21 @@
 #!/bin/sh
-# A PUBLIKUS IP FIGYELÉSE — a VPN egyetlen mozgó alkatrésze.
+# A PUBLIKUS IP FIGYELÉSE - a VPN egyetlen mozgó alkatrésze.
 #
 # Miért kell: a szolgáltatói cím DINAMIKUS (lakossági kábel-pool), a WireGuard
 # kliens-konfigokban viszont egy KONKRÉT cím áll `Endpoint`-ként. Ha a cím
 # megváltozik, a VPN NÉMÁN elhal: a kliens hibaüzenet nélkül próbálkozik tovább
-# egy olyan címen, ahol már más van. Se hiba, se napló — csak "valamiért nem
+# egy olyan címen, ahol már más van. Se hiba, se napló - csak "valamiért nem
 # jövök be távolról".
 #
 # Miért NEM klasszikus DDNS: ahhoz fiók kellene egy külső szolgáltatónál, aki
 # ezzel folyamatosan tudná, mikor és honnan változik az otthoni címünk. A
 # projekt elve a minimális harmadik fél, ezért itt csak MEGFIGYELÜNK és
-# ÉRTESÍTÜNK — a levélben ott az új cím, amivel a konfig egy perc alatt
+# ÉRTESÍTÜNK - a levélben ott az új cím, amivel a konfig egy perc alatt
 # javítható, akár telefonról is. (Ha egyszer mégis kell valódi DDNS, a
 # deSEC.io a legjobb jelölt: nonprofit, nyílt forrású, DNSSEC-es.)
 #
 # A LEKÉRDEZÉS DNS-SEL megy, nem HTTP-vel: egyetlen UDP-csomag, nincs
-# User-Agent, nincs süti, nincs webnapló a másik oldalon — ez a legkisebb
+# User-Agent, nincs süti, nincs webnapló a másik oldalon - ez a legkisebb
 # kitettségű módja annak, hogy egy gép megtudja a saját publikus címét.
 set -u
 
@@ -62,7 +62,7 @@ send_mail() {
 current="$(dig +short +time=5 +tries=2 myip.opendns.com "@$RESOLVER" 2>/dev/null | tail -1)"
 
 # ELLENŐRIZZÜK AZ ALAKOT, nem csak azt, hogy jött-e valami. A `dig` hiba esetén
-# üres sort, timeoutnál hibaszöveget is adhat — azt elmenteni és "változásnak"
+# üres sort, timeoutnál hibaszöveget is adhat - azt elmenteni és "változásnak"
 # venni hamis riasztás lenne, ami után a következő valódit már nem hisszük el.
 if ! printf '%s' "$current" | grep -qE '^([0-9]{1,3}\.){3}[0-9]{1,3}$'; then
     log "A publikus cím most nem volt lekérdezhető (válasz: '${current:-üres}') - nem hiba, csak kihagyjuk."

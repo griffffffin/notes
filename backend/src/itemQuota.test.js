@@ -1,13 +1,13 @@
-/* FIÓKONKÉNTI ELEM-KVÓTA — három szinten őrizve.
+/* FIÓKONKÉNTI ELEM-KVÓTA - három szinten őrizve.
 
    (1) DEKLARÁCIÓ-GATE: minden modell nyilatkozik a kvótájáról (mint az
-       exportName-nél) — a tartalmi szekció pozitív egészet, a nem-tartalmi (users)
+       exportName-nél) - a tartalmi szekció pozitív egészet, a nem-tartalmi (users)
        null-t. A nyilatkozat nélküli modell HIBA, commitnál. Új szekció nem
        maradhat ki némán.
    (2) MIDDLEWARE-VISELKEDÉS: az enforceItemQuota alatt/fölött/határon a helyeset
        teszi (next / 403 / idempotens átengedés), és kvóta nélküli modellre
        induláskor elszáll.
-   (3) WIRING: minden SZEKCIÓ create-je tényleg kvóta-őrzött — a végpont-lista a
+   (3) WIRING: minden SZEKCIÓ create-je tényleg kvóta-őrzött - a végpont-lista a
        modellek exportName-jéből SZÁRMAZIK (az az URL-szegmens), tehát egy jövőbeli
        szekció create-je AUTOMATIKUSAN fedve lesz: ha valaki elfelejti bekötni az
        őrt, ez a teszt bukik. */
@@ -24,14 +24,14 @@ const {userStub, sessionCookieFor} = require("./test/authStub");
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || "teszt-titok";
 
-/* A modell-mappa bejárása — UGYANAZZAL a szűrővel, amit a napi export használ
+/* A modell-mappa bejárása - UGYANAZZAL a szűrővel, amit a napi export használ
    (isModelFile), hogy a "mi számít modellnek" ne két, csendben elcsúszó
    másolatban éljen. */
 const MODELS_DIR = path.join(__dirname, "models");
 const modelEntries = fs.readdirSync(MODELS_DIR).filter(isModelFile).sort()
     .map((file) => [file, require(path.join(MODELS_DIR, file))]);
 
-/* A nyilatkozat értelmezése — külön (fs-mentes) függvény, hogy kitalált
+/* A nyilatkozat értelmezése - külön (fs-mentes) függvény, hogy kitalált
    modellekkel is meg tudjuk szólítani (kontroll). A tartalmi szekciót az
    exportName jelöli (a napi export is ezzel dönt): string = szekció, ezért
    pozitív egész kvótát kell adnia; a nem-tartalmi (exportName null) kvótája null. */
@@ -64,7 +64,7 @@ describe("elem-kvóta: minden modell nyilatkozik (deklaráció-gate)", () => {
         });
     }
 
-    /* KONTROLLOK: a validátor tényleg FOG — különben a fenti "átmegy" semmit sem
+    /* KONTROLLOK: a validátor tényleg FOG - különben a fenti "átmegy" semmit sem
        bizonyítana. */
     it("tartalmi szekció itemQuota nélkül → HIBA", () => {
         assert.throws(() => validateQuotaDeclaration("fake.js", {exportName: "fakes"}));
@@ -121,7 +121,7 @@ describe("elem-kvóta: a middleware viselkedése", () => {
     });
 
     it("a kvótán, IDEMPOTENS ismétlésre (létező saját id) átenged", async () => {
-        /* A már létező elem újbóli create-je nem hoz létre újat — a határon is
+        /* A már létező elem újbóli create-je nem hoz létre újat - a határon is
            átmehet, különben egy elveszett-válaszú create újrapróbája elbukna. */
         const result = await runGuard(fakeModel({count: 500000, exists: {_id: "x"}}));
         assert.strictEqual(result.nexted, true);
@@ -159,7 +159,7 @@ app.use(routes);
 
 /* A SZEKCIÓ-modellek a nyilatkozataikból: exportName = az URL-szegmens (todos.js),
    tehát a create-útvonal `/${exportName}/create`. Így a lista MAGÁTÓL bővül egy új
-   szekcióval — nincs kézzel karbantartott végpont-felsorolás. */
+   szekcióval - nincs kézzel karbantartott végpont-felsorolás. */
 const sectionModels = modelEntries
     .map(([, model]) => model)
     .filter((model) => typeof model.exportName === "string" && model.exportName.trim() !== "");
@@ -175,7 +175,7 @@ describe("elem-kvóta: minden szekció create-je kvóta-őrzött (wiring, auto-f
             /* A modell számláló/létezés-lekérdezését ideiglenesen a "kvótán,
                nem-idempotens" állapotba állítjuk. Ha a create nincs
                enforceItemQuota-val bekötve, a kérés a body-validátoron akad el
-               (400), nem 403-on — épp ezt fogja meg a teszt. */
+               (400), nem 403-on - épp ezt fogja meg a teszt. */
             const originalCount = model.countDocuments;
             const originalExists = model.exists;
             model.countDocuments = async () => model.itemQuota;
@@ -185,7 +185,7 @@ describe("elem-kvóta: minden szekció create-je kvóta-őrzött (wiring, auto-f
                     .set("Cookie", sessionCookieFor("507f1f77bcf86cd799439011"))
                     .send({id: "507f1f77bcf86cd7994390aa"});
                 assert.strictEqual(response.status, 403,
-                    `${createPath} nem 403-at adott a kvótán (hanem ${response.status}) — ` +
+                    `${createPath} nem 403-at adott a kvótán (hanem ${response.status}) - ` +
                     "a create nincs enforceItemQuota-val bekötve?");
             } finally {
                 model.countDocuments = originalCount;

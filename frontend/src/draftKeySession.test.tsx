@@ -8,10 +8,10 @@ import {ENDPOINTS} from "./endpoints";
 import {axiosResponse} from "./test/axiosResponse";
 import type {ReactElement} from "react";
 
-/* A PISZKOZAT-KULCS ÉLETCIKLUSA — mikor kérjük le, és mikor NEM.
+/* A PISZKOZAT-KULCS ÉLETCIKLUSA - mikor kérjük le, és mikor NEM.
 
    Miért érdemes külön tesztelni: a hibái mind NÉMÁK. Ha a kulcs nem érkezik meg,
-   a felület pontosan ugyanúgy néz ki, csak a piszkozat nem születik meg — és ez
+   a felület pontosan ugyanúgy néz ki, csak a piszkozat nem születik meg - és ez
    akkor derül ki, amikor már késő. Ha pedig a rossz kulcs kerül a memóriába, a
    piszkozat kiíródik, de visszaolvasni soha többé nem lehet.
 
@@ -21,13 +21,13 @@ vi.mock(import("axios"));
 
 const postSpy = () => vi.mocked(axios.post);
 
-// 32 bájtos kulcsok base64-ben — ugyanabban az alakban, ahogy a szerver adja.
+// 32 bájtos kulcsok base64-ben - ugyanabban az alakban, ahogy a szerver adja.
 const KEY_A = btoa(String.fromCharCode(...new Uint8Array(32).fill(1)));
 const KEY_B = btoa(String.fromCharCode(...new Uint8Array(32).fill(2)));
 
 /* A MUNKAMENETET A FELHASZNÁLÓNÉV AZONOSÍTJA, nem a token: azt HttpOnly süti
    hordozza, amit a JavaScript nem lát (l. contexts/auth.tsx). A hooknak csak arra
-   van szüksége, hogy észrevegye a munkamenet-váltást — és a névvel ez STABIL is,
+   van szüksége, hogy észrevegye a munkamenet-váltást - és a névvel ez STABIL is,
    szemben a korábbival, ami ötpercenként megújult. */
 const USER = "elso-felhasznalo";
 const OTHER_USER = "masodik-felhasznalo";
@@ -37,7 +37,7 @@ function Probe({user}: {user: string | null}) {
     return null;
 }
 
-/* A KAPU PRÓBÁJA: pontosan azt csinálja, amit a szerkesztő — megkérdezi az
+/* A KAPU PRÓBÁJA: pontosan azt csinálja, amit a szerkesztő - megkérdezi az
    állapotot, és ezzel be is indítja a saját újrapróbálásait. */
 function GateProbe() {
     return <span data-testid="allapot">{useDraftKeyGate()}</span>;
@@ -48,7 +48,7 @@ const gateStatus = () => screen.getByTestId("allapot").textContent;
 /* A LEKÉRÉS HÁROM PRÓBÁBÓL ÁLL (saveRetry.ts: 1 s, majd 3 s szünet). A bukást
    vizsgáló teszteknek végig kell futtatniuk a sorozatot, különben a maradék
    próbálkozások a KÖVETKEZŐ tesztbe csúsznának át, és ott számolnának bele a
-   kérésekbe — hol zöld, hol piros teszteket okozva.
+   kérésekbe - hol zöld, hol piros teszteket okozva.
 
    ÉS AZ ÓRÁT MÁR A RENDER ELŐTT ÁT KELL VENNI: a `vi.useFakeTimers()` csak a
    UTÁNA ütemezett időzítőket látja. Mérve: renderelés után átvéve a második és
@@ -74,7 +74,7 @@ beforeEach(() => {
 
 afterEach(() => {
     clearDraftKey();
-    // Az egyik teszt előreállítja az órát (l. ott az indoklást) — ne szivárogjon tovább.
+    // Az egyik teszt előreállítja az órát (l. ott az indoklást) - ne szivárogjon tovább.
     vi.useRealTimers();
 });
 
@@ -87,7 +87,7 @@ describe("a kulcs megszerzése", () => {
 
         await waitFor(() => expect(hasDraftKey()).toBe(true));
         /* A `withCredentials` nélkül a kérés hitelesítetlenül menne el (a böngésző
-           cross-origin nem csatolja magától a sütit), 401-et kapna — és a
+           cross-origin nem csatolja magától a sütit), 401-et kapna - és a
            piszkozat-védelem csendben megszűnne. Authorization fejléc NINCS. */
         expect(axios.post).toHaveBeenCalledWith(
             expect.stringContaining(ENDPOINTS.draftKey), {},
@@ -95,7 +95,7 @@ describe("a kulcs megszerzése", () => {
     });
 
     it("LAPBETÖLTÉSKOR is lekéri, ha már van munkamenet", async () => {
-        /* A bejelentkezés munkamenet-sütiben él, tehát egy F5-öt túlél — a
+        /* A bejelentkezés munkamenet-sütiben él, tehát egy F5-öt túlél - a
            memóriában tartott kulcs viszont nem. E nélkül az újratöltés után
            csendben megszűnne a piszkozat-védelem. */
         render(<Probe user={USER} />);
@@ -118,7 +118,7 @@ describe("a kulcs megszerzése", () => {
            munkamenet tokenjét kapta, ami ötpercenként megújult: minden megújulás
            új prop-értéket jelentett, az effekt lefutott, és csak a "már van
            kulcsunk" korai kilépés akadályozta meg a fölösleges kérést. Ma a hook a
-           NEVET kapja, ami megújuláskor változatlan — az effekt tehát le sem fut.
+           NEVET kapja, ami megújuláskor változatlan - az effekt tehát le sem fut.
 
            A korai kilépés mégis a helyén marad: az effektet az újrapróbálás-
            számláló (tick) is újrafuttathatja, és ott ugyanúgy nem szabad új kulcsot
@@ -131,10 +131,10 @@ describe("a kulcs megszerzése", () => {
 });
 
 describe("a kulcs eldobása", () => {
-    it("kijelentkezéskor MEGTARTJA a kulcsot — hogy a késve születő piszkozat kiírható legyen", async () => {
+    it("kijelentkezéskor MEGTARTJA a kulcsot - hogy a késve születő piszkozat kiírható legyen", async () => {
         /* SZÁNDÉKOS DÖNTÉS, nem feledékenység: a kijelentkezés csak 3 másodpercig
            várja meg a mentést (pendingSave.ts), az újrapróbálás viszont tovább
-           tart — a piszkozat gyakran a kijelentkezés UTÁN íródik ki. Kulcs nélkül
+           tart - a piszkozat gyakran a kijelentkezés UTÁN íródik ki. Kulcs nélkül
            az a szöveg veszne el, amiért az egész mechanizmus van. */
         const {rerender} = render(<Probe user={USER} />);
         await waitFor(() => expect(hasDraftKey()).toBe(true));
@@ -162,14 +162,14 @@ describe("a kulcs eldobása", () => {
 });
 
 describe("ha a kulcs nem szerezhető meg", () => {
-    it("hálózati hibánál NINCS kulcs — de HÁROM próbát tesz, mielőtt feladja", async () => {
+    it("hálózati hibánál NINCS kulcs - de HÁROM próbát tesz, mielőtt feladja", async () => {
         postSpy().mockRejectedValue(new Error("Network Error"));
 
         await renderAndDrain(<Probe user={USER} />);
 
         /* Három próba, 1 és 3 másodperc szünettel (saveRetry.ts). Ez fedi a
            leggyakoribb esetet: az élesítés alatt a szerver MÉRT 2 553 ms-ig nem
-           válaszol — a második-harmadik próba már beér. */
+           válaszol - a második-harmadik próba már beér. */
         expect(keyRequests()).toHaveLength(3);
         expect(hasDraftKey()).toBe(false);
     });
@@ -192,11 +192,11 @@ describe("ha a kulcs nem szerezhető meg", () => {
     });
 });
 
-/* VERSENYHELYZET A BETÖLTÉSBEN — a hook `active` őre.
+/* VERSENYHELYZET A BETÖLTÉSBEN - a hook `active` őre.
 
    Két kulcs-kérés lehet egyszerre a levegőben (felhasználó-váltás), és a
    válaszok FORDÍTOTT sorrendben is visszaérhetnek. Ha a régi válasz felülírná a
-   frisset, az új felhasználó piszkozatai a RÉGI kulccsal titkosítódnának —
+   frisset, az új felhasználó piszkozatai a RÉGI kulccsal titkosítódnának -
    vagyis a saját szövegét soha nem kapná vissza. Semmi nem hibázik közben.
 
    A mock GYŰJTI a válaszokat ahelyett, hogy azonnal felelne: így a teszt süti el
@@ -219,7 +219,7 @@ describe("versenyhelyzet a kulcs-lekérésben", () => {
         resolvers[1]?.(KEY_B);
         await waitFor(() => expect(hasDraftKey()).toBe(true));
         resolvers[0]?.(KEY_A);
-        /* MEGVÁRJUK, hogy a késve érkező válasz FELDOLGOZÁSA is lefusson —
+        /* MEGVÁRJUK, hogy a késve érkező válasz FELDOLGOZÁSA is lefusson -
            különben a teszt csak azért volna zöld, mert még nem futott le.
            Mutáció-próbával mérve: e nélkül az `active` őr eltávolítása NEM
            buktatta ezt a tesztet, vagyis pontosan azt nem vizsgálta, amiért
@@ -229,14 +229,14 @@ describe("versenyhelyzet a kulcs-lekérésben", () => {
 
         /* A memóriában a friss (KEY_B) kulcsnak kell lennie. Úgy kérdezzük meg,
            ahogy élesben számít: titkosítunk vele, majd a KEY_B-vel próbáljuk
-           visszafejteni — ha a régi kulcs ült be, ez dob. */
+           visszafejteni - ha a régi kulcs ült be, ez dob. */
         const envelope = encryptDraft("az új felhasználó szövege");
         setDraftKey(KEY_B);
         expect(decryptDraft(envelope)).toBe("az új felhasználó szövege");
     });
 });
 
-/* A KAPU ÁLLAPOTGÉPE — ezt kérdezi a szerkesztő, és ettől függ, lehet-e írni.
+/* A KAPU ÁLLAPOTGÉPE - ezt kérdezi a szerkesztő, és ettől függ, lehet-e írni.
 
    A három állapot közti átmenetek NÉMÁN romlanak el: egy rosszul kezelt átmenet
    nem hibaüzenetet ad, hanem örökké pörgő karikát vagy egy hibakártyát, ami
@@ -324,7 +324,7 @@ describe("az újrapróbálás rétegei", () => {
     it("egy KORÁBBI munkamenet hibája nem látszik az ÚJ munkamenet elején", async () => {
         /* A hibaállapot a KULCS mellett él, tehát a siker után is ott maradhatna
            észrevétlenül: a kapu "ready", mert van kulcs. Csakhogy egy
-           felhasználó-váltásnál a kulcsot eldobjuk — és ha a régi hibajelző
+           felhasználó-váltásnál a kulcsot eldobjuk - és ha a régi hibajelző
            életben maradt volna, az ÚJ munkamenet azonnal hibakártyát kapna,
            mielőtt egyetlen kérés is elindult volna. */
         postSpy().mockRejectedValue(new Error("Network Error"));
@@ -334,7 +334,7 @@ describe("az újrapróbálás rétegei", () => {
         act(() => { window.dispatchEvent(new Event("online")); });
         await waitFor(() => expect(gateStatus()).toBe("ready"));
 
-        // Kijelentkezés, majd egy MÁSIK fiók belépése — a válasz még nem érkezett meg.
+        // Kijelentkezés, majd egy MÁSIK fiók belépése - a válasz még nem érkezett meg.
         rerender(<><Probe user={null} /><GateProbe /></>);
         postSpy().mockImplementation(() => new Promise(() => undefined));
         rerender(<><Probe user={OTHER_USER} /><GateProbe /></>);
@@ -344,7 +344,7 @@ describe("az újrapróbálás rétegei", () => {
 
     it("a MÉG FEL NEM OLDOTT hiba sem öröklődik át az új munkamenetre", async () => {
         /* Az előző teszt párja: ott a hiba után SIKER is volt, itt nincs. Az új
-           munkamenet így sem kezdhet hibakártyával — még egyetlen kérése sem
+           munkamenet így sem kezdhet hibakártyával - még egyetlen kérése sem
            indult el. (Két külön értékadás őrzi a kettőt; egyik sem fölösleges,
            ezért mindkettőnek külön tesztje van.) */
         postSpy().mockRejectedValue(new Error("Network Error"));

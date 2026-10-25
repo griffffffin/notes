@@ -16,10 +16,10 @@ type ValidationTooltipProps = {
    a hosszú párokat külön fel kell sorolni, a regex nem normalizál. */
 const STARTS_WITH_VOWEL = /^[aáeéiíoóöőuúüű]/i;
 
-/* A KÖTELEZŐ-MEZŐ hibabuborék — a NATÍV böngésző-buborék helyett, mert azt nem
+/* A KÖTELEZŐ-MEZŐ hibabuborék - a NATÍV böngésző-buborék helyett, mert azt nem
    lehet stílusozni. Ez a komponens ma már CSAK a mondatot építi; a megjelenés és a
    viselkedés (pozíció, keret, eltüntetés, képernyőn tartás) a közös
-   AnchoredTooltipben van, amit a navbar keresője is használ — így a két
+   AnchoredTooltipben van, amit a navbar keresője is használ - így a két
    hibabuborék nem tud elcsúszni egymástól.
 
    A pozíciót a fieldAnchor méri ki (a placeholder közepe), place=bottom-mal a

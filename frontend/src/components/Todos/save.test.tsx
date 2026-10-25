@@ -14,7 +14,7 @@ import {saveDraft} from "../../drafts";
 import {markDraftKeyUnavailable} from "../../draftKeySession";
 import {expectPrivateEditor} from "../../test/privateFields";
 
-/* A kérés TÖRZSE a kém felől `unknown` — az azonosítót VALÓDI vizsgálattal
+/* A kérés TÖRZSE a kém felől `unknown` - az azonosítót VALÓDI vizsgálattal
    olvassuk ki belőle, nem `as`-szal. Ha a betöltő lekérés törzse egyszer más
    alakot venne fel, ez azonnal, beszédesen bukik. */
 const idOf = (data: unknown): string => {
@@ -24,22 +24,22 @@ const idOf = (data: unknown): string => {
 
 /* Csak a SZERVERHÍVÁST cseréljük ki; a témát VALÓDIKÉNT használjuk (a téma és a
    to-do színének viszonya épp az egyik vizsgált kérdés), és a route-tábla is
-   valódi — a /update → /create váltás viselkedése az ő felelőssége. A route-fa
+   valódi - a /update → /create váltás viselkedése az ő felelőssége. A route-fa
    renderelésének kerete a közös test/renderRoutes segédben van. */
 
 /* A fixtúra a szerver VALÓDI válaszának alakjában: a tulajdonos és az
    időbélyegek is benne vannak (a Mongoose mindig küldi őket), még ha ez a teszt
-   nem is vizsgálja azokat. A `satisfies` a szerződéshez méri — egy hiányzó mező
-   innentől fordítási hiba —, de megtartja a literálokat, így a "danger" a szűk
+   nem is vizsgálja azokat. A `satisfies` a szerződéshez méri - egy hiányzó mező
+   innentől fordítási hiba -, de megtartja a literálokat, így a "danger" a szűk
    TodoColor unióhoz illeszkedik. */
 const TODO = {
     _id: "todo-1", title: "Bevásárlás", color: "danger", category: "otthon",
     order: 65536, percentage: 0, tasks: {}, taskOrder: [],
 } satisfies Todo;
 
-/* A RENDEZETT AZONOSÍTÓ-LISTA (/to-dos/order) — a szerkesztő ebből számolja a léptető
+/* A RENDEZETT AZONOSÍTÓ-LISTA (/to-dos/order) - a szerkesztő ebből számolja a léptető
    pozícióját és korlátját: három elem, a szerkesztett todo-1 az ELSŐ helyen (a piszkozat-
-   tesztek pillanatképei ezért mondanak `order: 1`-et — az a látható pozíció). */
+   tesztek pillanatképei ezért mondanak `order: 1`-et - az a látható pozíció). */
 const ORDER_IDS = ["todo-1", "todo-2", "todo-3"];
 
 /* A Context-mock ÁLLANDÓ objektumot adjon vissza: a komponensek effektjei a
@@ -76,7 +76,7 @@ beforeEach(() => {
     window.history.pushState({}, "", "/");
     /* A piszkozat CSAK titkosítva íródik ki, tehát kulcs nélkül meg sem születne
        (drafts.ts). Élesben a bejelentkezés szerzi meg; itt a mockolt auth miatt
-       kézzel adjuk oda — l. test/draftKey.ts. */
+       kézzel adjuk oda - l. test/draftKey.ts. */
     giveDraftKey();
     handleAxios.mockReset();
     handleAxios.mockImplementation((url, data, then) => {
@@ -96,7 +96,7 @@ describe("Save útvonalai", () => {
     it("/update azonosító nélkül a listát adja, nem a szerkesztőt, és nem hasal el", async () => {
         /* Közvetlen URL-beírás vagy F5 azonosító nélkül: a csupasz /to-dos/update
            nem illeszkedik a /to-dos/update/:id mintára, így a "*" ág átirányítja a
-           to-do listára — nincs mit szerkeszteni, a szerkesztő meg sem jelenik. */
+           to-do listára - nincs mit szerkeszteni, a szerkesztő meg sem jelenik. */
         window.history.pushState({}, "", "/to-dos/update");
 
         renderRoutes();
@@ -121,18 +121,18 @@ describe("Save útvonalai", () => {
         expect(screen.getByPlaceholderText("Kategória")).toHaveValue("");
     });
 
-    /* A BETÖLTÉS HIBAÁGA — a SZERVER VÁLASZA dönt, nem a hiba puszta ténye.
+    /* A BETÖLTÉS HIBAÁGA - a SZERVER VÁLASZA dönt, nem a hiba puszta ténye.
 
        Korábban itt EGYETLEN teszt állt, és az a régi viselkedést rögzítette: egy
        időtúllépés a listára navigált. Vagyis a szerkesztő egy múló hálózati
        zökkenőt (wifi-váltás, épp újrainduló szerver) ugyanúgy kezelt, mint egy
-       törölt elemet — kirakta a felhasználót, és ezzel azt ÁLLÍTOTTA, hogy az
+       törölt elemet - kirakta a felhasználót, és ezzel azt ÁLLÍTOTTA, hogy az
        eleme odalett. A backend viszont pontosan megmondja, melyikről van szó:
        403 a nem létező ÉS az idegen elemre (ownership.js), 500 a saját hibájára
        (serverError.js), és semmilyen státusz a hálózatiakra.
 
        A három eset ezért három teszt. Ugyanaz a szabály, mint az idézet-szerkesztő
-       betöltésénél (Quotes/save.tsx) — csak valódi szerver-válaszra (403) szabad a
+       betöltésénél (Quotes/save.tsx) - csak valódi szerver-válaszra (403) szabad a
        kinavigálást kimondani, a puszta hiba-tényre nem. */
     describe("a to-do betöltése elbukik", () => {
         const failTodoLoad = (error: unknown) =>
@@ -159,7 +159,7 @@ describe("Save útvonalai", () => {
             expect(screen.getByRole("button", {name: "Adatok ismételt lekérése"})).toBeVisible();
             // NEM navigáltunk el: a szerkesztő címén állunk.
             expect(window.location.pathname).toBe("/to-dos/update/todo-1");
-            /* A karika sem pörög tovább — ez volt a kinavigálás EREDETI indoka, és
+            /* A karika sem pörög tovább - ez volt a kinavigálás EREDETI indoka, és
                a jelzés ezt is megoldja (a loadFailed a spinner előtt térít el). */
             expect(document.querySelector(".spinner-border")).not.toBeInTheDocument();
         });
@@ -230,7 +230,7 @@ describe("Save színe", () => {
         // A navbar nap/hold kapcsolója: sötét -> világos téma.
         await userEvent.click(screen.getByRole("switch"));
 
-        // A téma alapszíne most "primary" lenne — a to-do sajátja marad.
+        // A téma alapszíne most "primary" lenne - a to-do sajátja marad.
         expect(cardColor()).toBe("border-danger");
     });
 
@@ -298,7 +298,7 @@ describe("Változatlan mentés", () => {
 
         /* A hiányzó cím megállítja a mentést: create-kérés nem megy ki, és a
            szerkesztőben maradunk. A hibabuborék MEGJELENÉSE react-tooltip portál +
-           canvas-mérés — azt élőben, headless renderrel igazoltuk; jsdom-ban a
+           canvas-mérés - azt élőben, headless renderrel igazoltuk; jsdom-ban a
            portál nem rajzol, ezért itt a megfigyelhető VISELKEDÉST rögzítjük. */
         expect(handleAxios.mock.calls.map((c) => c[0])).not.toContain("/to-dos/create");
         expect(window.location.pathname).toMatch(/^\/to-dos\/create\/[0-9a-f]{24}$/);
@@ -340,13 +340,13 @@ describe("Szerkesztőből kilépés célja", () => {
         await userEvent.click(screen.getByRole("button", {name: "Mentés"}));
 
         /* A mentés VISSZALÉP a böngésző-előzményben: a szűrt nézetbe, ahonnan
-           indultunk — nem a /to-dos főoldalra. Így a szűrő nem vész el. */
+           indultunk - nem a /to-dos főoldalra. Így a szűrő nem vész el. */
         await waitFor(() => expect(window.location.pathname).toBe("/to-dos/category/otthon"));
     });
 
     it("update közvetlen megnyitás után (nincs app-előzmény) a to-do listára ment", async () => {
         /* F5 vagy közvetlen link: a szerkesztő az első history-bejegyzés
-           (location.key === "default"), nincs hová visszalépni — a fallback a
+           (location.key === "default"), nincs hová visszalépni - a fallback a
            to-do lista, nem egy vak history-ugrás ki az appból. */
         window.history.pushState({}, "", "/to-dos/update/todo-1");
         renderRoutes();
@@ -363,9 +363,9 @@ describe("Szerkesztőből kilépés célja", () => {
    Mentés: van mentenivaló → ellenőriz; érvényesnél MENT, majd folytatja a
    visszalépést (proceed). A böngésző Vissza gombját a window.history.back() modellezi
    (a data router popstate-re ugyanazt az utat futtatja). */
-describe("Save — Vissza gomb (böngésző POP) a blockeren át", () => {
+describe("Save - Vissza gomb (böngésző POP) a blockeren át", () => {
     it("érvényes módosítást MENT, majd visszaenged az előző oldalra", async () => {
-        // Előzmény: a lista, majd a szerkesztő — így van hová visszalépni.
+        // Előzmény: a lista, majd a szerkesztő - így van hová visszalépni.
         window.history.pushState({}, "", "/to-dos");
         window.history.pushState({}, "", "/to-dos/update/todo-1");
         renderRoutes();
@@ -381,10 +381,10 @@ describe("Save — Vissza gomb (böngésző POP) a blockeren át", () => {
 });
 
 /* A szerkesztő ELHAGYÁSA (logóra kattintás, Vissza gomb, bármely navigáció) a
-   szerkesztő leválását (unmount) jelenti — ilyenkor ugyanaz a mentés fusson le, mint
+   szerkesztő leválását (unmount) jelenti - ilyenkor ugyanaz a mentés fusson le, mint
    a Mentés/Escape-nél, csak navigáció nélkül. A leválást a teszt az unmount()-tal
    modellezi. A legfontosabb a NEGATÍV eset: a Mentés utáni leválás ne mentsen újra. */
-describe("Save — mentés leváláskor (logó/Vissza/navigáció)", () => {
+describe("Save - mentés leváláskor (logó/Vissza/navigáció)", () => {
     it("módosított to-do a szerkesztő leválásakor (unmount) mentődik", async () => {
         window.history.pushState({}, "", "/to-dos/update/todo-1");
         const view = renderRoutes();
@@ -429,7 +429,7 @@ describe("Save — mentés leváláskor (logó/Vissza/navigáció)", () => {
    védi az otthagyott munkát: a mentés még ÉRVÉNYES tokennel megy, mielőtt az auth
    15 perces tétlenségi kijelentkezése lejáratná a session-t. Az idézet-szerkesztő
    ugyanezt teszi, ugyanazzal a közös órával (Editor/useIdleTimer). */
-describe("Save — autosave tétlenség után", () => {
+describe("Save - autosave tétlenség után", () => {
     it("tétlenség után menti a módosítást és a listára navigál", async () => {
         vi.useFakeTimers();
         try {
@@ -461,7 +461,7 @@ describe("Save — autosave tétlenség után", () => {
             fireEvent.change(requireElement("#createColumn", HTMLInputElement), {target: {value: "Módosított cím"}});
             handleAxios.mockClear();
 
-            // 9 perc tétlenség, egy billentyű, majd újabb 9 perc — összesen 18 perc, de
+            // 9 perc tétlenség, egy billentyű, majd újabb 9 perc - összesen 18 perc, de
             // tétlenül csak 9 → NEM autosave-el, és bent maradunk a szerkesztőben.
             await act(async () => { await vi.advanceTimersByTimeAsync(9 * 60 * 1000); });
             await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown")); });
@@ -484,7 +484,7 @@ describe("Save — autosave tétlenség után", () => {
 
             await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60 * 1000); });
 
-            // Nincs mentenivaló: a felhasználót hagyjuk a szerkesztőben — a 15 perces
+            // Nincs mentenivaló: a felhasználót hagyjuk a szerkesztőben - a 15 perces
             // tétlenségi kijelentkezés majd a szokott módon jön.
             expect(handleAxios.mock.calls.some((c) => c[0] === "/to-dos/update")).toBe(false);
             expect(window.location.pathname).toBe("/to-dos/update/todo-1");
@@ -494,7 +494,7 @@ describe("Save — autosave tétlenség után", () => {
     });
 });
 
-/* A LEVÁLÁSKORI MENTÉS — és amit ez a teszt MA rögzít.
+/* A LEVÁLÁSKORI MENTÉS - és amit ez a teszt MA rögzít.
 
    Korábban itt egy zárványolt token átadását kértük számon: a kijelentkezés a
    hívás pillanatára már törölte az élő tokent, tehát a mentésnek magával kellett
@@ -502,11 +502,11 @@ describe("Save — autosave tétlenség után", () => {
 
    EZ A MECHANIZMUS MEGSZŰNT, mert szükségtelenné vált: a hitelesítés HttpOnly
    sütiből megy, amit a böngésző a React-fa lebomlása után is elküld. A teszt
-   viszont marad, két állítással — hogy a mentés LEVÁLÁSKOR IS elindul (ez a
+   viszont marad, két állítással - hogy a mentés LEVÁLÁSKOR IS elindul (ez a
    lényeg, ez őrzi a mentetlen munkát), és hogy tokent NEM adunk át. A második
    nem formaság: ha egyszer visszakerülne egy ötödik argumentum, az azt
    jelentené, hogy a token megint megfordul a JavaScriptben. */
-describe("Save — a leváláskori mentés", () => {
+describe("Save - a leváláskori mentés", () => {
     it("az unmount elindítja a mentést, tokent viszont nem ad át", async () => {
         window.history.pushState({}, "", "/to-dos/update/todo-1");
         const view = renderRoutes();
@@ -524,20 +524,20 @@ describe("Save — a leváláskori mentés", () => {
 
 /* A SORSZÁM-VÁLASZTÓ felső korlátja. A szerkesztő a rendezett azonosító-listából
    (/to-dos/order) számolja: létrehozásnál a meglévő elemek száma (N), módosításnál N-1
-   — mert a szerkesztett elem a saját helyén MÁR bent van a listában. Az Order ehhez
+   - mert a szerkesztett elem a saját helyén MÁR bent van a listában. Az Order ehhez
    ad még egyet (max = last + 1), tehát a legnagyobb választható pozíció create-nél
    N+1, update-nél N.
 
    Elcsúszva ez NÉMÁN romlik el: a léptető felenged egy olyan pozíciót, ami nem
-   létezik — a mentés a lista szélére kérné az elemet, nem oda, ahova a felhasználó
+   létezik - a mentés a lista szélére kérné az elemet, nem oda, ahova a felhasználó
    tette. A mock 3 meglévő elemet ad (ORDER_IDS). */
-describe("Save — a sorszám-választó felső korlátja", () => {
+describe("Save - a sorszám-választó felső korlátja", () => {
     // A stepper száma a tooltip-horgonyon ül; a + gomb a Bootstrap-ikon.
     const orderValue = () => requireElement('[data-tooltip-id="order-tooltip"]', HTMLElement).textContent;
     const stepUpToLimit = async () => {
         const plus = requireElement(".bi-plus-circle", SVGSVGElement);
         fireEvent.mouseDown(plus);
-        // Bőven több idő, mint amennyi a határig lépéshez kell — a stepper megáll a maxon.
+        // Bőven több idő, mint amennyi a határig lépéshez kell - a stepper megáll a maxon.
         await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
         fireEvent.mouseUp(plus);
         await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
@@ -574,17 +574,17 @@ describe("Save — a sorszám-választó felső korlátja", () => {
     });
 });
 
-/* VERSENYHELYZET a betöltő effektben — a save.tsx `active` zászlójának őre.
+/* VERSENYHELYZET a betöltő effektben - a save.tsx `active` zászlójának őre.
    A /to-dos/update/:id route-on a szerkesztő NEM mountol újra, ha csak az :id
    változik (a route key="update" mindkét címen ugyanaz), tehát az effekt fut le
    megint. A két betöltés válasza fordított sorrendben is visszaérhet, és a LEJÁRT
    kérés callbackje felülírhatná a friss to-do mezőit ÉS a loadedTodo pillanatképet
-   is — az utóbbi a súlyosabb: a "változott-e?" ellenőrzés attól kezdve a MÁSIK
+   is - az utóbbi a súlyosabb: a "változott-e?" ellenőrzés attól kezdve a MÁSIK
    to-dóhoz hasonlítana, és a mentés a szerkesztett elemre írná a rossz adatot.
    Néma hiba: semmi nem dob, az űrlap kitöltve áll, csak nem azzal, amit nyitottunk.
 
    A válaszokat itt nem a mock süti el, hanem a teszt, kézzel, rossz sorrendben. */
-describe("Save — versenyhelyzet a betöltésben", () => {
+describe("Save - versenyhelyzet a betöltésben", () => {
     /* A /to-dos/id hívások callbackjeit összegyűjti ahelyett, hogy válaszolna; a
        többi végpont (azonosító-lista, lista) marad automatikus, különben a szerkesztő
        a betöltőn ragadna. */
@@ -645,7 +645,7 @@ describe("Save — versenyhelyzet a betöltésben", () => {
 
         act(() => at(pending, 1).then(axiosResponse({...TODO, _id: "todo-1", title: "Friss to-do"})));
         await waitFor(() => expect(screen.getByPlaceholderText("Cím")).toHaveValue("Friss to-do"));
-        // A lejárt kérés elszáll (pl. timeout) — az ő hiba-ága a listára navigálna.
+        // A lejárt kérés elszáll (pl. timeout) - az ő hiba-ága a listára navigálna.
         act(() => staleError({message: "timeout of 15000ms exceeded"}));
 
         expect(window.location.pathname).toBe("/to-dos/update/todo-1");
@@ -653,7 +653,7 @@ describe("Save — versenyhelyzet a betöltésben", () => {
     });
 
     /* Az AZONOSÍTÓ-LISTA visszahívásának őre. A lista a léptető korlátját ÉS a mentéskor
-       küldött szomszédokat adja — egy LEJÁRT futás késve érkező listája felülírhatná a
+       küldött szomszédokat adja - egy LEJÁRT futás késve érkező listája felülírhatná a
        frisset (a léptető a régi korláttal, a mentés a régi szomszédokkal dolgozna), és
        egy fölösleges betöltést is indítana a lejárt elemre. A két listát itt KÜLÖN
        hosszal küldjük, hogy a felülírás a léptető korlátján látsszon. */
@@ -693,10 +693,10 @@ describe("Save — versenyhelyzet a betöltésben", () => {
 /* A LÉPTETŐ MINT ÁTHELYEZÉS. A ritka sorszámozás óta a léptető értéke a LÁTHATÓ
    POZÍCIÓ (a rendezett azonosító-listából), és a mentés nem számot küld, hanem a két
    szomszédot (CardList/placement.ts; a szerver fele: backend controllers/placement.test.js).
-   A user feltétele: a léptető útja megmarad — létrehozásnál a lista eleje (az
-   alapértelmezés) és vége, módosításnál a mozgatás —, és ha a pozíció NEM változott, a
+   A user feltétele: a léptető útja megmarad - létrehozásnál a lista eleje (az
+   alapértelmezés) és vége, módosításnál a mozgatás -, és ha a pozíció NEM változott, a
    mentés helyet sem kér: a to-do a helyén marad. */
-describe("Save — a léptető helyet kér, nem sorszámot", () => {
+describe("Save - a léptető helyet kér, nem sorszámot", () => {
     const orderValue = () => requireElement('[data-tooltip-id="order-tooltip"]', HTMLElement).textContent;
     /* Egy KATTINTÁS a léptetőn (lenyomás + azonnali felengedés): a kattintás egyetlen
        lépése is az időzítőn megy (Todos/order.tsx STEP_DELAY_MS), tehát megvárjuk. */
@@ -732,7 +732,7 @@ describe("Save — a léptető helyet kér, nem sorszámot", () => {
         await userEvent.type(screen.getByPlaceholderText("Kategória"), "otthon");
     };
 
-    it("LÉTREHOZÁS alapból a lista ELEJÉRE: az első elem elé — sorszám nélkül", async () => {
+    it("LÉTREHOZÁS alapból a lista ELEJÉRE: az első elem elé - sorszám nélkül", async () => {
         await fillNewTodo();
         expect(orderValue()).toBe("1");
 
@@ -751,7 +751,7 @@ describe("Save — a léptető helyet kér, nem sorszámot", () => {
         await waitFor(() => expect(sentBody("/to-dos/create")).toMatchObject({after: "todo-3", before: null}));
     });
 
-    it("ha a szerkesztett to-do NINCS a rendezett listában, az betöltési hiba — nem „1. hely”", async () => {
+    it("ha a szerkesztett to-do NINCS a rendezett listában, az betöltési hiba - nem „1. hely”", async () => {
         /* A két kérés között törölték, vagy a szerver önellentmondó: a pozíció nem
            kitalálható, és egy kitalált 1 a mentéskor rossz helyet kérne. */
         handleAxios.mockImplementation((url, data, then) => {
@@ -805,17 +805,17 @@ describe("Save — a léptető helyet kér, nem sorszámot", () => {
     });
 });
 
-/* AZ AZONOSÍTÓ-LISTA LEKÉRÉSÉNEK BUKÁSA — ezt az átvizsgálás találta (2026-08-18), még
+/* AZ AZONOSÍTÓ-LISTA LEKÉRÉSÉNEK BUKÁSA - ezt az átvizsgálás találta (2026-08-18), még
    a sorszám-korlát (akkor /to-dos/last/order) lekérésén.
 
    A szerkesztő MINDIG lekéri a rendezett azonosító-listát (/to-dos/order), /update-nél
-   utána a to-dót is. A betöltő karika akkor tűnik el, ha a lista megérkezett — ha a
+   utána a to-dót is. A betöltő karika akkor tűnik el, ha a lista megérkezett - ha a
    lekérés bukása csak naplózna, a karika ÖRÖKKÉ pörögne, és pont azt ígérné, ami
    sosem jön. A /create ágon ez a KIZÁRÓLAGOS kérés, tehát ott egy hálózati zökkenő
    használhatatlan képernyőt hagyna maga után.
 
    Ugyanaz a hibaosztály, mint a listáé volt: a felület nem hazudik szándékosan,
-   csak épp semmit nem mond — a felhasználó vár valamire, ami nem fog megjönni. */
+   csak épp semmit nem mond - a felhasználó vár valamire, ami nem fog megjönni. */
 describe("Az azonosító-lista lekérése elbukik", () => {
     const failOrderIds = () => handleAxios.mockImplementation((url, data, then, catchError) => {
         if (url === "/to-dos/order") catchError(new Error("Network Error"));
@@ -880,11 +880,11 @@ describe("Az azonosító-lista lekérése elbukik", () => {
 });
 
 /* A PISZKOZAT a to-do szerkesztőjében. A mechanizmus közös (drafts.ts), és a
-   részletes eseteket az idézet-szerkesztő tesztje fedi le — itt azt bizonyítjuk,
+   részletes eseteket az idézet-szerkesztő tesztje fedi le - itt azt bizonyítjuk,
    hogy a to-do SAJÁT mezői (alsorok, kategória, szín) is átjönnek. Ez a
    szekciók közti ELTÉRÉS pontja: az idézetnek négy mezője van, a to-dónak hat,
    köztük két összetett szerkezet. */
-describe("TodoSave — piszkozat", () => {
+describe("TodoSave - piszkozat", () => {
     const DRAFT_KEY = "notes-draft:to-dos:todo-1";
 
     afterEach(() => localStorage.clear());
@@ -908,7 +908,7 @@ describe("TodoSave — piszkozat", () => {
 
         /* A TARTALMAT kérdezzük, nem a nyers tárolt értéket: az titkosítva fekszik
            ott (drafts.ts). Hogy a lemezen tényleg olvashatatlan, azt a
-           drafts.test.ts vizsgálja — itt az a kérdés, MI került a piszkozatba. */
+           drafts.test.ts vizsgálja - itt az a kérdés, MI került a piszkozatba. */
         const stored = readStoredDraft(DRAFT_KEY);
         expect(stored).not.toBeNull();
         // A to-do saját szerkezetei is benne vannak, nem csak a cím.
@@ -917,10 +917,10 @@ describe("TodoSave — piszkozat", () => {
     });
 
     it("a visszaállítás a címet, a kategóriát ÉS az alsorokat is helyreállítja", async () => {
-        /* A `base` a szerver AKKORI állapota — itt pontosan az, amit a fixtúra ad,
+        /* A `base` a szerver AKKORI állapota - itt pontosan az, amit a fixtúra ad,
            tehát a szerveren azóta semmi nem változott: a piszkozat MAGÁTÓL
            visszaáll, kérdés nélkül. A to-do saját szerkezetei (alsorok, sorrend)
-           is átjönnek — ez a szekciók közti különbség pontja. */
+           is átjönnek - ez a szekciók közti különbség pontja. */
         localStorage.setItem(DRAFT_KEY, JSON.stringify({
             savedAt: Date.now(),
             payload: {
@@ -948,19 +948,19 @@ describe("TodoSave — piszkozat", () => {
 
    Ez a blokk a projekt egyik legdrágább hibáját őrzi. Korábban EGYETLEN jelző
    (`leftViaForm`) jelentette azt is, hogy "most mentek", és azt is, hogy "a mentés
-   kész, megyek" — a shouldBlock pedig ezt nézte. Emiatt a mentés TELJES ideje alatt
+   kész, megyek" - a shouldBlock pedig ezt nézte. Emiatt a mentés TELJES ideje alatt
    (a 15 másodperces időkorlátig!) bárki navigációja szabadon átment: a türelmetlen
    második kattintás vagy a logó elvitte a felhasználót a szerkesztőből, a mentés
-   utána bukott el, és a beírt szöveg NYOMTALANUL elveszett — se mentés, se
+   utána bukott el, és a beírt szöveg NYOMTALANUL elveszett - se mentés, se
    piszkozat, se üzenet. Mérve, 2026-08-20.
 
    A mai őr a `savingRef`: amíg a kérés úton van, a shouldBlock igazat ad, tehát a
    logó, a "+", az Escape és a böngésző Vissza gombja is tehetetlen. Az őr egyetlen
-   sor, amit egy refaktor némán kivehet — ezért kell rá teszt. */
+   sor, amit egy refaktor némán kivehet - ezért kell rá teszt. */
 /* A LÁNCRA VÁRÁS TÜRELME. Az alábbi próbák nem egy renderre várnak, hanem egy
    TÖBB LÉPÉSES LÁNCRA: kattintás → űrlap-beküldés → navigáció → a blocker
    közbelép → effekt → mentés-állapot → újrarajzolás. A `waitFor` alapértelmezett
-   EGY másodperce ehhez terhelt gépen kevés — 2026-08-21-én ez a tesztsor
+   EGY másodperce ehhez terhelt gépen kevés - 2026-08-21-én ez a tesztsor
    pontosan így bukott el kétszer, miközben a Pi négy magján párhuzamos
    commit-ellenőrzés futott (izoláltan 45/45 zöld).
 
@@ -969,10 +969,10 @@ describe("TodoSave — piszkozat", () => {
    terheltsége dönti el, zöld-e a tesztsor. */
 const CHAIN = {timeout: 5000};
 
-describe("Save — mentés közben nem lehet elhagyni a szerkesztőt", () => {
+describe("Save - mentés közben nem lehet elhagyni a szerkesztőt", () => {
     /* A mentés VÁLASZÁT visszatartjuk: így a teszt abban az ablakban vizsgálódik,
        amikor a kérés már elment, de még nem jött rá felelet. Élesben ez akár 15
-       másodperc (a kérés időkorlátja) — bőven elég ahhoz, hogy a felhasználó
+       másodperc (a kérés időkorlátja) - bőven elég ahhoz, hogy a felhasználó
        türelmetlen legyen. */
     const pendingSave = (): Array<{ok: () => void; fail: () => void}> => {
         const pending: Array<{ok: () => void; fail: () => void}> = [];
@@ -1023,10 +1023,10 @@ describe("Save — mentés közben nem lehet elhagyni a szerkesztőt", () => {
         /* EZ A TESZT MÉRI A `savingRef`-ET, a fenti logós NEM.
 
            Amíg az űrlap "piszkos" (eltér a szerverétől), a shouldBlock a dirty
-           jelző miatt amúgy is blokkol — a mutáció-próba ezt le is leplezte: a
+           jelző miatt amúgy is blokkol - a mutáció-próba ezt le is leplezte: a
            `savingRef.current ||` kivételére EGYETLEN teszt sem bukott meg. Itt
            viszont a felhasználó a mentés MEGINDÍTÁSA UTÁN visszaírja az eredeti
-           szöveget, tehát az űrlap újra érintetlennek látszik — pedig a kérés úton
+           szöveget, tehát az űrlap újra érintetlennek látszik - pedig a kérés úton
            van. Ilyenkor egyedül a `savingRef` tart bent minket; nélküle a logó
            kivinne, a szerkesztő leválna, és a bukó mentés válaszát már senki nem
            kezelné (se piszkozat, se üzenet). */
@@ -1071,7 +1071,7 @@ describe("Save — mentés közben nem lehet elhagyni a szerkesztőt", () => {
         act(() => at(pending, 0).fail());
 
         /* KÉT JELZÉS: a felirat visszaáll (ez maga a visszajelzés), és közben a
-           szöveg biztonságba került a piszkozatba. A FÓKUSZ nem itt vizsgálandó —
+           szöveg biztonságba került a piszkozatba. A FÓKUSZ nem itt vizsgálandó -
            ezt a mentést a GOMB indította, tehát a kattintás miatt amúgy is rajta
            van a fókusz; a mutáció-próba pontosan ezt a hamis zöldet mutatta meg.
            A fókusz-visszajelzésnek a logóval indított mentésnél van értelme, és a
@@ -1087,7 +1087,7 @@ describe("Save — mentés közben nem lehet elhagyni a szerkesztőt", () => {
     it("a LOGÓval indított mentés bukása után a Mentés gombra kerül a fókusz", async () => {
         /* EZ A FUNKCIÓ ITT SZÜLETETT. A mentést nem csak a gomb indítja: a logó, a
            "+", az Escape és a böngésző Vissza gombja is (a blockeren át). Ilyenkor a
-           felhasználó a LOGÓRA néz, nem az űrlap aljára — a "Mentés…" → "Mentés"
+           felhasználó a LOGÓRA néz, nem az űrlap aljára - a "Mentés…" → "Mentés"
            visszaváltás elkerülné a figyelmét, és annyit látna, hogy a logó nem
            csinál semmit. A fókuszgyűrű odaviszi a szemet, ÚJ elem és
            elrendezés-tolás nélkül (a user kifejezett kérése volt, hogy ne ugorjon
@@ -1116,7 +1116,7 @@ describe("Save — mentés közben nem lehet elhagyni a szerkesztőt", () => {
            A második pontosan előfordult, amikor a `hasSilentWork()` megkapta a
            `!savingRef.current` feltételt: az őr helyes volt, de vele együtt a
            várakozás is elveszett. Ezért ad a szerkesztő a KIJELENTKEZÉSNEK a már
-           futó mentés ígéretét (inFlightRef) — se dupla mentés, se otthagyott. */
+           futó mentés ígéretét (inFlightRef) - se dupla mentés, se otthagyott. */
         const pending = pendingSave();
         await openAndEdit();
 
@@ -1127,12 +1127,12 @@ describe("Save — mentés közben nem lehet elhagyni a szerkesztőt", () => {
         const logout = flushPendingSaves().then(() => { exited = true; });
 
         /* A mentés MÉG FUT: a kilépésnek várnia kell rá. Egy mikrotaszk-forduló
-           bőven elég ahhoz, hogy egy AZONNAL teljesülő ígéret lefusson — tehát ha
+           bőven elég ahhoz, hogy egy AZONNAL teljesülő ígéret lefusson - tehát ha
            a flush nem várna (a hibás viselkedés), az `exited` MÁR itt igaz lenne. */
         await act(async () => { await Promise.resolve(); });
         expect(exited).toBe(false);
 
-        // Most beérkezik a mentés válasza — innentől mehet a kilépés.
+        // Most beérkezik a mentés válasza - innentől mehet a kilépés.
         await act(async () => { at(pending, 0).ok(); });
         await logout;
 
@@ -1142,7 +1142,7 @@ describe("Save — mentés közben nem lehet elhagyni a szerkesztőt", () => {
     it("futó mentés MELLÉ a leválás nem indít másodikat (nincs dupla mentés)", async () => {
         /* A kijelentkezés nem router-navigáció, ezért a blocker nem látja: a
            szerkesztő egyszerűen leválik. Ilyenkor a leváláskori mentés a MÁR FUTÓ
-           mentés mellé indítana egy másodikat — create-nél az két to-do volna.
+           mentés mellé indítana egy másodikat - create-nél az két to-do volna.
            Az őr a hasSilentWork() `!savingRef.current` feltétele. */
         const pending = pendingSave();
         const view = await openAndEdit();
@@ -1156,14 +1156,14 @@ describe("Save — mentés közben nem lehet elhagyni a szerkesztőt", () => {
     });
 });
 
-/* A LÉTREHOZÁS AZONOSÍTÓJA — a duplikáció elleni védelem kliens-oldali fele.
+/* A LÉTREHOZÁS AZONOSÍTÓJA - a duplikáció elleni védelem kliens-oldali fele.
 
    A szerver az `_id` egyedi indexéből ismeri fel a megismételt létrehozást
    (backend/src/controllers/createOnce.js), de ehhez az azonosítónak a KLIENSTŐL
-   kell jönnie, és UGYANANNAK kell maradnia a szerkesztő teljes élete alatt — az
+   kell jönnie, és UGYANANNAK kell maradnia a szerkesztő teljes élete alatt - az
    oldal újratöltését is beleértve. Ha új azonosító születne, a védelem nem
    hibázna, csak épp nem védene: a mentés új elemként menne át. */
-describe("Save — a create azonosítója", () => {
+describe("Save - a create azonosítója", () => {
     afterEach(() => localStorage.clear());
 
     const idOfCreate = () => {
@@ -1192,7 +1192,7 @@ describe("Save — a create azonosítója", () => {
 
     it("F5 UTÁN ugyanazt az azonosítót küldi (a piszkozatból)", async () => {
         /* EZ A LÉNYEGI ESET. A felhasználó ír, a mentés elbukik (piszkozat), majd
-           újratölti az oldalt — épp azért, mert valami nem stimmelt. Ha ilyenkor
+           újratölti az oldalt - épp azért, mert valami nem stimmelt. Ha ilyenkor
            új azonosító születne, a következő mentés ÚJ elemet hozna létre azon
            felül, amit az első kérés esetleg mégis létrehozott. */
         const DRAFT_ID = "507f1f77bcf86cd799439011";
@@ -1235,15 +1235,15 @@ describe("Save — a create azonosítója", () => {
 
    Bejelentés nélküli, de valódi hiba, ami az idempotencia-tesztek írása közben
    bukott ki (2026-08-21). A kötelező mezők ÉRVÉNYESSÉGE külön jelzőben él, amit a
-   felhasználó gépelése állít igazra — update-nél ezen felül a szerver-betöltés is.
+   felhasználó gépelése állít igazra - update-nél ezen felül a szerver-betöltés is.
    Create-nél viszont nincs betöltés, és a piszkozat PROGRAMBÓL tölti ki a mezőket:
    a jelzők hamisak maradtak, tehát a Mentés a kitöltött mezők fölé írta ki, hogy
-   "kitöltése kötelező". A szöveg ott volt a képernyőn, mégsem lehetett elmenteni —
+   "kitöltése kötelező". A szöveg ott volt a képernyőn, mégsem lehetett elmenteni -
    pontosan az a fajta hiba, ami nem hibaüzenetnek látszik, hanem a mi hazugságunk.
 
    A teszt SEMMIHEZ NEM NYÚL a visszatöltés után: ha a mentés elindul, a jelzők
    helyesen álltak be. */
-describe("Save — a visszatöltött create-piszkozat menthető", () => {
+describe("Save - a visszatöltött create-piszkozat menthető", () => {
     afterEach(() => localStorage.clear());
 
     it("érintetlen visszatöltés után a Mentés MENT, nem hibabuborékot ad", async () => {
@@ -1264,18 +1264,18 @@ describe("Save — a visszatöltött create-piszkozat menthető", () => {
     });
 });
 
-/* A PISZKOZAT-KULCS KAPUJA — a szerkesztő csak védett munkához nyílik meg.
+/* A PISZKOZAT-KULCS KAPUJA - a szerkesztő csak védett munkához nyílik meg.
 
    MIÉRT KAPU, ÉS NEM FIGYELMEZTETÉS: kulcs nélkül nincs piszkozat (drafts.ts),
    tehát egy elbukott mentés után a beírt szöveg SEHOL nem létezne. És a kulcs-
-   lekérés pontosan akkor bukik el, amikor a mentés is el fog — ugyanaz a
+   lekérés pontosan akkor bukik el, amikor a mentés is el fog - ugyanaz a
    hálózat, ugyanaz a szerver. A "van szövegem, de nincs másolata" állapot ezért
    nem üzenetet kap, hanem nem jön létre.
 
    A GLOBÁLIS beforeEach ad kulcsot (l. test/draftKey.ts), ezért ezek a tesztek
-   előbb ELVESZIK — pont az az állapot érdekes, ami akkor van, amikor a lekérés
+   előbb ELVESZIK - pont az az állapot érdekes, ami akkor van, amikor a lekérés
    még nem ért be, vagy elbukott. */
-describe("TodoSave — a piszkozat-kulcs kapuja", () => {
+describe("TodoSave - a piszkozat-kulcs kapuja", () => {
     it("kulcs nélkül NEM nyílik meg a szerkesztő, a kulcs megérkezésekor viszont igen", async () => {
         clearDraftKey();
         window.history.pushState({}, "", "/to-dos/update/todo-1");
@@ -1290,10 +1290,10 @@ describe("TodoSave — a piszkozat-kulcs kapuja", () => {
         await waitFor(() => expect(screen.getByPlaceholderText("Cím")).toHaveValue("Bevásárlás"), CHAIN);
     });
 
-    it("ha a kulcs nem szerezhető meg, a hibakártya jön — és az újrapróbálás megnyitja", async () => {
+    it("ha a kulcs nem szerezhető meg, a hibakártya jön - és az újrapróbálás megnyitja", async () => {
         /* A SORREND A VALÓSÁGOT KÖVETI: a szerkesztő megnyílik (karika), a
            kulcs-lekérés fut, és csak AZUTÁN derül ki, hogy nem sikerül. A kapu
-           ugyanis megnyitáskor magától újrapróbál — ha a bukást a render ELÉ
+           ugyanis megnyitáskor magától újrapróbál - ha a bukást a render ELÉ
            tennénk, azt az első próbálkozás azonnal törölné, és a teszt egy soha
            be nem következő állapotot várna. (Az első változatom pont ezen
            bukott el.) */
@@ -1307,7 +1307,7 @@ describe("TodoSave — a piszkozat-kulcs kapuja", () => {
         expect(screen.queryByPlaceholderText("Cím")).not.toBeInTheDocument();
 
         /* A gomb a kulcs-lekérést is újraindítja. Itt nincs valódi hálózat (a
-           handleAxios mockolt, a kulcsot az app a saját útján kapná) — a
+           handleAxios mockolt, a kulcsot az app a saját útján kapná) - a
            lényeg, hogy a hibaállapotból KIVEZET, és amint a kulcs megvan, a
            szerkesztő megnyílik. */
         await userEvent.click(screen.getByRole("button", {name: "Adatok ismételt lekérése"}));
@@ -1319,7 +1319,7 @@ describe("TodoSave — a piszkozat-kulcs kapuja", () => {
     it("KÉSVE érkező kulcs mellett is VISSZATÖLTI a piszkozatot", async () => {
         /* A párja a Quotes/save.test.tsx-ben, ott az indoklás is: a szerkesztő a
            piszkozatot a LEGELSŐ renderben olvassa ki, a kulcs viszont csak egy
-           kérésnyivel később érkezik — ha a belseje a kulcs előtt lefutna, a
+           kérésnyivel később érkezik - ha a belseje a kulcs előtt lefutna, a
            mentetlen munka némán elveszne. */
         // A pillanatkép `order`-e a LÁTHATÓ POZÍCIÓ (a todo-1 az ORDER_IDS első eleme).
         const server = {title: TODO.title, category: TODO.category, color: TODO.color,
@@ -1334,9 +1334,9 @@ describe("TodoSave — a piszkozat-kulcs kapuja", () => {
         await waitFor(() => expect(screen.getByPlaceholderText("Cím")).toHaveValue("A mentetlen címem"), CHAIN);
     });
 
-    it("ÍRHATATLAN tároló mellett a szerkesztő használható — csak a piszkozat esik ki", async () => {
+    it("ÍRHATATLAN tároló mellett a szerkesztő használható - csak a piszkozat esik ki", async () => {
         /* A MENTÉSHEZ NEM KELL localStorage: az csak egy EXTRA réteg (a
-           piszkozat). A kapu ezért SZÁNDÉKOSAN nem méri a tároló írhatóságát —
+           piszkozat). A kapu ezért SZÁNDÉKOSAN nem méri a tároló írhatóságát -
            l. a párját a Quotes/save.test.tsx-ben, ahol a mentés elindulását is
            vizsgáljuk. */
         const setItem = vi.spyOn(Storage.prototype, "setItem")
@@ -1352,7 +1352,7 @@ describe("TodoSave — a piszkozat-kulcs kapuja", () => {
 
 /* A BÖNGÉSZŐ NE MENTSE EL és ne adja tovább a beírt szöveget (privateFields.ts): a Chrome a
    munkamenet-fájlba nyíltan írná a mezőket (mérve), Androidon pedig a billentyűzet javasolna. */
-describe("Save — a beírt szöveg a szerkesztőben marad", () => {
+describe("Save - a beírt szöveg a szerkesztőben marad", () => {
     it("a form és minden szövegmező, a listaelemeké is, kikapcsolja a böngésző mentéseit és a billentyűzet-javaslatokat", async () => {
         window.history.pushState({}, "", "/to-dos/create");
         renderRoutes();

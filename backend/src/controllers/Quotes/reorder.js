@@ -13,7 +13,7 @@ const {placementOf} = require("../../middleware/validators");
 module.exports = router.post("/", async (request, response) => {
     try {
         const slot = await resolveSlot(Quotes, request.userId, placementOf(request.body), request.item);
-        /* Ha az idézet MÁR ott áll, ahova kérik, arra a saját, beszédes válasz jár —
+        /* Ha az idézet MÁR ott áll, ahova kérik, arra a saját, beszédes válasz jár -
            írás (és a változás-számláló léptetése) nélkül. */
         if (slot.unchanged) return response.json("Sorrend változatlan.");
         await writeItem(Quotes, request.userId, request.body.id, {}, slot);

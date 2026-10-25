@@ -2,7 +2,7 @@
    export menti-e (scripts/exportSections.js).
 
    Miért kap ez saját hálót? Mert a mentésből kimaradás a legcsendesebb hiba a
-   projektben: nem kivétel, nem hibás válasz, nem is lassulás — egyszerűen nincs
+   projektben: nem kivétel, nem hibás válasz, nem is lassulás - egyszerűen nincs
    fájl. Semmi nem jelez, amíg valaki vissza nem akar állítani. A felderítő ezt
    hangossá teszi (nyilatkozat nélküli modell = hiba + nem-nulla kilépés), ez a
    teszt pedig előrehozza a bukást ÉJJEL EGYRŐL a commit pillanatára.
@@ -12,7 +12,7 @@
    többi szekció mentése MÉG elkészül. Ezt a viselkedést is teszt őrzi.
 
    Két rétegben dolgozik: a hibaágakat kitalált ("fake") modellekkel járja végig
-   — így nem kell ideiglenes fájlokat gyártani —, egy teszt viszont a VALÓDI
+   - így nem kell ideiglenes fájlokat gyártani -, egy teszt viszont a VALÓDI
    modell-mappára fut, mert a felejtés pont ott történik. */
 const test = require("node:test");
 const assert = require("node:assert");
@@ -22,7 +22,7 @@ const {discoverSections, sectionsFrom} = require("./exportSections");
 const Users = require("../src/models/users");
 
 /* Modellt utánzó minimális objektum. A felderítő csak két dolgot néz rajta: a
-   nyilatkozatot (exportName) és azt, hogy a séma ismeri-e a szükséges mezőket —
+   nyilatkozatot (exportName) és azt, hogy a séma ismeri-e a szükséges mezőket -
    ezt a `schema.path()` utánzása adja. A nyilatkozat SZÓRÁSSAL kerül be, hogy a
    "semmit nem mond magáról" eset (üres objektum) valóban hiányzó saját
    tulajdonság legyen, ne `undefined` értékű. */
@@ -53,11 +53,11 @@ test("a valódi modellek MINDEGYIKE dönt magáról (ez a kapu)", () => {
    pl. csak ".js"-t ismer, a modell viszont már ".ts"), a hiányzó szekcióról
    NINCS hibaüzenet: a felderítő nem tud a létezéséről, tehát nincs mit
    panaszolnia. A `sections` rövidebb lesz, `errors` üres marad, a szkript
-   sikeresen lefut — és egy egész szekció adata kimarad a mentésből.
+   sikeresen lefut - és egy egész szekció adata kimarad a mentésből.
 
    Ez a teszt zárja a rést azzal, hogy a MAPPÁT kérdezi, nem a felderítőt: a
    fájllistát SZÁNDÉKOSAN másképp állítja elő (minden nem-teszt fájl), mint a
-   vizsgált kód. Két független szabály, aminek egyeznie kell — ha széttartanak,
+   vizsgált kód. Két független szabály, aminek egyeznie kell - ha széttartanak,
    ez pirosra vált. Egy közös segédfüggvényt használva a teszt együtt tévedne a
    kóddal, és pont azt nem venné észre, amiért íródott. */
 test("a modell-mappa MINDEN fájlja elszámol magával", () => {
@@ -66,7 +66,7 @@ test("a modell-mappa MINDEN fájlja elszámol magával", () => {
         .filter((file) => !file.includes(".test."))
         .sort();
 
-    assert.ok(files.length > 0, "üres a modell-mappa — rossz útvonalon keresünk?");
+    assert.ok(files.length > 0, "üres a modell-mappa - rossz útvonalon keresünk?");
 
     const {sections} = discoverSections();
     for (const file of files) {
@@ -96,7 +96,7 @@ test("a nyilatkozat nélküli modell HIBÁT okoz, néven nevezve", () => {
 });
 
 /* A keményítés lényege: a hangos hiba nem viheti magával a működő mentéseket.
-   Enélkül egy elfelejtett nyilatkozat MINDEN szekció aznapi mentését elhagyná —
+   Enélkül egy elfelejtett nyilatkozat MINDEN szekció aznapi mentését elhagyná -
    vagyis a néma adatvesztés helyébe egy hangos, de nagyobb adatvesztés lépne. */
 test("egy rossz modell mellett a többi szekció MÉG exportálódik", () => {
     const {sections, errors} = sectionsFrom([["movies.js", fakeModel({})], HEALTHY]);
@@ -130,7 +130,7 @@ test("az útvonalat tartalmazó előtag hibát okoz", () => {
 
 /* A két mező, amire maga az export épül. Mindkettő hiánya CSENDBEN rontana: user
    nélkül idegen adat kerülne a fájlba, order nélkül esetleges a sorrend. (Az
-   updatedAt-et az export már nem olvassa — a döntése a változás-számlálón áll,
+   updatedAt-et az export már nem olvassa - a döntése a változás-számlálón áll,
    l. src/changes.js.) */
 test("a hiányzó export-mezők (user, order) hibát okoznak", () => {
     const allFields = ["user", "order"];
@@ -146,8 +146,8 @@ test("a hiányzó export-mezők (user, order) hibát okoznak", () => {
 });
 
 /* Azonos előtagnál a két szekció ugyanabba a fájlba írna, és a retenciójuk is
-   keveredne — ezért EGYIKET SEM exportáljuk, de a harmadik, vétlen szekció megy. */
-test("két szekció nem vihet azonos fájlnév-előtagot — egyiket sem exportáljuk", () => {
+   keveredne - ezért EGYIKET SEM exportáljuk, de a harmadik, vétlen szekció megy. */
+test("két szekció nem vihet azonos fájlnév-előtagot - egyiket sem exportáljuk", () => {
     const {sections, errors} = sectionsFrom([
         ["movies.js", fakeModel({exportName: "movies"})],
         ["films.js", fakeModel({exportName: "movies"})],

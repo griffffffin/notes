@@ -1,4 +1,4 @@
-/* A FORRÁSFA BEJÁRÁSA — a forrás-vizsgáló őrök közös segédje.
+/* A FORRÁSFA BEJÁRÁSA - a forrás-vizsgáló őrök közös segédje.
 
    Néhány szabályt nem lehet futásidőben megkérdezni, mert SZINTAKTIKAIak: hogy
    egy hívás milyen ALAKBAN van leírva, azt a felépült objektum már nem tudja (l.
@@ -11,7 +11,7 @@
       az utóbbit a Vite eszköz-hivatkozásnak nézi és fordításkor átírja, amitől egy
       http-URL-t kapnánk fájlútvonal helyett (l. contexts/themeBoot.test.ts).
    2. A kiterjesztés-szűrő egyetlen helyen él. A `.js`-re szűrő kód a TS-átállás
-      alatt némán hagyott ki fájlokat (l. CLAUDE.md, "bedrótozott kiterjesztés") —
+      alatt némán hagyott ki fájlokat (l. CLAUDE.md, "bedrótozott kiterjesztés") -
       ha egyszer újabb kiterjesztés kerül a forrásfába, itt az egy sor a
       javítandó, nem minden őrben külön.
 

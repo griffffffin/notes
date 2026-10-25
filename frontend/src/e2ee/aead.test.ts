@@ -3,7 +3,7 @@ import {open, seal} from "./aead";
 
 /* AZ AEAD-PRIMITÍV tesztjei. Ugyanaz a műfaj, mint a piszkozat-titkosításnál (l.
    draftCrypto.test.ts): a hibás kriptó is „működőnek" látszik, ezért nem a kör
-   bezárulását vizsgáljuk elsősorban, hanem a buktatókat — és itt egy NEGYEDIKET is, ami
+   bezárulását vizsgáljuk elsősorban, hanem a buktatókat - és itt egy NEGYEDIKET is, ami
    ennek a modulnak a többlete a piszkozat-titkosításhoz képest: az AAD-kötést. */
 
 const KEY = new Uint8Array(32).map((_, index) => (index * 7) % 256);
@@ -16,7 +16,7 @@ describe("titkosítás és visszafejtés", () => {
     });
 
     it("a titkos szövegben NINCS benne olvashatóan a tartalom", () => {
-        // ASCII próbaszöveg — az ékezet-csapda okát l. draftCrypto.test.ts.
+        // ASCII próbaszöveg - az ékezet-csapda okát l. draftCrypto.test.ts.
         const envelope = seal(KEY, enc("A bankkartyam PIN kodja 1234"));
 
         expect(envelope).not.toContain("bankkartyam");
@@ -47,7 +47,7 @@ describe("titkosítás és visszafejtés", () => {
     });
 });
 
-/* AZ AAD-KÖTÉS — ez a modul többlete. A hitelesített, de nem titkosított adat (AAD) a
+/* AZ AAD-KÖTÉS - ez a modul többlete. A hitelesített, de nem titkosított adat (AAD) a
    GCM-címke része: ha visszafejtéskor más AAD-t adunk, a `decrypt` DOB. Élesben ez köti a
    tartalmat a helyéhez (content.ts), és teszi hiábavalóvá az ellenséges szerver
    swap-támadását. */

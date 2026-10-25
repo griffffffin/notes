@@ -7,7 +7,7 @@ import type {Quote} from "../../types/api";
 
 /* A lista-válasz a VÉGPONTOK KÖZÖTTI TITKOSÍTÁS (E2EE) után a HÁLÓZATRA SZÁNT mezőket
    adja (whitelist a backend models/quotes.js toJSON-jában): `_id`, `order` és a
-   titkosított boríték (`ciphertext`) — a `user` és az időbélyegek NEM jönnek. A
+   titkosított boríték (`ciphertext`) - a `user` és az időbélyegek NEM jönnek. A
    tartalmat (szöveg/szerző/betűméret) a KÁRTYA fejti vissza a mesterkulccsal; itt a
    quoteContent modult MOCKOLJUK, hogy a boríték egyszerű JSON legyen, így a lista-
    tesztet nem terheli a valódi kriptó. (A valódi titkosítás kör-mérése az
@@ -23,7 +23,7 @@ const QUOTES = [
 ] satisfies Quote[];
 
 /* A mockolt visszafejtés: a boríték a tartalom JSON-ja, a decryptQuote visszaparse-olja.
-   Hibás (nem-JSON) borítéknál DOB — pont mint a valódi (megbuherált blob), így a
+   Hibás (nem-JSON) borítéknál DOB - pont mint a valódi (megbuherált blob), így a
    kártya hibakártya-ága is mérhető. */
 vi.mock(import("./quoteContent"), () => ({
     decryptQuote: (_id: string, ciphertext: string) => JSON.parse(ciphertext),
@@ -84,19 +84,19 @@ describe("QuoteRead", () => {
         document.cookie = "backgroundColor=white; path=/";
         renderRoutes("/quotes");
         await screen.findByText("Első idézet");
-        // A szekció-override (useQuoteAccent) egy effektben áll be — waitForrel várjuk ki.
+        // A szekció-override (useQuoteAccent) egy effektben áll be - waitForrel várjuk ki.
         await waitFor(() =>
             expect(document.documentElement.style.getPropertyValue("--theme-accent")).toBe("#284ec0"));
     });
 });
 
-/* A SIKERTELEN BETÖLTÉS — és hogy miért nem üres lista.
+/* A SIKERTELEN BETÖLTÉS - és hogy miért nem üres lista.
 
    Amíg a hibaág üres tömböt tett a listába, a főlista azt állította, hogy nincs
-   egyetlen idézet sem — miközben az adat nem üres volt, hanem meg sem érkezett. A
+   egyetlen idézet sem - miközben az adat nem üres volt, hanem meg sem érkezett. A
    hiba OKA nem számít a felhasználónak (hálózat, időtúllépés vagy elcsúszott
-   szerződés) — ezért mindkét fajtára ugyanazt a viselkedést várjuk el. */
-describe("QuoteRead — sikertelen betöltés", () => {
+   szerződés) - ezért mindkét fajtára ugyanazt a viselkedést várjuk el. */
+describe("QuoteRead - sikertelen betöltés", () => {
     const MESSAGE = /Hiba az oldal betöltése közben/;
 
     it("hálózati hibánál kiírja, hogy nem érhető el a lista (nem üres nézetet mutat)", async () => {
@@ -125,7 +125,7 @@ describe("QuoteRead — sikertelen betöltés", () => {
     it("az ÚJRA gomb megismétli a lekérést, és siker után megjelenik a lista", async () => {
         /* A gomb nem oldalt frissít (az minden állapotot elvinne), hanem PONTOSAN
            azt a lekérést ismétli meg, ami elbukott. A hiba oka jellemzően múló,
-           tehát a második nekifutás sikerülhet — ezt méri ez a teszt. */
+           tehát a második nekifutás sikerülhet - ezt méri ez a teszt. */
         let shouldFail = true;
         handleAxios.mockImplementation((url, data, then, catchError) => {
             if (shouldFail) catchError(new Error("Network Error"));
@@ -139,7 +139,7 @@ describe("QuoteRead — sikertelen betöltés", () => {
         shouldFail = false;
         await userEvent.click(screen.getByRole("button", {name: "Adatok ismételt lekérése"}));
 
-        /* Egy waitFor, két állítás — ugyanaz az átmenet (hibából sikerbe), ugyanaz az
+        /* Egy waitFor, két állítás - ugyanaz az átmenet (hibából sikerbe), ugyanaz az
            ok, mint a többi race-érzékeny tesztnél: egy KONZISTENS pillanatot kérünk,
            amelyben a lista LÁTSZIK és a hibaüzenet MÁR NINCS ott. */
         await waitFor(() => {
@@ -163,7 +163,7 @@ describe("QuoteRead — sikertelen betöltés", () => {
 
     it("SIKERES betöltésnél nincs hibaüzenet (kontroll)", async () => {
         /* Itt SZÁNDÉKOSAN marad a kétlépéses alak, nem waitFor: ebben a tesztben nincs
-           átmenet, amit el lehetne kapni félúton — a hibaüzenet SOHA nem jelenik meg,
+           átmenet, amit el lehetne kapni félúton - a hibaüzenet SOHA nem jelenik meg,
            tehát a második állítás nem versenyezhet semmivel. */
         renderRoutes("/quotes");
 
@@ -175,14 +175,14 @@ describe("QuoteRead — sikertelen betöltés", () => {
 /* AZ EGÉSZ LAP PIROSRA VÁLT a betöltési hibánál (2026-08-19).
 
    Nem csak a hibajelzés kártyája: a navbar, a keretek és a gombok is. A
-   mechanizmus a téma HIBA-akcentusa, ami a szekció-akcentus FÖLÖTT áll — mert a
+   mechanizmus a téma HIBA-akcentusa, ami a szekció-akcentus FÖLÖTT áll - mert a
    kettő sorrendje nem megbízható (a React a gyerek effektjeit futtatja előbb,
    tehát a szekció akcentusa felülírná a hibáét). */
 describe("A hiba jelzésének színe", () => {
     it("a KÁRTYA piros, de a LAP a téma színén marad", async () => {
         /* Volt egy változat, ami az egész lapot (a navbart is) pirosra váltotta.
            Világos témán az riasztásnak hatott, és a navigáció is „hibás" színt
-           kapott, pedig azzal semmi baj — a hiba ott jelezzen, AHOL VAN. */
+           kapott, pedig azzal semmi baj - a hiba ott jelezzen, AHOL VAN. */
         handleAxios.mockImplementation((url, data, then, catchError) => {
             catchError(new Error("Network Error"));
             return Promise.resolve();

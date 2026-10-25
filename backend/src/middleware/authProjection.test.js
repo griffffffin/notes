@@ -1,14 +1,14 @@
 /* AZ AUTH VETÍTÉSE (auth.js AUTH_FIELDS) NEM VÁLTOZTATHAT AZON, AMIT AZ AUTH TOVÁBBAD.
 
    A vetítés a kérésenkénti olvasást szűkíti: az auth csak a nevet, a munkamenet-verziót és a beiratkozást
-   tölti be — a jelszó-hasht, a piszkozat-kulcsot és az eszköz-titkokat nem. A kockázata egy ELFELEJTETT
+   tölti be - a jelszó-hasht, a piszkozat-kulcsot és az eszköz-titkokat nem. A kockázata egy ELFELEJTETT
    mező: ha az auth (vagy a projectEnrollment) egyszer új mezőt kezd olvasni, és az nem kerül a listába, a
-   vetített dokumentumból hiányozna. A többi teszt pótléka viszont a vetítést figyelmen kívül hagyja — ott
+   vetített dokumentumból hiányozna. A többi teszt pótléka viszont a vetítést figyelmen kívül hagyja - ott
    semmi nem bukna, élesben pedig csendben hiányozna egy érték.
 
    EZÉRT ÖSSZEHASONLÍTÓ. Ugyanazt a kérést kétszer futtatja a valódi auth-on át: egyszer a TELJES
    dokumentummal (mintha nem volna vetítés), egyszer VETÍTVE, a Mongo és a Mongoose szabálya szerint (a
-   kért mezők és az `_id`; a kiválasztott mezőkre a séma alapértéke — test/userStore.js). Amit az auth a
+   kért mezők és az `_id`; a kiválasztott mezőkre a séma alapértéke - test/userStore.js). Amit az auth a
    kérésre tett, annak MINDEN kulcsában egyeznie kell. Egy jövőbeli `request.x = user.x` így magától a
    teszt alá kerül, név szerinti felsorolás nélkül. */
 const test = require("node:test");
@@ -40,7 +40,7 @@ const auth = require("./auth");
 
 /* A teszt-app azt adja vissza, amit az auth a kérésre TETT: a kulcsokat KÖZVETLENÜL előtte és utána
    pillanatfelvételezzük, a különbség az auth műve. (A második felvétel nem a végső kezelőben készül: az
-   Express az útvonal illesztésekor maga is tesz a kérésre — `route` —, az nem az auth-é.) */
+   Express az útvonal illesztésekor maga is tesz a kérésre - `route` -, az nem az auth-é.) */
 const before = new WeakMap();
 const addedByAuth = new WeakMap();
 const app = express();
@@ -60,7 +60,7 @@ function addUser(fields) {
     return id;
 }
 
-// Egy beiratkozott fiók a TELJES alakjában: minden, ami a dokumentumon élhet — a titkokkal együtt.
+// Egy beiratkozott fiók a TELJES alakjában: minden, ami a dokumentumon élhet - a titkokkal együtt.
 const enrolledUser = () => addUser({
     name: "anna", password: "$2b$11$" + "h".repeat(53), tokenVersion: 3, createdAt: "2026-01-01T00:00:00.000Z",
     draftKey: "D".repeat(43) + "=", wrappedMk: sealWithPepper(GOLDEN.wrappedMk), kdfSalt: GOLDEN.kdfSalt, kdf: GOLDEN.kdf,
@@ -80,23 +80,23 @@ async function handedOn(user, tokenVersion, asProjected) {
 
 test.beforeEach(() => { store.reset(); loaded.length = 0; });
 
-test("beiratkozott fiók: a vetített olvasás UGYANAZT adja tovább, mint a teljes — a kérés minden kulcsában", async () => {
+test("beiratkozott fiók: a vetített olvasás UGYANAZT adja tovább, mint a teljes - a kérés minden kulcsában", async () => {
     const user = enrolledUser();
 
     const full = await handedOn(user, 3, false);
     const narrowed = await handedOn(user, 3, true);
 
-    // KONTROLL: a teljes futás tényleg továbbad valamit — üres összehasonlítás hamisan zöld volna.
+    // KONTROLL: a teljes futás tényleg továbbad valamit - üres összehasonlítás hamisan zöld volna.
     assert.strictEqual(full.status, 200);
     assert.deepStrictEqual(Object.keys(full.body).sort(), ["tokenVersion", "userEnrollment", "userId", "userName"]);
-    assert.notStrictEqual(full.body.userEnrollment, null, "A kontroll-fiók nincs beiratkozva — a teszt a beiratkozást nem nézné.");
+    assert.notStrictEqual(full.body.userEnrollment, null, "A kontroll-fiók nincs beiratkozva - a teszt a beiratkozást nem nézné.");
 
     assert.deepStrictEqual(narrowed, full,
         "A vetítés megváltoztatta, amit az auth továbbad: valamelyik mező, amit az auth (vagy a projectEnrollment) " +
         "olvas, kimaradt az AUTH_FIELDS-ből (auth.js), illetve az ENROLLMENT_FIELDS-ből (e2ee/enrollment.js).");
 });
 
-test("nem beiratkozott fiók: ugyanaz — a beiratkozás mindkét olvasással null", async () => {
+test("nem beiratkozott fiók: ugyanaz - a beiratkozás mindkét olvasással null", async () => {
     const user = addUser({name: "régi", password: "$2b$11$" + "h".repeat(53), tokenVersion: 0});
 
     const full = await handedOn(user, 0, false);
@@ -116,9 +116,9 @@ test("a tokenVersion mező NÉLKÜLI régi fiók 0-s tokenje a vetítéssel is �
     assert.strictEqual(narrowed.body.tokenVersion, 0);
 });
 
-/* A LISTA PONTOSAN EZ — bővíteni csak tudatosan szabad (mint az authBoundary PUBLIC_ROUTES-át): aki ide új
+/* A LISTA PONTOSAN EZ - bővíteni csak tudatosan szabad (mint az authBoundary PUBLIC_ROUTES-át): aki ide új
    mezőt vesz fel, az a forró út minden kérésén betölti. */
-test("az auth pontosan a nevet, a verziót és a beiratkozást tölti be — a jelszó-hasht, a piszkozat-kulcsot és az eszköz-titkokat nem", async () => {
+test("az auth pontosan a nevet, a verziót és a beiratkozást tölti be - a jelszó-hasht, a piszkozat-kulcsot és az eszköz-titkokat nem", async () => {
     const user = enrolledUser();
 
     await handedOn(user, 3, true);

@@ -11,7 +11,7 @@ export default function Tooltip() {
 
     return (<>
         {/* A tabIndex SZÁM, nem szöveg (l. Button/submitButtonGroup.tsx): a -1 azt
-            jelenti, hogy az ikon Tab-bal nem érhető el — a súgó tartalma amúgy is
+            jelenti, hogy az ikon Tab-bal nem érhető el - a súgó tartalma amúgy is
             ott áll a jelszó-szabályban, nem billentyűzet-navigáció célpontja. */}
         <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor" tabIndex={-1}
              className={"bi bi-info-circle no-focus mb-1 text-" + color} data-tooltip-id="tooltip"
@@ -22,7 +22,7 @@ export default function Tooltip() {
             6.588zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0z"/>
         </svg>
         {/* A CSS-t a main.tsx importálja statikusan, ezért itt kikapcsoljuk a
-            futásidejű injektálást — abból a stíluslapból jön a position:absolute
+            futásidejű injektálást - abból a stíluslapból jön a position:absolute
             is, ami nélkül a z-index hatástalan lenne (z-index csak pozicionált
             elemen működik).
             z-index 10: a react-tooltip alapértéke 1, ami a fókuszált input

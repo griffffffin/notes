@@ -4,7 +4,7 @@ import type {ReactNode} from "react";
 import SortableCard from "../Todos/DragAndDrop/sortableCard";
 /* Névütközés feloldása: a `SortableCard` ebben a fájlban a KOMPONENS (a húzható
    burkoló doboz), a hookból importált azonos nevű típus pedig a kártya ADATÁNAK
-   alakja. Ezért kap az utóbbi külön nevet itt — a hook oldalán marad az eredeti. */
+   alakja. Ezért kap az utóbbi külön nevet itt - a hook oldalán marad az eredeti. */
 import type {CardGridControls, SortableCard as SortableCardData} from "./useSortableCards";
 import {restrictToList} from "../Todos/DragAndDrop/restrictToList";
 
@@ -28,12 +28,12 @@ type SortableCardGridProps<T extends SortableCardData> = CardGridControls & {
     renderCard: (card: T) => ReactNode;
 };
 
-/* A húzható kártyarács — szekciótól független VÁZ. A kártya TARTALMÁT a hívó
+/* A húzható kártyarács - szekciótól független VÁZ. A kártya TARTALMÁT a hívó
    adja a renderCard render-proppal (a to-do kártyája más, mint az idézeté), az
    átrendezés LOGIKÁJA a useSortableCards hookban van.
 
    A rendezési stratégia az oszlopszámtól függ: a rectSorting minden elemet a
-   MÁSIK kártya eredeti téglalapjához igazít — ez csak egyforma méretnél helyes.
+   MÁSIK kártya eredeti téglalapjához igazít - ez csak egyforma méretnél helyes.
    A mi kártyáink változó magasak, ezért egy oszlopnál (telefon) a tényleges
    magasságokkal számoló verticalListSorting a pontos; rácsban a rectSorting
    marad (ott az oldalszomszédokat is kell). */
@@ -42,13 +42,13 @@ export default function SortableCardGrid<T extends SortableCardData>({
 }: SortableCardGridProps<T>) {
     return (
         /* mt-3: a navbar és az ELSŐ kártyasor közötti levegő. Ez a rácson ül, nem a
-           kártyán — a kártyáknak SEMMILYEN függőleges margójuk nincs (l. sortableCard),
+           kártyán - a kártyáknak SEMMILYEN függőleges margójuk nincs (l. sortableCard),
            a sorok közti térközt a .todo-grid row-gapje adja (index.css).
 
            pb-1: egy csepp levegő az UTOLSÓ sor alatt is, hogy a legalsó kártya kerete
            ne érjen a lap aljához. Miért padding és nem margó (mb-1), pedig az azonos
            méret? Mert az utolsó elem alsó MARGÓJA összeolvadhat a szülőjével
-           (margin collapsing), és akkor nem növelné a görgethető magasságot — a
+           (margin collapsing), és akkor nem növelné a görgethető magasságot - a
            térköz némán elmaradna. A belső térköz (padding) sosem olvad össze. */
         <div className="container-fluid mt-3 pb-1">
             <DndContext sensors={sensors} collisionDetection={closestCenter}

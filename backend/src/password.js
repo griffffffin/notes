@@ -2,7 +2,7 @@ const argon2 = require("argon2");
 const bcrypt = require("bcrypt");
 
 /* A JELSZÓ-TÁROLÁS egyetlen helye. Itt dől el, MIVEL hashelünk (argon2id), MILYEN
-   paraméterekkel, és hogyan ellenőrzünk egy MÁR TÁROLT hasht — beleértve a régi,
+   paraméterekkel, és hogyan ellenőrzünk egy MÁR TÁROLT hasht - beleértve a régi,
    bcrypt-tel készült hasheket a migráció idejére.
 
    MIÉRT ARGON2ID a bcrypt helyett. A bcrypt lassítása tisztán SZÁMÍTÁSI: a
@@ -10,11 +10,11 @@ const bcrypt = require("bcrypt");
    sok ezer példányt futtathat párhuzamosan olcsón. Az argon2id ezzel szemben
    MEMÓRIA-IGÉNYES: minden egyes hash-számítás egy nagy (itt 46 MiB) memóriatömböt
    tölt fel és olvas vissza. Ez nem fér a gyorsítótárba, tehát a támadó
-   párhuzamossága a memória SÁVSZÉLESSÉGÉBE ütközik, nem a számításba — épp az a
+   párhuzamossága a memória SÁVSZÉLESSÉGÉBE ütközik, nem a számításba - épp az a
    hardveres előny esik ki, amivel a jelszavakat tömegével törik. Az argon2id az
    OWASP első ajánlása jelszó-tárolásra.
 
-   A PARAMÉTEREK — MÉRVE EZEN A GÉPEN (Pi 4B, 2026-09-06; argon2id, p=1, a hash
+   A PARAMÉTEREK - MÉRVE EZEN A GÉPEN (Pi 4B, 2026-09-06; argon2id, p=1, a hash
    mediánja 7 futásból, ms):
        m=19 MiB: t1=59  t2=106  t3=157
        m=32 MiB: t1=171 t2=253  t3=338
@@ -25,18 +25,18 @@ const bcrypt = require("bcrypt");
    VÁLASZTÁS: memoryCost=47104 KiB (46 MiB), timeCost=1, parallelism=1 → 244 ms.
    Miért ez: (1) a cél a bcrypt-11 eddigi ~245 ms-je volt, hogy a belépés továbbra
    is azonnalinak érződjön, az indulás (álca-hash) ne álljon sokat, és a
-   libuv NÉGY szálas threadpoolját egy belépés-hullám ne fojtsa meg — négy
+   libuv NÉGY szálas threadpoolját egy belépés-hullám ne fojtsa meg - négy
    párhuzamos hash itt 4×46 MiB = 184 MiB csúcsot jelent, a 7,6 GB-nak töredéke.
    (2) Azonos idő mellett a NAGYOBB memóriát preferáljuk (több GPU-ellenállás),
    ezért esett a t=1/46 MiB (244 ms) a t=2/32 MiB (253 ms) helyett. (3) Ez egyben
    egy OWASP-ajánlott konfiguráció is (m=47104, t=1, p=1).
 
    A KÖLTSÉG ÉS A KÉRÉS-KORLÁTOZÁS EGYÜTT JÁR: a hashelés drágítása önmagában
-   többet adna a támadónak (olcsóbb DoS a hitelesítési végpontokon), mint nekünk —
+   többet adna a támadónak (olcsóbb DoS a hitelesítési végpontokon), mint nekünk -
    a login/regisztráció kérés-korlátozása ezért ennek a FELTÉTELE. */
 const ARGON2_OPTIONS = {
     type: argon2.argon2id,
-    memoryCost: 47104,   // 46 MiB — l. a mérést fent
+    memoryCost: 47104,   // 46 MiB - l. a mérést fent
     timeCost: 1,
     parallelism: 1,
 };
@@ -46,7 +46,7 @@ const ARGON2_OPTIONS = {
    "$argon2" = argon2), és a megfelelő könyvtárral ellenőrzi. Új hash MINDIG
    argon2id (hashPassword). A régi hash a tulajdonosa KÖVETKEZŐ sikeres
    belépésekor íródik át argon2id-re (l. controllers/Users/login.js
-   rehashIfNeeded) — felhasználónként egyetlen belépés zárja le. A bcrypt akkor
+   rehashIfNeeded) - felhasználónként egyetlen belépés zárja le. A bcrypt akkor
    vehető ki innen és a package.json-ból, ha a DB-ben már nincs "$2b$"-hash. */
 async function hashPassword(password) {
     return argon2.hash(password, ARGON2_OPTIONS);
@@ -77,11 +77,11 @@ function needsRehash(hash) {
 
 /* AZ ÁLCA-HASH a bejelentkezés időzítés-szivárgása ellen véd. Ha ismeretlen névnél
    azonnal válaszolnánk, létező névnél viszont megvárnánk az argon2id ~244 ms-át, a
-   válaszidőből kiderülne, létezik-e a fiók — hiába azonos a hibaüzenet. Ezért
+   válaszidőből kiderülne, létezik-e a fiók - hiába azonos a hibaüzenet. Ezért
    ismeretlen névnél is lefuttatunk egy ellenőrzést EZZEL a hash-sel (l. login.js).
 
    KRITIKUS, hogy az álca-hash UGYANAZZAL az algoritmussal és paraméterrel készüljön,
-   mint a valódi jelszavaké — különben a két ág mérhetően eltérő ideig futna, és épp
+   mint a valódi jelszavaké - különben a két ág mérhetően eltérő ideig futna, és épp
    azt árulná el, amit rejteni akarunk. A kötés SZERKEZETI: ugyanabból az
    ARGON2_OPTIONS-ból származik, elcsúszni nem tud.
 

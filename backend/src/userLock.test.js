@@ -1,8 +1,8 @@
-/* A FELHASZNÁLÓNKÉNTI SOROSÍTÁS tesztjei — adatbázis és hálózat nélkül.
+/* A FELHASZNÁLÓNKÉNTI SOROSÍTÁS tesztjei - adatbázis és hálózat nélkül.
 
    Amit itt számon kérünk, az nem az, hogy "lefut", hanem hogy MI FED ÁT MIVEL. A
    zár egyetlen dolgot ígér: ugyanannak a felhasználónak két sorszám-művelete nem
-   futhat egyszerre. Ha ez elromlik, semmi nem hibázik — csak a lista sorszámai
+   futhat egyszerre. Ha ez elromlik, semmi nem hibázik - csak a lista sorszámai
    lesznek rosszak, csendben (l. a modul fejlécében a méréseket). */
 const test = require("node:test");
 const assert = require("node:assert");
@@ -13,7 +13,7 @@ const USER = "user-1";
 const OTHER = "user-2";
 
 /* Kézben tartott feladat: a teszt dönti el, mikor fejeződik be. Enélkül a
-   "nem fedik át egymást" állítás időzítésre épülne — ami terhelt gépen elcsúszik. */
+   "nem fedik át egymást" állítás időzítésre épülne - ami terhelt gépen elcsúszik. */
 const controllable = (log, name) => {
     let markStarted;
     let settle;
@@ -56,7 +56,7 @@ test("ugyanannak a felhasználónak a műveletei NEM fednek át", async () => {
 test("KÜLÖNBÖZŐ felhasználók műveletei párhuzamosan futnak", async () => {
     /* A zár nem globális: két felhasználó egymás listáját nem tudja elrontani,
        tehát nincs miért egymásra várniuk. Ha ez elromlana, a rendszer nem hibázna
-       — csak lassulna, és senki nem venné észre, miért. */
+       - csak lassulna, és senki nem venné észre, miért. */
     const log = [];
     const mine = controllable(log, "enyém");
     const theirs = controllable(log, "másé");
@@ -75,7 +75,7 @@ test("KÜLÖNBÖZŐ felhasználók műveletei párhuzamosan futnak", async () =>
 
 test("egy ELBUKOTT művelet nem mérgezi meg a sort", async () => {
     /* A lánc a bukás UTÁN is fut tovább. Enélkül egy hibás mentés a felhasználó
-       minden további sorszám-műveletét megbénítaná — a felület "csak nem
+       minden további sorszám-műveletét megbénítaná - a felület "csak nem
        reagálna". */
     const log = [];
     const failing = controllable(log, "bukó");
@@ -111,7 +111,7 @@ test("a lezárult láncok NEM gyűlnek a memóriában", async () => {
     assert.strictEqual(lockedUsers(), 0, "a lefutott lánc bejegyzése eltűnik");
 });
 
-/* A MIDDLEWARE-alak: meddig tart a zár? A VÁLASZIG — nem a `next()` hívásáig. Ha
+/* A MIDDLEWARE-alak: meddig tart a zár? A VÁLASZIG - nem a `next()` hívásáig. Ha
    csak a next()-ig tartana, a zár azelőtt oldódna fel, hogy a controller
    befejezte volna a két adatbázis-műveletét, és nem védene semmit. */
 const fakeResponse = () => new EventEmitter();
@@ -138,7 +138,7 @@ test("a middleware a VÁLASZIG tartja a zárat", async () => {
 test("a MEGSZAKADT kapcsolat is feloldja a zárat", async () => {
     /* Enélkül egy félbehagyott kérés (bezárt fül, elveszett wifi) örökre bent
        tartaná a zárat, és a felhasználó minden további sorrend-művelete
-       válaszolatlanul lógna — a felület némán megállna. */
+       válaszolatlanul lógna - a felület némán megállna. */
     const log = [];
     const abandoned = fakeResponse();
     const later = fakeResponse();

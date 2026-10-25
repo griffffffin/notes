@@ -1,15 +1,15 @@
-/* A VÁLTOZÁS-JEL (`seq`) SÉMA-ŐRE — MINDEN szekció-modellben, a modellek mappájából
+/* A VÁLTOZÁS-JEL (`seq`) SÉMA-ŐRE - MINDEN szekció-modellben, a modellek mappájából
    felderítve (derived), nem kézi listából.
 
    MIÉRT KELL. A `seq` a szinkron alapja (E2EE.md 6.4): a kliens azt kérdezi, „mi változott X
    óta", és a szerver a seq-ablakából válaszol. Egy szekció-modell, amelynek a sémájából
    hiányzik a `seq`, NEM hibázna: a Mongoose a sémában nem szereplő mezőt íráskor CSENDBEN
    eldobja (MÉRVE 2026-10-05, mongoose 8.24: létrehozáskor és módosításkor is), tehát a
-   szekció elemei seq nélkül íródnának, és a szinkron SOHA nem adná ki őket — üres, de hibátlan
+   szekció elemei seq nélkül íródnának, és a szinkron SOHA nem adná ki őket - üres, de hibátlan
    válaszokkal. Ez az őr ezt a néma kimaradást teszi hangossá, a commitnál.
 
    A szekció-lista a modellek nyilatkozatából jön (exportName szöveg = szekció), a fájl-
-   felderítés a napi exportéval közös (isModelFile) — mint az itemQuota.test.js-ben. */
+   felderítés a napi exportéval közös (isModelFile) - mint az itemQuota.test.js-ben. */
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
@@ -27,7 +27,7 @@ test("van legalább két szekció-modell (különben az őr üresen zöldülne)"
 for (const [file, Model] of sections) {
     test(`${file}: a seq kötelező szám-mező a sémában`, () => {
         const seq = Model.schema.path("seq");
-        assert.ok(seq, "nincs seq a sémában — a Mongoose íráskor csendben eldobná, és a szinkron sosem adná ki az elemet");
+        assert.ok(seq, "nincs seq a sémában - a Mongoose íráskor csendben eldobná, és a szinkron sosem adná ki az elemet");
         assert.strictEqual(seq.instance, "Number");
         assert.strictEqual(seq.isRequired, true);
     });

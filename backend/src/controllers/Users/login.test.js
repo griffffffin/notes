@@ -2,14 +2,14 @@
 
    Az algoritmus-váltás (bcrypt → argon2id) csak az ÚJ jelszavakra hatna magától: a
    régi hash a benne tárolt algoritmussal ellenőrződik tovább. Amíg ez így van, két
-   baj él egyszerre — a régi jelszó nem kapja meg az argon2id memória-keménységét, és
+   baj él egyszerre - a régi jelszó nem kapja meg az argon2id memória-keménységét, és
    a kevert hashek miatt a bejelentkezés IDEJE felhasználónként eltérhet, ami épp azt
    a "létezik-e ez a fiók" szivárgást nyitja vissza, ami ellen az álca-hash van
    (l. password.js).
 
    Ezért az első sikeres belépés újraírja a hasht argon2id-re. Ennek az a
    természete, hogy NÉMÁN nem történik meg: a belépés akkor is működik, ha az
-   áthashelés elmarad — a hiba csak hónapokkal később, egy időmérésen látszana.
+   áthashelés elmarad - a hiba csak hónapokkal később, egy időmérésen látszana.
    Innen a tesztek: nem azt nézik, hogy be lehet-e lépni, hanem hogy MI TÖRTÉNIK
    a tárolt hash-sel.
 
@@ -30,7 +30,7 @@ const USER_ID = "507f1f77bcf86cd799439011";
 /* Amit a controller mentett volna: {_id, password}. Tesztenként ürítjük.
 
    A `tokenVersion` azért van a tárolt fiókokban, mert a kiadott token ezt is
-   hordozza (token.js), és a kiállítás a hiányára SZÁNDÉKOSAN elhasal — így egy
+   hordozza (token.js), és a kiállítás a hiányára SZÁNDÉKOSAN elhasal - így egy
    elfelejtett mező nem néma 401-ként jelentkezik a következő kérésnél, hanem
    itt, azonnal. */
 const updates = [];
@@ -58,7 +58,7 @@ const post = (body) => request(app).post("/login").send(body);
 
 /* Az áthashelés SZÁNDÉKOSAN nem várakoztatja a választ (a felhasználót egy
    karbantartó művelet ne lassítsa), tehát a mentés a válasz UTÁN fut le. A teszt
-   ezért megvárja — de nem vakon alszik egy kitalált ideig, hanem addig figyel,
+   ezért megvárja - de nem vakon alszik egy kitalált ideig, hanem addig figyel,
    amíg meg nem történik. A határidő csak azért van, hogy egy ELMARADÓ mentésnél
    ne fagyjon meg a teszt: ilyenkor üres marad a lista, és az állítás bukik. */
 async function waitForUpdate(timeoutMs = 5000) {
@@ -90,22 +90,22 @@ test("sikeres belépés RÉGI (bcrypt) hash-sel: a jelszó átáll argon2id-re",
     assert.deepStrictEqual(updates[0].filter, {_id: USER_ID});
     const saved = updates[0].update.password;
     assert.ok(saved.startsWith("$argon2id$"),
-        "az új hash NEM argon2id — az algoritmus-váltás elmaradt");
+        "az új hash NEM argon2id - az algoritmus-váltás elmaradt");
     assert.ok(await verifyPassword(saved, PASSWORD),
-        "az új hash nem UGYANAHHOZ a jelszóhoz tartozik — a felhasználó kizárta volna magát");
+        "az új hash nem UGYANAHHOZ a jelszóhoz tartozik - a felhasználó kizárta volna magát");
     assert.notStrictEqual(saved, legacyHash);
 });
 
 test("a belépés VÁLASZÁT nem várakoztatja meg az áthashelés", async () => {
     /* A válasz akkor is megjön, ha a mentés még folyamatban van. Ha egyszer
-       `await` kerülne elé, ez a teszt még átmenne — de a felhasználó minden ilyen
+       `await` kerülne elé, ez a teszt még átmenne - de a felhasználó minden ilyen
        belépésnél megvárná a hash idejét (a Pi-n ~245 ms). Ezért a mentés
        ELMARADÁSÁT is vizsgáljuk a válasz pillanatában. */
     const response = await post({name: "teszt", password: PASSWORD});
 
     assert.strictEqual(response.status, 200);
     assert.strictEqual(updates.length, 0,
-        "a mentés már a válasz előtt lefutott — az áthashelés várakoztatja a felhasználót");
+        "a mentés már a válasz előtt lefutott - az áthashelés várakoztatja a felhasználót");
 
     /* MEGVÁRJUK a háttérben futó mentést, mielőtt a teszt véget ér. Enélkül az
        átcsordulna a KÖVETKEZŐ tesztbe: a beforeEach kiüríti a listát, aztán ez a

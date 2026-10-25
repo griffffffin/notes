@@ -4,7 +4,7 @@ import {saveWithRetry} from "./saveRetry";
 /* AZ ÚJRAPRÓBÁLÁS tesztjei.
 
    Amit bizonyítani kell: a múló hiba után tényleg van MÁSODIK (és harmadik)
-   próba, a tartós hiba után viszont FELADJUK — és pontosan akkor kerül elő a
+   próba, a tartós hiba után viszont FELADJUK - és pontosan akkor kerül elő a
    piszkozat, nem előbb. A "nem adjuk fel túl korán" és a "nem próbálkozunk a
    végtelenségig" ugyanannak az éremnek a két oldala.
 
@@ -29,7 +29,7 @@ describe("saveWithRetry", () => {
         expect(onGiveUp).not.toHaveBeenCalled();
     });
 
-    it("MÚLÓ hiba után a második próba sikerül — a hívó ebből semmit nem lát", async () => {
+    it("MÚLÓ hiba után a második próba sikerül - a hívó ebből semmit nem lát", async () => {
         let calls = 0;
         const attempt = (onSuccess: () => void, onFailure: (error: unknown) => void) => {
             calls += 1;
@@ -61,7 +61,7 @@ describe("saveWithRetry", () => {
         expect(onGiveUp).toHaveBeenCalledWith(errors[2]);
     });
 
-    it("a várakozás NÖVEKSZIK (1s, majd 3s) — nem azonnal ismétel", async () => {
+    it("a várakozás NÖVEKSZIK (1s, majd 3s) - nem azonnal ismétel", async () => {
         /* Azonnali újrapróbálás értelmetlen: ha a szerver épp újraindul, a
            másodperc törtrésze alatt sem lesz kész. */
         const delays: number[] = [];
@@ -82,7 +82,7 @@ describe("saveWithRetry", () => {
             calls += 1;
             onFailure(new Error("Network Error"));
         };
-        /* Az időzítő SOSEM fut le: a következő próba így nem indulhat el — és a
+        /* Az időzítő SOSEM fut le: a következő próba így nem indulhat el - és a
            promise sem teljesül, ezért NEM várunk rá (a `void` mondja ki, hogy ez
            szándékos, nem elfelejtett await). */
         void saveWithRetry(attempt, vi.fn(), () => {});

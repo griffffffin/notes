@@ -3,7 +3,7 @@
 
    MIÉRT KELL. A mentés döntése („volt-e változás?") a számlálón áll: egy szekció
    akkor kap új fájlt, ha a számlálója MOZDULT a legutóbbi mentése óta. Ehhez a
-   „legutóbbit" valahol őrizni kell. Ez a fájl az a hely — a mentés-könyvtárban, a
+   „legutóbbit" valahol őrizni kell. Ez a fájl az a hely - a mentés-könyvtárban, a
    mentések mellett, mert hozzájuk tartozik: ha a könyvtár elveszne, vele veszne az
    is, amit leír.
 
@@ -17,7 +17,7 @@
    VISSZAESHET, és az is változás.
 
    A NÉV: `.export-state`, kiterjesztés nélkül. A retenció (daily-export.js) a
-   `<szekció>-*.json` fájlokat kezeli — egy `.json`-ra végződő állapotfájlt egy
+   `<szekció>-*.json` fájlokat kezeli - egy `.json`-ra végződő állapotfájlt egy
    „export" nevű szekció retenciója a sajátjának hihetne, és letörölhetne. A pont az
    elején pedig jelzi, hogy ez nem mentés, hanem a mentő könyvelése. */
 const fs = require("fs");
@@ -25,14 +25,14 @@ const path = require("path");
 
 const STATE_FILE = ".export-state";
 /* Az alak verziója: ha egyszer változik, a régi fájl „nem a várt alakú" lesz, és az
-   első futás mindent lement — a biztonságos irányba hibázik, nem csendben. */
+   első futás mindent lement - a biztonságos irányba hibázik, nem csendben. */
 const STATE_VERSION = 1;
 
 const isPlainObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
 
 /* Az alak ellenőrzése: {version: 1, sections: {<szekció>: {<felhasználó>: <szám>}}}.
-   A fájl a programon KÍVÜLRŐL jön (lemez), tehát nem hiszünk neki — egy kézzel
+   A fájl a programon KÍVÜLRŐL jön (lemez), tehát nem hiszünk neki - egy kézzel
    belepiszkált vagy félbeírt fájl ne dönthessen el semmit. */
 function isValidState(value) {
     return isPlainObject(value) && value.version === STATE_VERSION && isPlainObject(value.sections)
@@ -43,7 +43,7 @@ function isValidState(value) {
 /**
  * Beolvassa az állapotot.
  *
- * @returns {{state: object | null, status: "ok" | "missing" | "corrupt"}} — a
+ * @returns {{state: object | null, status: "ok" | "missing" | "corrupt"}} - a
  *   `missing` az első futás (várt), a `corrupt` rendellenesség (a hívó naplózza);
  *   mindkettőnél `state: null`, ami MINDEN szekció mentését jelenti.
  */
@@ -65,7 +65,7 @@ function readState(directory) {
 
 /* Egy szekció számlálói a vizsgált felhasználókra: {<felhasználó>: <szám>}. A
    felhasználókat a hívó olvassa (`Users.find(…, {changes: 1}).lean()`), és a
-   HIÁNYZÓ számláló 0 — a mező nélkül született, régebbi fiók még semmit nem
+   HIÁNYZÓ számláló 0 - a mező nélkül született, régebbi fiók még semmit nem
    léptetett. */
 function countsOf(users, key) {
     return Object.fromEntries(users.map((user) => [String(user._id), user.changes?.[key] ?? 0]));
@@ -86,7 +86,7 @@ const withSection = (state, name, counts) =>
     ({version: STATE_VERSION, sections: {...state?.sections, [name]: counts}});
 
 /* TARTÓS írás: a fájl tartalma a lemezen van, mire visszatérünk (fsync). A mentés
-   protokollja erre épül — az állapot csak azután mondhatja, hogy egy szekció le van
+   protokollja erre épül - az állapot csak azután mondhatja, hogy egy szekció le van
    mentve, hogy a mentés-fájlja tényleg ott van; egy áramszünet ne hagyhasson üres
    fájlt egy „kész" feljegyzés mögött. A jogosultságot a létrehozás állítja, és ha a
    fájl már létezett (akkor a `mode` nem érvényesül), a `chmod` igazítja. */
@@ -102,7 +102,7 @@ function writeDurably(file, text, mode) {
 }
 
 /* Az állapot ATOMI cseréje: ideiglenes fájlba írjuk, és átnevezéssel tesszük a helyére
-   — egy félbeszakadt írás így nem hagyhat félig írt állapotot maga után (az átnevezés
+   - egy félbeszakadt írás így nem hagyhat félig írt állapotot maga után (az átnevezés
    egy lépés). Az átnevezés után a KÖNYVTÁRAT is szinkronizáljuk, különben egy
    áramszünet az átnevezést is visszacsinálhatná.
 

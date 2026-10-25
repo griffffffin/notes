@@ -6,9 +6,9 @@ const serverError = require("../../serverError");
    plafon) a deviceSecrets.js élén; itt csak a végpont dolga áll.
 
    AUTH MÖGÖTT, és a felhasználót meg a munkamenet verzióját a TOKENBŐL vesszük (request.userId,
-   request.tokenVersion) — a törzsből csak az eszköz-azonosító jön, validálva (validateDevice.js).
+   request.tokenVersion) - a törzsből csak az eszköz-azonosító jön, validálva (validateDevice.js).
 
-   A VÁLASZ CSAK A TITOK, a nyers base64 szöveg — mint a /drafts/key-nél. A tárolt alak (borsozott
+   A VÁLASZ CSAK A TITOK, a nyers base64 szöveg - mint a /drafts/key-nél. A tárolt alak (borsozott
    boríték), a lejárati nap és a fiók többi eszköze nem megy ki; és hogy a titok most született-e, azt sem
    mondjuk meg (mindkét esetben 200): a kliensnek ez nem kell, a saját kulcs-ujjlenyomatából úgyis látja.
 

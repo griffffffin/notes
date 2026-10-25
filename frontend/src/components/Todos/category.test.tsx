@@ -5,8 +5,8 @@ import type {CategoryProps} from "./category";
 
 
 /* A `satisfies` (nem `:` és nem `as`): ELLENŐRZI, hogy a props-halmaz megfelel a
-   komponens szerződésének — egy elgépelt vagy elavult propnév innentől fordítási
-   hiba —, de MEGTARTJA a pontos típusokat, tehát a visszaadott `setCategory`
+   komponens szerződésének - egy elgépelt vagy elavult propnév innentől fordítási
+   hiba -, de MEGTARTJA a pontos típusokat, tehát a visszaadott `setCategory`
    továbbra is mock marad, nem sima függvénnyé szürkül. A `color: "warning"` így
    literálként méretik a szűk TodoColor unióhoz. */
 const setup = (overrides: Partial<CategoryProps> = {}) => {

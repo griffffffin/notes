@@ -6,8 +6,8 @@ import {settle, until} from "./test/realTime";
    üzenetét egy példány nem kapja meg).
 
    MINDEN TESZT FRISS MODULT KAP (vi.resetModules + dinamikus import): az óra és a ritkítás
-   állapota modul-szintű, és az előző teszt maradéka — pl. egy hamis órán kiadott, el nem sült
-   időzítő — a következőt némán félrevinné.
+   állapota modul-szintű, és az előző teszt maradéka - pl. egy hamis órán kiadott, el nem sült
+   időzítő - a következőt némán félrevinné.
 
    AZ IDŐ HAMIS, AZ ÜZENET VALÓDI. A ritkítást a hamis óra méri (Date + setTimeout), a lapok
    közti üzenet viszont a valódi eseményhurkon jön; rá valódi idővel várunk (test/realTime.ts). */
@@ -97,7 +97,7 @@ describe("böngésző-szintű aktivitás (browserActivity)", () => {
         expect(activity.lastBrowserActivity()).toBe(mine);
     });
 
-    it("hibás alakú vagy nem véges időpontú jelzést figyelmen kívül hagy — egy NaN különben a zárolást örökre kikapcsolná", async () => {
+    it("hibás alakú vagy nem véges időpontú jelzést figyelmen kívül hagy - egy NaN különben a zárolást örökre kikapcsolná", async () => {
         const activity = await loadModule();
         const before = activity.lastBrowserActivity();
         await vi.advanceTimersByTimeAsync(60 * SECOND);
@@ -118,7 +118,7 @@ describe("böngésző-szintű aktivitás (browserActivity)", () => {
         expect(activity.lastBrowserActivity()).toBe(before);
     });
 
-    it("egy jövőbeli időpont legfeljebb „most\"-ként számít — nem halaszthatja el a zárolást", async () => {
+    it("egy jövőbeli időpont legfeljebb „most\"-ként számít - nem halaszthatja el a zárolást", async () => {
         const activity = await loadModule();
         const before = activity.lastBrowserActivity();
         await vi.advanceTimersByTimeAsync(60 * SECOND);

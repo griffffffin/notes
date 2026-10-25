@@ -1,20 +1,20 @@
-/* A VÁLTOZÁS-SZÁMLÁLÓK VÍZJELE AZ ADATBÁZISON KÍVÜL — az adatbázis-visszaállítás automatikus
+/* A VÁLTOZÁS-SZÁMLÁLÓK VÍZJELE AZ ADATBÁZISON KÍVÜL - az adatbázis-visszaállítás automatikus
    felismerése (E2EE.md 11., a user döntése 2026-10-05).
 
    A GOND. Egy mentésből visszaállított adatbázisban a felhasználók számlálói (changes.js)
    VISSZAESNEK. A szinkron ezt csak akkor veszi észre magától, ha egy kliens a számlálónál nagyobb
-   kurzort mutat (syncCursor.js) — de ha előbb egy másik eszköz ír, a számláló „utoléri" a régi
+   kurzort mutat (syncCursor.js) - de ha előbb egy másik eszköz ír, a számláló „utoléri" a régi
    kurzort, és onnantól a régi kurzorú kliens némán eltér. Az adatbázisban tárolt jel ezt nem
    foghatja meg: a visszaállítás azt is visszaállítja.
 
    A MEGOLDÁS: a szerver a DB-n KÍVÜL, egy állapotfájlban jegyzi, mekkora értéket látott valaha
    minden felhasználó minden szekció-számlálóján (a magas-vízjel). Minden léptetés és minden
    szinkron-olvasás összeveti vele a számlálót: ha egy léptetés UTÁNI érték nem nagyobb a valaha
-   látottnál, vagy egy olvasott számláló kisebb nála, az adatbázis visszaesett — a szekció
+   látottnál, vagy egy olvasott számláló kisebb nála, az adatbázis visszaesett - a szekció
    generációja forog (syncGeneration.js), és minden kliense teljes újraszinkront kap. Így a
    visszaállítás utáni LEGELSŐ művelet (írás vagy szinkron) észreveszi, mielőtt kárt okozhatna.
 
-   AMIT NEM FOG: a teljes lemezkép visszaállítását — ott a vízjel-fájl is visszaáll. Arra a kézi
+   AMIT NEM FOG: a teljes lemezkép visszaállítását - ott a vízjel-fájl is visszaáll. Arra a kézi
    szkript való (scripts/rotate-sync-generations.js). És csak azt látja, amit valaha megfigyelt:
    egy azóta nem érintett számlálóról nincs tudása.
 
@@ -22,7 +22,7 @@
    az első megfigyelésekor EGYSZER forog (egy fölösleges újraszinkron olcsóbb egy kimaradt
    változásnál). Ugyanez az első telepítés.
 
-   A VÍZJEL EXTRA RÉTEG: ha a szerver állapot-könyvtár nélkül fut (`STATE_DIR` nincs beállítva —
+   A VÍZJEL EXTRA RÉTEG: ha a szerver állapot-könyvtár nélkül fut (`STATE_DIR` nincs beállítva -
    fejlesztés, tesztek, szkriptek), CSENDBEN kimarad; a szinkron saját regresszió-észlelése és a
    kézi szkript attól még véd (no-unprotected-states: extra rétegért nem zárunk le). Élesben a
    systemd egység adja (StateDirectory).
@@ -40,14 +40,14 @@ const FLUSH_DELAY_MS = 1000;
 const isPlainObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
 
-/* A fájl a programon KÍVÜLRŐL jön (lemez): csak a pontos alakot fogadjuk el —
+/* A fájl a programon KÍVÜLRŐL jön (lemez): csak a pontos alakot fogadjuk el -
    {version: 1, users: {<felhasználó>: {<szekció>: <nem negatív egész>}}}. */
 function isValidState(value) {
     return isPlainObject(value) && value.version === VERSION && isPlainObject(value.users)
         && Object.values(value.users).every((sections) => isPlainObject(sections) && Object.values(sections).every(isCount));
 }
 
-/* Betöltés: {marks, known} — a `known` hamis, ha a fájl hiányzik vagy sérült (ismeretlen múlt). */
+/* Betöltés: {marks, known} - a `known` hamis, ha a fájl hiányzik vagy sérült (ismeretlen múlt). */
 function load(file) {
     let text;
     try {
@@ -65,9 +65,9 @@ function load(file) {
 }
 
 /**
- * @param options.stateDir  az állapot-könyvtár — null/üres: a vízjel KI van kapcsolva (csendben)
- * @param options.rotate    (userId, section) => ígéret — a generáció forgatása (syncGeneration.js)
- * @param options.log       {info, problem} — a napló (log.js logInfo / logProblem)
+ * @param options.stateDir  az állapot-könyvtár - null/üres: a vízjel KI van kapcsolva (csendben)
+ * @param options.rotate    (userId, section) => ígéret - a generáció forgatása (syncGeneration.js)
+ * @param options.log       {info, problem} - a napló (log.js logInfo / logProblem)
  * @param options.delayMs   a kötegelt fájlírás késleltetése
  * @returns {{enabled, status, observe, flushSync}}
  */
@@ -76,7 +76,7 @@ function createWatermark({stateDir, rotate, log, delayMs = FLUSH_DELAY_MS}) {
 
     const file = path.join(stateDir, FILE);
     const loaded = load(file);
-    /* EGY sor a fájl állapotáról, betöltéskor — nem felhasználónként. A hiány az első induláskor
+    /* EGY sor a fájl állapotáról, betöltéskor - nem felhasználónként. A hiány az első induláskor
        várható (tájékoztatás); a sérült vagy olvashatatlan fájl rendellenesség (a hibakövetőbe). */
     if (loaded.status === "missing") log.info("A vízjel-fájl még nincs (első indulás?) - minden szinkron-generáció egyszer forog.");
     else if (loaded.status !== "ok") log.problem(`A vízjel-fájl ${loaded.status === "corrupt" ? "sérült" : "olvashatatlan"} - minden szinkron-generáció egyszer forog.`);
@@ -137,7 +137,7 @@ function createWatermark({stateDir, rotate, log, delayMs = FLUSH_DELAY_MS}) {
 }
 
 /* LEÁLLÁSKOR a vízjel a lemezre: a kötegelt írás ~1 másodpercet vár, a systemd leállítása
-   (SIGTERM) ennél hamarabb érkezhet — a legutóbb látott értékek nélkül egy közvetlenül utána
+   (SIGTERM) ennél hamarabb érkezhet - a legutóbb látott értékek nélkül egy közvetlenül utána
    következő visszaállítást nem ismerne fel. Az írás hibája nem tarthatja vissza a leállást, de
    a naplóba kerül. A `proc` paraméter (alapból a valódi `process`), hogy a teszt utánozhassa. */
 function flushOnShutdown(watermark, {proc = process, onError}) {

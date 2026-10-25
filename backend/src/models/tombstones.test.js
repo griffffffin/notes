@@ -1,8 +1,8 @@
-/* A SÍRKŐ-MODELL szabályai — adatbázis nélkül (a séma és a validátor szintjén).
+/* A SÍRKŐ-MODELL szabályai - adatbázis nélkül (a séma és a validátor szintjén).
 
    A legfontosabb: az azonosító NEM hordozza a törlés idejét. A szerver időbélyeges ObjectId-ja
    első négy bájtjában a létrehozás másodpercét tárolná, vagyis a dump minden törlés idejét
-   kiadná — ezért a séma alapértéke csupa véletlen (models/tombstones.js). */
+   kiadná - ezért a séma alapértéke csupa véletlen (models/tombstones.js). */
 const test = require("node:test");
 const assert = require("node:assert");
 const crypto = require("node:crypto");
@@ -10,7 +10,7 @@ const Tombstones = require("./tombstones");
 
 const body = {user: "u1", section: "quotes", itemId: "507f1f77bcf86cd799439011", seq: 7};
 
-test("az azonosító MIND a 12 bájtja a kriptográfiai véletlenforrásból jön — időbélyeg nincs benne", (context) => {
+test("az azonosító MIND a 12 bájtja a kriptográfiai véletlenforrásból jön - időbélyeg nincs benne", (context) => {
     context.mock.method(crypto, "randomBytes", (size) => Buffer.alloc(size, 0xab));
 
     assert.strictEqual(String(new Tombstones(body)._id), "ab".repeat(12));

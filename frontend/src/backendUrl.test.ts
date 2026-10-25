@@ -8,7 +8,7 @@ import {afterEach, describe, expect, it, vi} from "vitest";
        `import()` a MÁR betöltött (és a saját env-jével kiértékelt) példányt adná
        vissza, és a teszt észre sem venné, hogy nem futott le újra;
      - a dinamikus `import()` promise-t ad, tehát a dobott hiba elutasításként
-       jelentkezik — innen a `rejects`.
+       jelentkezik - innen a `rejects`.
 
    A takarítás azért kell, hogy ezek a stubok ne szivárogjanak át a többi tesztre. */
 afterEach(() => {
@@ -19,7 +19,7 @@ afterEach(() => {
 describe("BACKEND_URL", () => {
     it("HIÁNYZÓ VITE_BACKEND esetén beszédes hibával elszáll", async () => {
         /* Ez a valódi eset: env-fájl nélkül buildelt vagy telepített app. Ellenőrzés
-           nélkül minden kérés az "undefined/…" címre menne — némán, 404-ekkel. */
+           nélkül minden kérés az "undefined/…" címre menne - némán, 404-ekkel. */
         vi.stubEnv("VITE_BACKEND", undefined);
         vi.resetModules();
 
@@ -28,7 +28,7 @@ describe("BACKEND_URL", () => {
 
     it("az ÜRES string érvényes érték (éles build: relatív URL-ek)", async () => {
         /* Kontroll ÉS szerződés egyben: ha valaha `if (!url)`-re egyszerűsödne az
-           ellenőrzés, az éles beállítást utasítaná el — ez a teszt akkor bukik. */
+           ellenőrzés, az éles beállítást utasítaná el - ez a teszt akkor bukik. */
         vi.stubEnv("VITE_BACKEND", "");
         vi.resetModules();
 

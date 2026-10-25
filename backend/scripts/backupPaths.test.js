@@ -1,17 +1,17 @@
 /* A mentés-könyvtárak EGYEZÉSE három fájl között. Ez nem a kód belső logikáját
    vizsgálja, hanem egy olyan kötést, amit semmi más nem őriz: a napi export
    (JavaScript), a heti pg_dump (shell) és a jogosultság-beállító (shell)
-   UGYANARRA a gyökérre hivatkozik — /opt/backups/<projekt> —, de három külön
+   UGYANARRA a gyökérre hivatkozik - /opt/backups/<projekt> -, de három külön
    nyelven, három külön fájlban leírva. Se a fordító, se a linter nem látja,
    hogy ezek összetartoznak.
 
    A hiba, ami ellen született: egy átnevezés a JS-beli útvonalat "to-do"-ról
-   "to-dos"-ra írta át, a két shell-szkriptet nem. Semmi nem jelzett — a napi
+   "to-dos"-ra írta át, a két shell-szkriptet nem. Semmi nem jelzett - a napi
    mentés éjfélkor egyszerűen elhasalt egy nemlétező könyvtáron, és a hiány csak
    a journalban látszott, ahová senki nem néz naponta. Egy kimaradt mentés pedig
    pont akkor derül ki, amikor már kellene.
 
-   A teszt SZÁNDÉKOSAN nem rögzíti, mi a gyökér NEVE — csak azt, hogy a három
+   A teszt SZÁNDÉKOSAN nem rögzíti, mi a gyökér NEVE - csak azt, hogy a három
    fájl ugyanazt mondja. Így az átnevezés továbbra is megengedett, de csak akkor,
    ha mindhárom helyen megtörténik. */
 const test = require("node:test");
@@ -23,7 +23,7 @@ const REPO_ROOT = path.join(__dirname, "../..");
 
 /* Egy útvonal kiolvasása a fájl SZÖVEGÉBŐL. Miért szövegből, és nem a modult
    betöltve? Mert a három forrás közül kettő shell-szkript, amit JavaScriptből
-   nem lehet "meghívni" — ha a JS-oldalt másképp olvasnánk, mint a shellt, a
+   nem lehet "meghívni" - ha a JS-oldalt másképp olvasnánk, mint a shellt, a
    teszt már nem ugyanazt a kérdést tenné fel a három fájlnak. A hiányzó minta
    BUKÁS, nem kihagyás: ha valaki átírja a konstans alakját, arról tudni kell,
    mert ez a teszt attól kezdve nem őrizne semmit. */

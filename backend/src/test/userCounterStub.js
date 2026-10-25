@@ -1,18 +1,18 @@
-/* A FELHASZNÁLÓ VÁLTOZÁS-SZÁMLÁLÓJÁNAK pótléka a tesztekhez — a valódi Users modell
+/* A FELHASZNÁLÓ VÁLTOZÁS-SZÁMLÁLÓJÁNAK pótléka a tesztekhez - a valódi Users modell
    helyett, PONTOSAN azzal a hívással, amit a changes.js használ: `findOneAndUpdate` egy
    `$inc`-kel a `changes.<szekció>` útvonalon (és a szándék-napló `$set`/`$unset`-jével a
    `pendingDeletes`-en), `{new: true, lean: true}`-val, és a felhasználó új állapota a válasz
    (`{_id, changes, pendingDeletes}`); valamint a sírkő-padló `$max`-a (`updateOne`, deletions.js).
 
    MIÉRT KÖZÖS ÉS VÉGREHAJTÓ. Korábban minden tesztfájl a saját kézi `updateOne`-pótlékát
-   írta, és mind `{matchedCount: 1}`-et adott vissza — egy számot, amit a valódi kód sosem
+   írta, és mind `{matchedCount: 1}`-et adott vissza - egy számot, amit a valódi kód sosem
    kapott volna meg más alakban. Mióta a számláló ÉRTÉKE is számít (ez lesz a dokumentum
    `seq`-je, l. changes.js), a pótléknak tényleg számolnia kell, felhasználónként és
-   szekciónként: így a tesztben kapott seq-ek valódiak — egyediek és növekvők —, és a teszt
+   szekciónként: így a tesztben kapott seq-ek valódiak - egyediek és növekvők -, és a teszt
    ellenőrizheti őket.
 
    A VALÓSÁGOT TÜKRÖZI, nem talál ki saját alakot: ismeretlen operátorra vagy más útvonalra
-   HIBÁT dob (l. a mock-must-mirror-reality elvet) — egy jövőbeli, más alakú hívás így nem
+   HIBÁT dob (l. a mock-must-mirror-reality elvet) - egy jövőbeli, más alakú hívás így nem
    csúszik át észrevétlenül egy túl engedékeny pótlékon.
 
    NEM tesztfájl (nincs `.test.` a nevében), így a `node --test` nem futtatja önmagában; a
@@ -20,7 +20,7 @@
 
 /**
  * @param options.knownUsers  ha megadva, csak ezekre az azonosítókra talál felhasználót (a
- *                            többire null — mint a valódi parancs egy nem létező fiókra)
+ *                            többire null - mint a valódi parancs egy nem létező fiókra)
  * @param options.onBump      minden léptetésnél meghívódik: ({user, key, amount, value})
  * @returns a Users modell számláló-része; a `counters` az élő állapot
  */
@@ -31,7 +31,7 @@ function userCounterStub({knownUsers = null, onBump = () => undefined} = {}) {
     const generations = new Map(); // felhasználó → {szekció: generáció}
     const known = (user) => knownUsers === null || knownUsers.includes(user);
 
-    // Egy `<előtag>.<kulcs>` útvonal kulcsa — más előtagú útvonal HIBA (a valóság tükre).
+    // Egy `<előtag>.<kulcs>` útvonal kulcsa - más előtagú útvonal HIBA (a valóság tükre).
     const keyOf = (path, prefix) => {
         if (!path.startsWith(prefix + ".")) throw new Error(`userCounterStub: váratlan útvonal: ${path}`);
         return path.slice(prefix.length + 1);
@@ -45,7 +45,7 @@ function userCounterStub({knownUsers = null, onBump = () => undefined} = {}) {
             throw new Error(`userCounterStub: váratlan hívás-alak: ${JSON.stringify(update)}`);
         }
         if (options?.new !== true || options?.lean !== true) {
-            throw new Error(`userCounterStub: a changes.js {new: true, lean: true}-val hív — kaptam: ${JSON.stringify(options)}`);
+            throw new Error(`userCounterStub: a changes.js {new: true, lean: true}-val hív - kaptam: ${JSON.stringify(options)}`);
         }
         const [path, amount] = increments[0];
         const section = keyOf(path, "changes");
@@ -80,7 +80,7 @@ function userCounterStub({knownUsers = null, onBump = () => undefined} = {}) {
         return {matchedCount: 1};
     }
 
-    /* A felhasználó olvasása — ahogy az auth (`await Users.findById(id)`) és a szinkron
+    /* A felhasználó olvasása - ahogy az auth (`await Users.findById(id)`) és a szinkron
        (`Users.findById(id, projection).lean()`) kéri: egy ígéret, aminek `lean()`-je is van. Az
        auth a `tokenVersion`-t nézi (0, mint a mező nélkül született fiókon), a szinkron a
        számlálót, a padlót, a szándék-naplót és a generációt. */

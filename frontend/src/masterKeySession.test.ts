@@ -9,7 +9,7 @@ import {bytesToBase64} from "./e2ee/base64";
    ROSSZ jelszó pedig DOB (ez a jelszó-ellenőrzés a kliensen). A modul-szintű kulcsot
    tesztenként nullázzuk. */
 
-// MINIMÁLIS KDF a gyorsaságért — a biztonsági tulajdonságokat (kör, rossz jelszó) a
+// MINIMÁLIS KDF a gyorsaságért - a biztonsági tulajdonságokat (kör, rossz jelszó) a
 // paraméter nem befolyásolja, csak a futásidőt. Éles hívó a DEFAULT_KDF-et használja.
 const TEST_KDF = {memorySize: 256, iterations: 1, parallelism: 1};
 
@@ -50,7 +50,7 @@ describe("feloldás (unlock)", () => {
 });
 
 describe("a zárolt állapot", () => {
-    it("kulcs nélkül getMasterKey DOB — nyílt szöveggel sosem esünk vissza", () => {
+    it("kulcs nélkül getMasterKey DOB - nyílt szöveggel sosem esünk vissza", () => {
         expect(hasMasterKey()).toBe(false);
         expect(() => getMasterKey()).toThrow(/zárolva/);
     });
@@ -66,7 +66,7 @@ describe("a zárolt állapot", () => {
     });
 });
 
-/* A KAPU-HOOK: a felület ebből tudja, zárolt-e — és a kulcs megérkezésekor/eldobásakor
+/* A KAPU-HOOK: a felület ebből tudja, zárolt-e - és a kulcs megérkezésekor/eldobásakor
    ÚJRA KELL rajzolnia (a lock-képernyő ezen múlik). Ez a reaktív store (emit/subscribe)
    viselkedésének próbája is. */
 describe("useMasterKeyStatus", () => {
@@ -94,7 +94,7 @@ describe("lapok közti kulcs-megosztás", () => {
         peers.push(peer);
         return peer;
     };
-    // A csatorna következő üzenete Promise-ként — a peer a SAJÁT üzenetét nem kapja vissza.
+    // A csatorna következő üzenete Promise-ként - a peer a SAJÁT üzenetét nem kapja vissza.
     const nextMessage = (peer: BroadcastChannel): Promise<unknown> =>
         new Promise((resolve) => { peer.onmessage = (event) => resolve(event.data); });
     const wait = (ms: number): Promise<void> =>

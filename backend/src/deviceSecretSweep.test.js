@@ -2,8 +2,8 @@
    scheduleDeviceSecretSweep).
 
    MIÉRT KELL A SÖPRÉS, HA A HÍVÁSOK LUSTÁN TAKARÍTANAK. Mert a vissza nem térő eszköz (eladott telefon,
-   törölt böngésző-profil) soha többé nem hív: a lejárt titka nélküle örökre az adatbázisban — és minden
-   későbbi mentésben — maradna. Ez sem hibázik semmit, ezért kell rá teszt: a „kriptográfiailag halott"
+   törölt böngésző-profil) soha többé nem hív: a lejárt titka nélküle örökre az adatbázisban - és minden
+   későbbi mentésben - maradna. Ez sem hibázik semmit, ezért kell rá teszt: a „kriptográfiailag halott"
    ígéret csendben csak a kiadásra volna igaz, a tárra nem.
 
    A felhasználó-tár ugyanaz a végrehajtó pótlék, mint a deviceSecrets.test.js-ben (test/userStore.js). */
@@ -43,7 +43,7 @@ const secretsOf = (user) => store.documents.get(user).deviceSecrets;
 
 test.beforeEach(() => store.reset());
 
-test("a söprés a lejártakat törli, az élőket hagyja — minden fiókon, és csak a lejártakra ír", async () => {
+test("a söprés a lejártakat törli, az élőket hagyja - minden fiókon, és csak a lejártakra ír", async () => {
     const first = addUser({[A]: entry(TODAY - 1), [B]: entry(TODAY)});
     const second = addUser({[C]: entry(TODAY - 30)});
     addUser();                                        // térkép nélküli fiók: nincs mit söpörni
@@ -67,7 +67,7 @@ test("egy KÖZBEN megújított bejegyzést nem töröl", async () => {
     assert.ok(secretsOf(user)[A], "A söprés egy közben megújított titkot törölt: az eszköz új titkot kapna, és eldobná a helyi tárát.");
 });
 
-test("az idegen kulcshoz és a hibás alakú lejárathoz nem nyúl — abból útvonal sem épül", async () => {
+test("az idegen kulcshoz és a hibás alakú lejárathoz nem nyúl - abból útvonal sem épül", async () => {
     const user = addUser({"rossz.kulcs": entry(TODAY - 5), [A]: {secret: "x", expiresDay: "tegnap"}});
 
     assert.strictEqual(await sweepExpiredDeviceSecrets(at(TODAY)), 0);
@@ -75,7 +75,7 @@ test("az idegen kulcshoz és a hibás alakú lejárathoz nem nyúl — abból ú
     assert.strictEqual(store.writes.length, 0);
 });
 
-test("indításkor azonnal lefut, utána PONTOSAN naponta — és az ismétlés ugyanazt a söprést futtatja", async () => {
+test("indításkor azonnal lefut, utána PONTOSAN naponta - és az ismétlés ugyanazt a söprést futtatja", async () => {
     // Az ütemező a valódi órával söpör, ezért itt a MAI naphoz képest lejárt bejegyzés kell.
     const user = addUser({[A]: entry(realToday() - 1)});
     const runs = [];
@@ -93,7 +93,7 @@ test("indításkor azonnal lefut, utána PONTOSAN naponta — és az ismétlés 
     await pending;
 
     assert.strictEqual(timer, fakeTimer);
-    assert.deepStrictEqual(runs, [1], "Indításkor nem futott le — egy leállás után nem pótolná a kimaradt napokat.");
+    assert.deepStrictEqual(runs, [1], "Indításkor nem futott le - egy leállás után nem pótolná a kimaradt napokat.");
     assert.strictEqual(scheduled.length, 1);
     assert.strictEqual(scheduled[0].milliseconds, DAY, "A söprés nem naponta ismétlődik.");
 
@@ -112,7 +112,7 @@ test("az időzítő nem tartja életben a folyamatot (unref)", async () => {
 
     const timer = scheduleDeviceSecretSweep({onDone: () => finished(), onError: (error) => finished(error)});
     try {
-        assert.strictEqual(timer.hasRef(), false, "Az időzítő életben tartja a folyamatot — a leállás rá várna.");
+        assert.strictEqual(timer.hasRef(), false, "Az időzítő életben tartja a folyamatot - a leállás rá várna.");
     } finally {
         clearInterval(timer);
         // Az azonnali futás végét megvárjuk, hogy ne lógjon át a következő tesztbe.
@@ -120,7 +120,7 @@ test("az időzítő nem tartja életben a folyamatot (unref)", async () => {
     }
 });
 
-test("a söprés hibája az onError-ba megy — nem nyelődik el", async () => {
+test("a söprés hibája az onError-ba megy - nem nyelődik el", async () => {
     const failure = new Error("az adatbázis nem válaszol");
     const originalFind = store.Users.find;
     store.Users.find = () => { throw failure; };
@@ -129,7 +129,7 @@ test("a söprés hibája az onError-ba megy — nem nyelődik el", async () => {
 
     const timer = scheduleDeviceSecretSweep({onDone: () => reported("onDone"), onError: (error) => reported(error)});
     try {
-        assert.strictEqual(await done, failure, "A söprés hibája nem az onError-hoz jutott — a naplóban nem látszana.");
+        assert.strictEqual(await done, failure, "A söprés hibája nem az onError-hoz jutott - a naplóban nem látszana.");
     } finally {
         clearInterval(timer);
         store.Users.find = originalFind;
@@ -137,7 +137,7 @@ test("a söprés hibája az onError-ba megy — nem nyelődik el", async () => {
 });
 
 /* A BEKÖTÉS: az app.js az adatbázis-kapcsolat UTÁN ütemezi, pontosan egyszer. Szövegből olvasva, tehát
-   csak a sorrendet és a darabszámot látja — azt nem, hogy a hívás a `.then`-en BELÜL áll. A szándéka: ha
+   csak a sorrendet és a darabszámot látja - azt nem, hogy a hívás a `.then`-en BELÜL áll. A szándéka: ha
    a hívás kikerül az app.js-ből, a söprés némán megszűnne (a napló egy hiányzó info-során kívül semmi nem
    jelezné), és ez a teszt ezt mondja ki hangosan. */
 test("az app.js az adatbázis-kapcsolat után, pontosan egyszer ütemezi a söprést", () => {
@@ -145,7 +145,7 @@ test("az app.js az adatbázis-kapcsolat után, pontosan egyszer ütemezi a söpr
     const connect = source.indexOf("mongoose.connect(");
     const calls = [...source.matchAll(/scheduleDeviceSecretSweep\s*\(/g)].map((match) => match.index);
 
-    assert.ok(connect >= 0, "Nem találom a mongoose.connect( hívást az app.js-ben — ha az alakja változott, vezesd át ezt a tesztet.");
+    assert.ok(connect >= 0, "Nem találom a mongoose.connect( hívást az app.js-ben - ha az alakja változott, vezesd át ezt a tesztet.");
     assert.strictEqual(calls.length, 1, `A söprés ütemezése ${calls.length}-szer áll az app.js-ben (pontosan egyszer kell).`);
-    assert.ok(calls[0] > connect, "A söprés ütemezése a kapcsolódás ELŐTT áll — az első futás a kapcsolat nélküli pufferben várna.");
+    assert.ok(calls[0] > connect, "A söprés ütemezése a kapcsolódás ELŐTT áll - az első futás a kapcsolat nélküli pufferben várna.");
 });

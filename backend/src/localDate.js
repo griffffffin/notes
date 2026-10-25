@@ -6,7 +6,7 @@
    22:00, tehát az ISO-alak egy nappal korábbi dátumot ad.
 
    Ez néma hiba volt: az export a helyes nap adatait mentette, csak a FÁJLNEVE
-   hazudott egy napot — vagyis pont az az információ csúszott el, ami alapján egy
+   hazudott egy napot - vagyis pont az az információ csúszott el, ami alapján egy
    visszaállításnál a fájlt kiválasztanánk. Semmi nem hibázott, a mentés
    lefutott, a méret is stimmelt.
 

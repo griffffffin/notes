@@ -5,7 +5,7 @@ import {deriveKek, generateMasterKey, generateSalt, type KdfParams,
 /* A KULCS-HIERARCHIA tesztjei. A cél annak bizonyítása, hogy a három szint úgy
    viselkedik, ahogy a biztonság megköveteli: a KEK a jelszóból+saltból DETERMINISZTIKUS
    (különben nem lehetne feloldani), a wrapped-MK köre bezárul a helyes jelszóval, és
-   ROSSZ jelszóval DOB — ez maga a kliens-oldali jelszó-ellenőrzés. */
+   ROSSZ jelszóval DOB - ez maga a kliens-oldali jelszó-ellenőrzés. */
 
 // A tesztekben MINIMÁLIS KDF-paraméter kell, különben minden derive ~1 mp lenne. A
 // biztonsági tulajdonságokat (determinizmus, wrap/unwrap) a paraméter nem befolyásolja.
@@ -56,7 +56,7 @@ describe("a KEK levezetése a jelszóból", () => {
 describe("az MK becsomagolása és kicsomagolása", () => {
     const SALT = new Uint8Array(16).fill(5);
 
-    it("a helyes jelszóval a kör bezárul — ugyanaz az MK jön vissza", async () => {
+    it("a helyes jelszóval a kör bezárul - ugyanaz az MK jön vissza", async () => {
         const masterKey = generateMasterKey();
         const kek = await deriveKek("helyes jelszó", SALT, TEST_KDF);
 

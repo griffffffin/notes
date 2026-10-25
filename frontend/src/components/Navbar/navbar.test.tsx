@@ -15,7 +15,7 @@ import {requireElement} from "../../test/dom";
 /* A kijelentkezéshez a `logout` kell, de a pótlék a TELJES contextet adja (közös
    segéd, l. test/mockAuth.ts): a korábbi kézzel írt `{logout, handleAxios}`-ból
    hiányzott a `token` és a `login`, és ezt semmi nem vetette össze a valósággal.
-   A `vi.mock` import()-tal veszi át a modult — string-útvonallal a gyár
+   A `vi.mock` import()-tal veszi át a modult - string-útvonallal a gyár
    visszatérését a fordító nem nézi meg. */
 const {auth} = await vi.hoisted(async () => {
     const {mockAuth} = await import("../../test/mockAuth");
@@ -94,15 +94,15 @@ describe("Navbar szűrő-kapcsolók", () => {
     });
 });
 
-/* (A navbar-beli idézet-kereső — és a mobil „kifeszülés" fókusz-tesztje — az
+/* (A navbar-beli idézet-kereső - és a mobil „kifeszülés" fókusz-tesztje - az
    E2EE-átállással megszűnt: a szerver titkosított tartalomra nem tud keresni, a
    kliens-oldali keresés F3-ban jön.) */
 
 /* A KATEGÓRIA-LEKÉRÉS HIBÁJA a legördülőben (2026-08-19).
 
-   Eddig a hiba után a régi lista maradt — az első betöltésnél viszont az ÜRES
+   Eddig a hiba után a régi lista maradt - az első betöltésnél viszont az ÜRES
    lista azt állította, hogy a felhasználónak nincs egyetlen kategóriája sem. */
-describe("Navbar — a kategóriák betöltése elbukott", () => {
+describe("Navbar - a kategóriák betöltése elbukott", () => {
     const LOAD_FAILED = "A kategóriák betöltése sikertelen.";
     const REFRESH_FAILED = "A további kategóriák betöltése sikertelen.";
 
@@ -112,10 +112,10 @@ describe("Navbar — a kategóriák betöltése elbukott", () => {
         expect(await screen.findByText(LOAD_FAILED)).toBeVisible();
     });
 
-    it("ha VAN mit mutatni: a FRISSÍTÉS nem sikerült — és a régi lista látszik", async () => {
+    it("ha VAN mit mutatni: a FRISSÍTÉS nem sikerült - és a régi lista látszik", async () => {
         /* A lekérés EGY kérés a TELJES listáért, tehát "egy kategória" sosem tud
            külön elbukni. Amit a felhasználó lát, az a korábbi (esetleg elavult)
-           lista — a szövegnek pontosan ezt kell mondania. */
+           lista - a szövegnek pontosan ezt kell mondania. */
         setup({categoriesFailed: true, isCategoryClicked: true});
 
         expect(await screen.findByText(REFRESH_FAILED)).toBeVisible();
@@ -134,7 +134,7 @@ describe("Navbar — a kategóriák betöltése elbukott", () => {
 
         expect(props.onRetryCategories).toHaveBeenCalledTimes(1);
         /* A legördülő NYITVA marad: sem a navbar kapcsolóját nem billenti, sem a
-           linkek közös "csukd be" kezelőjét nem hívja — különben a felhasználó
+           linkek közös "csukd be" kezelőjét nem hívja - különben a felhasználó
            pont az eredményt nem látná. */
         expect(props.setIsCategoryClicked).not.toHaveBeenCalled();
         expect(props.handleLinkClicked).not.toHaveBeenCalled();
@@ -150,20 +150,20 @@ describe("Navbar — a kategóriák betöltése elbukott", () => {
 
 /* KIJELENTKEZÉS KÖZBEN A NAVBAR LINKJEI NEM KATTINTHATÓK.
 
-   A lap pillanatokon belül eltűnik, tehát a kattintás nem vinne sehova — ráadásul
+   A lap pillanatokon belül eltűnik, tehát a kattintás nem vinne sehova - ráadásul
    feleslegesen leválasztaná a szerkesztőt, ami elindítaná a leváláskori mentését,
    miközben a kijelentkezés mentése már fut. Az osztály ezért `pointer-events:
    none`-t is ad, nem csak nyíl-kurzort (index.css).
 
    MENTÉS KÖZBEN EZ NINCS ÍGY, pedig korábban volt. A blocker a mentés végeztével
    FOLYTATJA a navigációt (proceed), tehát a kattintás elér a céljához, csak
-   később — ott a kéz-kurzor igazat mond, és a link kattintható marad.
+   később - ott a kéz-kurzor igazat mond, és a link kattintható marad.
 
    AMIT EZ A TESZT MÉR, ÉS AMIT NEM. Itt az OSZTÁLY jelenlétét kérjük számon; hogy
    a hozzá tartozó szabályok tényleg hatnak-e, azt a jsdom nem tudja megmondani
-   (nem tölt stíluslapot) — azt élő böngészőben, getComputedStyle-lal kell mérni.
+   (nem tölt stíluslapot) - azt élő böngészőben, getComputedStyle-lal kell mérni.
    A kettő együtt fedi le a láncot. */
-describe("Navbar — kijelentkezés közben a linkek", () => {
+describe("Navbar - kijelentkezés közben a linkek", () => {
     const nav = () => requireElement("nav", HTMLElement);
 
     it("kijelentkezés közben a navbar megkapja a jelző osztályt", () => {

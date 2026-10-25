@@ -18,7 +18,7 @@ type QuoteReadProps = {
    kártya (QuoteCard fejti vissza a tartalmat).
 
    VÉGPONTOK KÖZÖTTI TITKOSÍTÁS (E2EE) UTÁN a szerver-oldali szerző-szűrés MEGSZŰNT
-   (a titkosított tartalomra a szerver nem tud szűrni) — ezért nincs többé `url`/`filter`
+   (a titkosított tartalomra a szerver nem tud szűrni) - ezért nincs többé `url`/`filter`
    prop, sem `/quotes/:author` nézet, sem piros „szűrt nézet" akcentus. A kliens-oldali
    keresés/szűrés F3-ban jön; addig ez a teljes, egyetlen lista. */
 export default function QuoteRead(props: QuoteReadProps) {

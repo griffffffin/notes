@@ -4,17 +4,17 @@
    MIÉRT KELL. Egy nyilvános végpont bárkitől bármennyi kérést kaphat. A
    validátor megvédi az ADATOT (rossz alak nem jut le), de nem védi meg a
    GÉPET: tízezer szabályos kérés is elviheti a CPU-t, teleírhatja a naplót, vagy
-   — jelszó-végpontnál — végigpróbálhatja a szótárat. A korlátozás azt mondja ki,
+   - jelszó-végpontnál - végigpróbálhatja a szótárat. A korlátozás azt mondja ki,
    hogy egy hívó egy időablakban hányszor jöhet; a fölötte érkező kérés 429-et kap
    (Too Many Requests), és nem is jut el a controllerig.
 
-   CSÚSZÓABLAK, NEM FIX ABLAK — és ez a különbség itt nem elméleti.
+   CSÚSZÓABLAK, NEM FIX ABLAK - és ez a különbség itt nem elméleti.
 
-   A FIX ablak az időt szeletekre vágja (12:00–12:15, 12:15–12:30), és minden
+   A FIX ablak az időt szeletekre vágja (12:00-12:15, 12:15-12:30), és minden
    szelet elején nulláról indítja a számlálót. Ebből egy kihasználható rés
    következik: a szelet VÉGÉN és a következő ELEJÉN leadott kérések együtt a
    limit KÉTSZERESÉT engedik át néhány másodperc alatt. Húszas kerettel ez 40
-   jelszó-próbálkozás egy szuszra — pont az a burst, ami egy szótár-támadásnak a
+   jelszó-próbálkozás egy szuszra - pont az a burst, ami egy szótár-támadásnak a
    legtöbbet ér, és pont az a pillanatnyi terhelés, amitől a bcrypt a négyszálas
    threadpoolt megfogja.
 
@@ -25,12 +25,12 @@
 
    Az ára a több tárolás: nem elég egy számláló, kellenek az ENGEDETT kérések
    IDŐPONTJAI. Ez itt olcsó, mert hívónként legfeljebb `max` időbélyeget tartunk
-   (a blokkolt kérést nem jegyezzük fel — így egy flood nem hizlalja a listát, és
+   (a blokkolt kérést nem jegyezzük fel - így egy flood nem hizlalja a listát, és
    nem is hosszabbítja meg a saját tiltását).
 
    MEMÓRIÁBAN tartjuk, nem adatbázisban. Egy folyamat fut (egy Pi, egy Node), a
    korlát nem üzleti adat, és az újraindításkori felejtés nem baj. Cserébe a
-   Map-et TAKARÍTANI kell, különben minden valaha látott IP örökre bent maradna —
+   Map-et TAKARÍTANI kell, különben minden valaha látott IP örökre bent maradna -
    ez lassú memóriaszivárgás. A takarítás lusta: kérésenként legfeljebb egyszer,
    és csak ha az utolsó takarítás óta eltelt egy teljes ablak.
 
@@ -44,14 +44,14 @@
    fejlécet bárki hamisíthatná, és ezzel megkerülné a korlátot.
 
    A KULCS CSERÉLHETŐ (`keyOf`). Az alapértelmezett vödör a hívó IP-je, de a
-   korlát bármi másra is számolhat — a login-nál például a BEKÜLDÖTT FIÓKNÉVRE,
+   korlát bármi másra is számolhat - a login-nál például a BEKÜLDÖTT FIÓKNÉVRE,
    IP-től függetlenül (l. routes.js). Enélkül egy botnet ezer címről egyetlen
    fiókra próbálhatna végig egy jelszó-szótárat, és minden kérés külön IP-vödörbe
    esve átcsúszna az IP-korláton. A `keyOf` ugyanahhoz a fiókhoz tartozó kéréseket
    egy vödörbe teszi. Két korlát egymás után (IP ÉS fiók) mindkét irányból zár. */
 
 /* Az óra ALAPÉRTELMEZETT forrása. A tesztek saját `now`-t adnak át, hogy ne
-   kelljen valódi időt várni — az időfüggő tesztek különben vagy lassúak, vagy
+   kelljen valódi időt várni - az időfüggő tesztek különben vagy lassúak, vagy
    véletlenszerűen buknak. */
 const systemClock = () => Date.now();
 
@@ -68,11 +68,11 @@ const clientAddress = (request) => request.ip ?? "ismeretlen";
  * @param {number} options.max        ennyi kérés fér bele egy ablakba, hívónként
  * @param {string} options.message    a 429 válasz szövege (a felhasználónak szól)
  * @param {(request) => string} [options.keyOf] a vödör kulcsa (alapból az IP)
- * @param {() => number} [options.now] óra — a tesztek írják felül
+ * @param {() => number} [options.now] óra - a tesztek írják felül
  */
 function rateLimit({windowMs, max, message, keyOf = clientAddress, now = systemClock}) {
     /* A feltevéseket KIMONDJUK: egy elgépelt vagy hiányzó beállítás különben néma
-       lenne — egy `undefined` max mellett minden kérés átmenne (a `length < undefined`
+       lenne - egy `undefined` max mellett minden kérés átmenne (a `length < undefined`
        mindig hamis… illetve épp fordítva: sosem engedne), vagyis a korlát csendben
        elromlana valamelyik irányba. */
     if (!Number.isFinite(windowMs) || windowMs <= 0) throw new Error("rateLimit: érvénytelen windowMs");

@@ -1,10 +1,10 @@
 /* A KÉRÉS-KORLÁTOZÁS tesztjei. Az idő NEM valódi: minden teszt saját órát ad át
-   (`now`), így az ablak csúszása azonnal kipróbálható — a `setTimeout`-tal váró
+   (`now`), így az ablak csúszása azonnal kipróbálható - a `setTimeout`-tal váró
    időfüggő teszt lassú lenne, és a gép terhelésétől függően billegne.
 
    A LEGFONTOSABB ESET a "határ-burst" tesztje: azt a különbséget méri, ami miatt
    a korlátozó fix ablakról CSÚSZÓ ablakra váltott. Fix ablakkal az a teszt
-   megbukik — ez nem feltételezés, hanem a váltás előtti állapoton mérve. */
+   megbukik - ez nem feltételezés, hanem a váltás előtti állapoton mérve. */
 const test = require("node:test");
 const assert = require("node:assert");
 const express = require("express");
@@ -43,7 +43,7 @@ test("a limit FÖLÖTT 429 jön, és a controller nem fut le", async () => {
 
     assert.strictEqual(blocked.status, 429);
     assert.strictEqual(blocked.body, "Túl sok kérés.");
-    /* A controller válasza {ok: true} volna — ha az jönne vissza, a korlátozó
+    /* A controller válasza {ok: true} volna - ha az jönne vissza, a korlátozó
        átengedte volna a kérést, csak a státuszt írta át. */
     assert.notDeepStrictEqual(blocked.body, {ok: true});
 });
@@ -71,13 +71,13 @@ test("az ablakból kicsúszó kérés helyet szabadít fel", async () => {
         "a kicsúszott kérésnek fel kell szabadítania a helyét");
 });
 
-test("AZ ABLAKHATÁRON SINCS BURST — ez a csúszóablak lényege", async () => {
+test("AZ ABLAKHATÁRON SINCS BURST - ez a csúszóablak lényege", async () => {
     /* Fix ablakkal ez a teszt MEGBUKIK (mérve a váltás előtti kódon): ott a
        szelet elején a számláló nullázódik, tehát a szelet végén és a következő
        elején együtt a limit KÉTSZERESE fér át néhány másodperc alatt. Egy
        jelszó-szótárnak pont ez a burst ér a legtöbbet.
 
-       Az elrendezés: keret 2, ablak 60 s. Kérés a 0. és az 59. másodpercben —
+       Az elrendezés: keret 2, ablak 60 s. Kérés a 0. és az 59. másodpercben -
        mindkettő belefér. A 61.-ben a legelső már kicsúszott, tehát jár egy hely.
        A 62.-ben viszont a 61. és az 59. másodperci kérés IS az ablakon belül van,
        tehát tele van: 429. Fix ablaknál a 61. másodperc új szeletet nyitna, és
@@ -92,13 +92,13 @@ test("AZ ABLAKHATÁRON SINCS BURST — ez a csúszóablak lényege", async () =>
     assert.strictEqual(await at(59), 200);
     assert.strictEqual(await at(61), 200, "a 0. másodperci kérés már kicsúszott, jár egy hely");
     assert.strictEqual(await at(62), 429,
-        "három kérés fért át 60 másodpercen belül, pedig a keret kettő — " +
+        "három kérés fért át 60 másodpercen belül, pedig a keret kettő - " +
         "ez a fix ablak határ-burstje, amit a csúszóablak megszüntet");
 });
 
 test("a hibás beállítás AZONNAL hibázik, nem csendben enged át mindent", () => {
     /* Egy elgépelt vagy hiányzó `max` mellett a korlátozó némán elromlana: a
-       `times.length < undefined` mindig hamis, tehát MINDEN kérést blokkolna — és
+       `times.length < undefined` mindig hamis, tehát MINDEN kérést blokkolna - és
        ugyanígy egy nullás/negatív érték is értelmetlen viselkedést adna. Semmi nem
        szólna róla. Ezért a gyár a létrehozáskor dob: indításkor, hangosan. */
     assert.throws(() => rateLimit({windowMs: WINDOW_MS, message: "x"}), /max/);
@@ -109,7 +109,7 @@ test("a hibás beállítás AZONNAL hibázik, nem csendben enged át mindent", (
 test("a régi hívók kitakarodnak a memóriából (nem szivárog)", () => {
     /* A korlátozó minden hívót megjegyez. Takarítás nélkül ez lassú
        memóriaszivárgás: minden valaha látott IP örökre bent maradna. A takarítást
-       közvetlenül, HTTP nélkül próbáljuk ki — így a Map viselkedése látszik, nem
+       közvetlenül, HTTP nélkül próbáljuk ki - így a Map viselkedése látszik, nem
        csak a válaszkód.
 
        A middleware-t kézzel hívjuk, három hívóval; utána két teljes ablakot
@@ -128,7 +128,7 @@ test("a régi hívók kitakarodnak a memóriából (nem szivárog)", () => {
         clock.value += WINDOW_MS * 2;
         await call("4.4.4.4");
 
-        /* A takarítás után a negyedik hívó kérése ÚJRA átmegy — ez önmagában nem
+        /* A takarítás után a negyedik hívó kérése ÚJRA átmegy - ez önmagában nem
            bizonyítja a törlést. A bizonyíték: a három régi hívó időbélyegei
            kicsúsztak az ablakból, tehát mindhárman újra kérhetnek ötször 429 nélkül. */
         for (const ip of ["1.1.1.1", "2.2.2.2", "3.3.3.3"]) {
@@ -143,7 +143,7 @@ test("a régi hívók kitakarodnak a memóriából (nem szivárog)", () => {
                 });
             }
             assert.strictEqual(blocked, false,
-                `a ${ip} régi időbélyegei bent maradtak — a lejárt bejegyzéseket nem takarítottuk ki`);
+                `a ${ip} régi időbélyegei bent maradtak - a lejárt bejegyzéseket nem takarítottuk ki`);
         }
     })();
 });
@@ -165,14 +165,14 @@ test("a hívókat KÜLÖN számoljuk (az egyik kimerítése nem zárja ki a más
         await call("2.2.2.2");
 
         assert.deepStrictEqual(results, [200, 429, 200],
-            "a második hívó saját ablakot kap — nem az elsőét folytatja");
+            "a második hívó saját ablakot kap - nem az elsőét folytatja");
     })();
 });
 
-test("a `keyOf` a vödör kulcsa — más IP, AZONOS kulcs egy vödörbe esik", () => {
+test("a `keyOf` a vödör kulcsa - más IP, AZONOS kulcs egy vödörbe esik", () => {
     /* Ez a login fiók-korlátjának a lényege (routes.js): a kulcs a fióknév, nem
        az IP. Két kérés KÜLÖNBÖZŐ IP-ről, de AZONOS névre ugyanabba a vödörbe kell
-       essen — különben egy botnet ezer címről egyetlen fiókra próbálhatna. A
+       essen - különben egy botnet ezer címről egyetlen fiókra próbálhatna. A
        kontroll a végén: MÁS névre külön vödör jár, tehát a korlát nem globális. */
     const clock = {value: 0};
     const limiter = rateLimit({

@@ -9,11 +9,11 @@ const fs = require("fs");
    natív `--env-file` kapcsolójára (l. deploy/notes.service ExecStart és a package.json
    `start`/`dev` szkriptjei: `node --env-file=.env …`). Két okból: (1) eggyel kevesebb
    függőség a boot-úton; (2) a dotenv induláskor rotáló reklám-"tippet" írt a naplóba,
-   külső domainnel együtt (mérve 2026-09-17: "auth for agents [www.vestauth.com]") — egy
+   külső domainnel együtt (mérve 2026-09-17: "auth for agents [www.vestauth.com]") - egy
    nulla-3.-fél elvű projekt naplójába kéretlen külső hivatkozás ne kerüljön. A `--env-file`
    némán, kiírás nélkül tölt; ha a fájl hiányzik, HANGOSAN elhasal (explicit jobb). A
    tesztek az env-et közvetlenül állítják (nem env-fájlból), ezért a `node --test` nem kap
-   `--env-file`-t — a scriptek (daily-export, check-ordering) is így indulnak vele. */
+   `--env-file`-t - a scriptek (daily-export, check-ordering) is így indulnak vele. */
 const env = process.env;
 const routes = require("./routes");
 const serverError = require("./serverError");
@@ -25,22 +25,22 @@ const sameOrigin = require("./middleware/sameOrigin");
 const {permissionsPolicy} = require("./middleware/permissionsPolicy");
 const {flushOnShutdown} = require("./counterWatermark");
 const {scheduleDeviceSecretSweep} = require("./deviceSecrets");
-// A CORS beállítása — a szinkron fejlécével együtt (corsOptions.js).
+// A CORS beállítása - a szinkron fejlécével együtt (corsOptions.js).
 const {corsOptions} = require("./corsOptions");
 
-/* Élesben a backend szolgálja ki a frontend buildjét is (dist) — fejlesztésnél
+/* Élesben a backend szolgálja ki a frontend buildjét is (dist) - fejlesztésnél
    a dist hiányozhat (akkor a Vite dev szerver a frontend), ezért feltételes. */
 const dist = path.join(__dirname, "../../frontend/dist");
 const hasDist = fs.existsSync(dist);
 
 /* Biztonsági fejlécek. A böngészőnek szólnak: ne találgassa a fájltípust
-   (nosniff), ne engedje idegen oldalba ágyazni a lapunkat (X-Frame-Options —
+   (nosniff), ne engedje idegen oldalba ágyazni a lapunkat (X-Frame-Options -
    ez a "clickjacking" ellen véd: a támadó láthatatlan keretben jelenítené meg
    az appot, és a saját gombjai fölé húzná).
 
    A CSP-t (Content-Security-Policy) a helmet helyett a SAJÁT modulunk állítja
    (csp.js), mert a házirendbe bele kell számolni az index.html inline
-   boot-szkriptjének hashét — azt pedig a ténylegesen kiszolgált fájlból olvassuk
+   boot-szkriptjének hashét - azt pedig a ténylegesen kiszolgált fájlból olvassuk
    ki, nem kézzel másoljuk. Az indoklás és a döntések ott, egy helyen vannak.
 
    A COOP (Cross-Origin-Opener-Policy) SZÁNDÉKOSAN kikapcsolva marad, ez a
@@ -56,7 +56,7 @@ app.use(permissionsPolicy);
 /* CORS: a böngésző szabálya, hogy egy oldal alapból csak a SAJÁT origin-jához
    (protokoll+host+port) fordulhat; a szerver a CORS-fejlécekkel engedhet
    kivételt. A buildelt frontendet ugyanez az Express adja, tehát az azonos
-   origin — annak nem kell CORS. A Vite dev szerver viszont külön porton (5173)
+   origin - annak nem kell CORS. A Vite dev szerver viszont külön porton (5173)
    fut, és a frontend/.env szerint UGYANEZT a backendet hívja: onnan a kérés
    idegen origin-nak számít, tehát kell neki.
 
@@ -69,11 +69,11 @@ app.use(permissionsPolicy);
    szűkebb; netre menet a CORS_ORIGINS ürítésével minden idegen origin kizárható. */
 const corsOrigins = (env.CORS_ORIGINS ?? "").split(",").map((origin) => origin.trim()).filter(Boolean);
 /* A `credentials: true` A SÜTI MIATT KELL. A böngésző cross-origin kérésnél csak
-   akkor csatolja a sütit — és csak akkor engedi a választ elolvasni —, ha a
+   akkor csatolja a sütit - és csak akkor engedi a választ elolvasni -, ha a
    szerver ezt kimondja. Enélkül a fejlesztői felállás (Vite az 5173-on, API a
    3001-en) némán hitelesítetlen volna: minden kérés 401, holott a böngészőben ott
    a süti. Élesben nincs jelentősége (azonos origin), de a CORS maga is csak
-   fejlesztéskor kapcsol be — l. a fenti indoklást.
+   fejlesztéskor kapcsol be - l. a fenti indoklást.
 
    A SÜTI HATÓKÖRE ETTŐL FÜGGETLENÜL RENDBEN VAN: a sütiknél a PORT nem számít,
    tehát az 5173 és a 3001 ugyanaz a "site", és a SameSite=Strict sem akadály. */
@@ -81,11 +81,11 @@ if (corsOrigins.length) app.use(cors(corsOptions(corsOrigins)));
 
 /* CSRF: A KÉRÉS A MI OLDALUNKRÓL INDULT-E. A süti-alapú hitelesítés óta a
    böngésző magától küldi a munkamenetet, tehát egy idegen oldalról indított kérés
-   hitelesített volna — ezt zárja le, MÁSODIK rétegként a süti SameSite=Strict
+   hitelesített volna - ezt zárja le, MÁSODIK rétegként a süti SameSite=Strict
    jelzője mellett (az indoklás: middleware/sameOrigin.js).
 
    A SORRENDJE LÉNYEGES, két irányban is. A CORS UTÁN áll, hogy a preflight
-   válaszát ne fogja meg; és minden ÚTVONAL ELŐTT — beleértve a publikus /login-t
+   válaszát ne fogja meg; és minden ÚTVONAL ELŐTT - beleértve a publikus /login-t
    is, mert a "login CSRF" (a támadó a saját fiókjába jelentkeztet be valakit)
    valódi támadás. A törzs feldolgozása (express.json) elé kerül: amit
    elutasítunk, azt fel se dolgozzuk.
@@ -97,35 +97,35 @@ app.use(sameOrigin(corsOrigins));
 app.use(express.json({limit: "1mb"}));   // a törzs mérete se legyen korlátlan
 
 /* A SOURCE MAPEKET NEM SZOLGÁLJUK KI. Az éles build source mapet is legyárt
-   (frontend/vite.config.js `sourcemap: true`) — az a saját hibakeresésünkhöz
-   hasznos —, de a `.map` fájl a MINIFIKÁLT kódból visszaadja a teljes forrást, a
+   (frontend/vite.config.js `sourcemap: true`) - az a saját hibakeresésünkhöz
+   hasznos -, de a `.map` fájl a MINIFIKÁLT kódból visszaadja a teljes forrást, a
    biztonsági kommentekkel együtt. Egy futó appból ez feltétel nélkül, minden
    névtelen látogatónak kimenne (más, mint a forrás GitHubon: ott a néző választ).
    Ezért a statikus kiszolgálás ELŐTT elzárjuk: minden `.map` kérés 404. A térkép a
    buildben/gépen megmarad; ha egyszer hibakövető (pl. Sentry) kell, oda külön
-   tölthető. Least privilege — ugyanaz az elv, mint a válasz-whitelisté. */
+   tölthető. Least privilege - ugyanaz az elv, mint a válasz-whitelisté. */
 app.use((request, response, next) =>
     request.path.endsWith(".map") ? response.status(404).end() : next());
 
 if (hasDist) app.use(express.static(dist));
 
-/* INNENTŐL MINDEN VÁLASZ DINAMIKUS — és egyiket sem szabad letárolni. A sor
+/* INNENTŐL MINDEN VÁLASZ DINAMIKUS - és egyiket sem szabad letárolni. A sor
    HELYE hordozza a jelentést: a statikus build (hash-elt JS/CSS) fölötte marad,
-   tehát az továbbra is gyorsítótárazódik; minden alatta következő — az életjel,
-   az SPA-fallback és a teljes API — megkapja a `no-store`-t. Az indoklás és a
+   tehát az továbbra is gyorsítótárazódik; minden alatta következő - az életjel,
+   az SPA-fallback és a teljes API - megkapja a `no-store`-t. Az indoklás és a
    sorrendet őrző teszt: middleware/noStore.js, middleware/noStore.test.js. */
 app.use(noStore);
 
 /* A kapcsolat hibája a NAPLÓZÓN át megy (log.js), két okból is: a
    `console.log`-ból `console.error` lett (a hiba a hibacsatornára való), és a
-   `DATABASE` env a Postgres-jelszót tartalmazza — egy naplóba került kapcsolati
+   `DATABASE` env a Postgres-jelszót tartalmazza - egy naplóba került kapcsolati
    URI volna a legsúlyosabb szivárgás. MÉRVE (2026-08-24): a mai driver a
    jelszót parse-hibánál és elérhetetlen hosztnál sem írja ki; a redaktor a nem
    mért utakra és a jövőbeli verziókra szól. */
 mongoose.connect(env.DATABASE)
     .then(() => {
         logInfo("Az adatbázis-kapcsolat él.");
-        /* A lejárt eszköz-titkok napi söprése — a kapcsolat UTÁN indul, hogy az első futás ne a
+        /* A lejárt eszköz-titkok napi söprése - a kapcsolat UTÁN indul, hogy az első futás ne a
            Mongoose kapcsolódás előtti pufferében várjon (az indoklás: deviceSecrets.js). Minden
            futás egy sort ír: ha a sor elmarad, a söprés áll, nem csak „nem volt mit törölni". */
         scheduleDeviceSecretSweep({
@@ -139,7 +139,7 @@ mongoose.connect(env.DATABASE)
    válaszolnia, amikor baj van, és egy figyelő eszköznek nincs tokenje.
    Cserébe semmi olyat nem árul el, amit egy kívülálló ne tudna kikövetkeztetni
    abból, hogy az app válaszol-e. A hiba RÉSZLETE korábban benne volt a
-   válaszban (error.message) — az már a belső működésről beszélt, ezért csak a
+   válaszban (error.message) - az már a belső működésről beszélt, ezért csak a
    naplóba megy. */
 app.get("/health", async (request, response) => {
     try {
@@ -151,7 +151,7 @@ app.get("/health", async (request, response) => {
            átvizsgálás találata, 2026-08-18): a válasz eddig egyszerre mondta a
            503-at és azt, hogy minden rendben. A mi figyelőnk a HTTP-kódot nézi
            (deploy/health-check.sh, `%{http_code}`), tehát a hiba ma nem sülne el
-           — de egy jövőbeli eszköz (vagy egy ember) a törzset olvasva pont az
+           - de egy jövőbeli eszköz (vagy egy ember) a törzset olvasva pont az
            ellenkezőjét hinné a valóságnak. Az app maga válaszol, az adatbázisa
            viszont nem: ez a "degraded". */
         response.status(503).json({status: "degraded", database: "unreachable"});
@@ -159,7 +159,7 @@ app.get("/health", async (request, response) => {
 });
 
 /* SPA-fallback: minden GET kérésre az index.html megy vissza (a valódi
-   fájlokat feljebb az express.static már kiszolgálta) — az útvonalat
+   fájlokat feljebb az express.static már kiszolgálta) - az útvonalat
    (pl. /signup, később /movies/comedy) a kliensoldali router értelmezi.
    A route-ok ELŐTT kell állnia, mert az auth middleware minden metódust
    elkapna; az API-végpontok POST-ok, így a GET-fallback nem üti őket. */
@@ -168,7 +168,7 @@ if (hasDist) app.get("/*splat", (request, response) =>
 
 app.use(routes);
 
-/* Illeszkedés nélküli kérés: egységes, szűkszavú 404 — a keret beépített, az
+/* Illeszkedés nélküli kérés: egységes, szűkszavú 404 - a keret beépített, az
    utat visszatükröző és az Express-t eláruló 404-e HELYETT (l. notFound.js). A
    route-ok UTÁN (hogy csak a valóban illeszkedés nélküli kérés jusson ide), de a
    hibakezelő ELŐTT (az a dobott hibáké, nem a nem-létező útvonalé). A sorrendet a
@@ -176,7 +176,7 @@ app.use(routes);
 app.use(notFound);
 
 /* Végső háló minden VÁRATLAN hibára: ha egy útvonalon kicsúszik valami (dobott
-   kivétel vagy elutasított promise — az Express 5 mindkettőt ide irányítja),
+   kivétel vagy elutasított promise - az Express 5 mindkettőt ide irányítja),
    ez válaszol.
 
    Enélkül az Express beépített kezelője felelne, az pedig a TELJES stack

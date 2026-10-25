@@ -1,7 +1,7 @@
 /* A CSRF-ŐR TESZTJEI.
 
    A hibája NEM hangos: ha ez a middleware kimarad vagy túl engedékeny lesz,
-   semmi nem romlik el — a felhasználó mindent ugyanúgy használ, csak a védelem
+   semmi nem romlik el - a felhasználó mindent ugyanúgy használ, csak a védelem
    nincs ott. Ezért a tesztek mindkét irányt kimondják: mit ENGED át (különben a
    saját appunk törne el), és mit UTASÍT EL. */
 const test = require("node:test");
@@ -21,13 +21,13 @@ app.use(sameOrigin([DEV_ORIGIN]));
 app.post("/", (request_, response) => response.json({ok: true}));
 app.get("/", (request_, response) => response.json({ok: true}));
 
-test("fejléc NÉLKÜLI POST-ot elutasít — amiről nem tudunk, azt nem engedjük", async () => {
+test("fejléc NÉLKÜLI POST-ot elutasít - amiről nem tudunk, azt nem engedjük", async () => {
     /* Az első változat ezt átengedte, "a böngésző úgyis küld Origin-t" alapon. Az
        engedmény fölösleges: ennek az API-nak egyetlen kliense van, a saját
        frontendünk, és az böngészőből fut.
 
        MÉRVE (headless Chromium): a böngésző AZONOS originről indított POST-ra is
-       küld `Origin`-t és `Sec-Fetch-Site: same-origin`-t — tehát a megkövetelés
+       küld `Origin`-t és `Sec-Fetch-Site: same-origin`-t - tehát a megkövetelés
        nem zárja ki a valódi használatot. Enélkül a mérés nélkül ez a szigorítás
        az egész appot használhatatlanná tehette volna, némán. */
     const response = await request(app).post("/").send({});
@@ -69,21 +69,21 @@ test("a Sec-Fetch-Site: cross-site POST-ot elutasít, akkor is, ha nincs Origin"
 test("a same-origin és a none átmegy, a same-site NEM", async () => {
     /* A `none` a felhasználó közvetlen műveletét jelenti (beírt cím, könyvjelző).
        A `same-site` azért nincs elfogadva, mert az AZONOS SITE, de nem azonos
-       origin — nálunk nincs aldomain, tehát ez csak valami váratlan lehet. */
+       origin - nálunk nincs aldomain, tehát ez csak valami váratlan lehet. */
     for (const [value, expected] of [["same-origin", 200], ["none", 200], ["same-site", 403]]) {
         const response = await request(app).post("/").set("Sec-Fetch-Site", value).send({});
         assert.strictEqual(response.status, expected, `Sec-Fetch-Site: ${value}`);
     }
 });
 
-test("a GET-et nem érinti — az nem ír, és a statikus fájlok is így jönnek", async () => {
+test("a GET-et nem érinti - az nem ír, és a statikus fájlok is így jönnek", async () => {
     const response = await request(app).get("/").set("Origin", "https://tamado.example");
 
     assert.strictEqual(response.status, 200);
 });
 
 /* A SORREND ŐRE, a noStore mintájára. Ha ez a middleware a route-ok MÖGÉ csúszna,
-   soha nem futna le — és semmi nem szólna: az app ugyanúgy működne, a védelem
+   soha nem futna le - és semmi nem szólna: az app ugyanúgy működne, a védelem
    viszont nem lenne sehol. A forrás-vizsgálat csapdája miatt MINDHÁROM sor
    megtalálását külön állítjuk (a nem illeszkedő minta üres eredménye hamis
    zöldnek látszana). */
@@ -93,7 +93,7 @@ test("az app.js-ben a CORS UTÁN és a route-ok ELŐTT áll", () => {
         const index = source.findIndex((line) => pattern.test(line));
         assert.ok(index >= 0,
             `Nem találom az app.js-ben: ${what}. Ha az alakja megváltozott, ezt a ` +
-            "tesztet is vezesd át — enélkül a sorrendet SEMMI nem őrzi.");
+            "tesztet is vezesd át - enélkül a sorrendet SEMMI nem őrzi.");
         return index;
     };
 
@@ -107,7 +107,7 @@ test("az app.js-ben a CORS UTÁN és a route-ok ELŐTT áll", () => {
         "Az őr a route-ok MÖGÉ került: soha nem fut le, a CSRF-védelem némán eltűnt.");
 });
 
-/* A KANONIKUS ORIGIN (APP_ORIGIN) — a Host-ból származtatott egyezés lezárása.
+/* A KANONIKUS ORIGIN (APP_ORIGIN) - a Host-ból származtatott egyezés lezárása.
    A három teszt EGYÜTT bizonyít: a pozitív út, a mutáció-gyilkos, és a kontroll,
    ami kimondja, hogy a 403 PONTOSAN a kanonikus origintól van, nem valami mástól. */
 const CANONICAL = "https://notes.pelda.hu";
@@ -142,10 +142,10 @@ test("kanonikus origin: a hamisított Host+Origin pár NEM jut át (403)", async
     assert.strictEqual(response.status, 403);
 });
 
-test("kanonikus origin NÉLKÜL ugyanaz a hamisított pár átmegy — a fenti 403 KONTROLLJA", async () => {
+test("kanonikus origin NÉLKÜL ugyanaz a hamisított pár átmegy - a fenti 403 KONTROLLJA", async () => {
     /* Ugyanaz a kérés, de canonicalOrigin nélkül (a mai visszaeső viselkedés): a
        Host-ból származtatott origin egyezik az Originnel, tehát átmegy. Ez KÜLÖN
-       kimondja, hogy az előző teszt 403-át PONTOSAN a kanonikus origin okozza —
+       kimondja, hogy az előző teszt 403-át PONTOSAN a kanonikus origin okozza -
        enélkül a mutáció-gyilkos „ekvivalens mutánst" is elfogadhatna. */
     const response = await request(guardedWith(undefined)).post("/")
         .set("Origin", "http://tamado.example")

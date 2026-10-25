@@ -1,6 +1,6 @@
 /* A KIJELENTKEZÉS TESZTJEI. A kérdés nem az, hogy 200-at ad-e: az a könnyű fele.
    A kérdés az, hogy a MUNKAMENETEK tényleg visszavonódnak-e, és hogy a végpont
-   KIT léptet ki — mert egy rosszul kötött felhasználó-forrás itt fegyverré tenné
+   KIT léptet ki - mert egy rosszul kötött felhasználó-forrás itt fegyverré tenné
    a végpontot.
 
    Adatbázis nincs: a modellt a require-gyorsítótáron át cseréljük, még az auth és
@@ -46,14 +46,14 @@ const post = (id, body = {}) =>
 
 test.beforeEach(() => { updates = []; updateFails = false; });
 
-test("a tárolt verziót EGGYEL növeli, atomi $inc-cel — és UGYANEBBEN az írásban törli az eszköz-titkokat", async () => {
+test("a tárolt verziót EGGYEL növeli, atomi $inc-cel - és UGYANEBBEN az írásban törli az eszköz-titkokat", async () => {
     const response = await post(USER);
 
     assert.strictEqual(response.status, 200);
     assert.strictEqual(updates.length, 1, "pontosan egy írás történjen");
     /* AZ ALAKOT IS ÁLLÍTJUK, nem csak azt, hogy írtunk valamit. A
        `$set: {tokenVersion: 1}` ugyanígy zöld volna egy "történt írás" tesztnél,
-       közben viszont a MÁSODIK kijelentkezés már nem változtatna semmin — a
+       közben viszont a MÁSODIK kijelentkezés már nem változtatna semmin - a
        korábbi tokenek feltámadnának. Az "olvasd ki, adj hozzá, írd vissza" alak
        pedig két párhuzamos kijelentkezésnél veszítene el egy növelést, némán.
 
@@ -67,7 +67,7 @@ test("a tárolt verziót EGGYEL növeli, atomi $inc-cel — és UGYANEBBEN az í
 });
 
 test("a TOKENBŐL veszi a fiókot, nem a kérés törzséből", async () => {
-    /* Ha a törzsnek hinne, ez a végpont bárki munkameneteit megszüntethetné —
+    /* Ha a törzsnek hinne, ez a végpont bárki munkameneteit megszüntethetné -
        hitelesítés nélküli kiléptető fegyver lenne bárki kezében. */
     const response = await post(USER, {user: OTHER, userId: OTHER, id: OTHER});
 
@@ -76,7 +76,7 @@ test("a TOKENBŐL veszi a fiókot, nem a kérés törzséből", async () => {
         "a törzsben küldött idegen azonosító nem befolyásolhatja, kit léptetünk ki");
 });
 
-test("adatbázis-hibánál 500 — NEM állítja, hogy visszavonta", async () => {
+test("adatbázis-hibánál 500 - NEM állítja, hogy visszavonta", async () => {
     /* A 200 itt hazugság volna: a kliens EBBŐL tudja meg, hogy a kijelentkezés
        csak helyben sikerült, a szerveren nem. Elnyelve a felhasználó azt hinné,
        hogy a többi eszközéről is kilépett. */
@@ -86,7 +86,7 @@ test("adatbázis-hibánál 500 — NEM állítja, hogy visszavonta", async () =>
     assert.strictEqual(response.status, 500);
 });
 
-test("token nélkül nem érhető el (401) — az auth-határ mögött ül", async () => {
+test("token nélkül nem érhető el (401) - az auth-határ mögött ül", async () => {
     const response = await request(app).post("/logout").send({});
 
     assert.strictEqual(response.status, 401);

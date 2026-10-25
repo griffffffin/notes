@@ -6,7 +6,7 @@ const router = require("express").Router();
 
    ELTÉRÉS az idézet párjától (Quotes/readForEdit.js): ott a válasz WHITELIST
    (csak a szerkesztőnek kellő mezők), itt a teljes dokumentum megy ki. Ennek oka
-   nem elvi, hanem az, hogy a to-donak nincs publikus nézete — nincs olyan
+   nem elvi, hanem az, hogy a to-donak nincs publikus nézete - nincs olyan
    végpont, amivel a mezőkészletet össze kellene hangolni. Ha egyszer lesz, ez a
    válasz is whitelistre szűkítendő. */
 module.exports = router.post("/", (request, response) => response.json(request.item));

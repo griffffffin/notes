@@ -3,7 +3,7 @@ const Todos = require("../../models/todos");
 const serverError = require("../../serverError");
 const {findOwnedList} = require("../../ownership");
 
-/* A saját to-dók egy kategóriára szűrve (/to-dos/category/:name) — az idézetek
+/* A saját to-dók egy kategóriára szűrve (/to-dos/category/:name) - az idézetek
    szerző-szűrésének párja. A szűrő-értéket a validateCategoryFilter engedte át
    stringként, tehát operátor nem juthat a lekérdezésbe. */
 module.exports = router.post("/", (request, response) =>

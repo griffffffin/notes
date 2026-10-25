@@ -1,4 +1,4 @@
-/* AZ ÁTÁLLÍTÓ SZKRIPT tesztjei — adatbázis nélkül, a végrehajtó memóriamodellen
+/* AZ ÁTÁLLÍTÓ SZKRIPT tesztjei - adatbázis nélkül, a végrehajtó memóriamodellen
    (src/test/memoryModel.js).
 
    A szkript két ígéretet tesz, és mindkettő itt kap próbát: (1) a RANG alapján számoz
@@ -31,7 +31,7 @@ const quiet = {log: () => undefined, warn: () => undefined};
 
 test.beforeEach(() => { bumps.length = 0; });
 
-test("a sűrű lista a rang szerinti GAP-többszörösökre áll át — a sorrend nem változik", async () => {
+test("a sűrű lista a rang szerinti GAP-többszörösökre áll át - a sorrend nem változik", async () => {
     const Model = memoryModel(items([1, 2, 3, 4, 5]));
     const before = listOf(Model, "u1");
 
@@ -41,7 +41,7 @@ test("a sűrű lista a rang szerinti GAP-többszörösökre áll át — a sorre
     assert.deepStrictEqual(ordersOf(Model), [1, 2, 3, 4, 5].map((rank) => rank * GAP));
 });
 
-test("MÁSODSZOR futtatva nincs írnivaló — a rangból ugyanaz az érték jön ki", async () => {
+test("MÁSODSZOR futtatva nincs írnivaló - a rangból ugyanaz az érték jön ki", async () => {
     const Model = memoryModel(items([1, 2, 3]));
     await runSpread({sections: [{name: "quotes", model: Model}], write: true, ...quiet});
     bumps.length = 0;
@@ -63,7 +63,7 @@ test("hézagos, holtversenyes, negatív sorszámú lista: a rang dönt, (order, 
         [GAP, 2 * GAP, 3 * GAP, 4 * GAP]);
 });
 
-test("FÉLBESZAKADT átállítás: minden ponton rendezett — és az újabb futtatás befejezi", async () => {
+test("FÉLBESZAKADT átállítás: minden ponton rendezett - és az újabb futtatás befejezi", async () => {
     const dense = [1, 2, 3, 4, 5, 6, 7, 8];
     for (let failAfter = 0; failAfter < dense.length; failAfter++) {
         const Model = memoryModel(items(dense));
@@ -92,7 +92,7 @@ test("SZÁRAZ futás: kiírja, mit tenne, de nem ír és nem léptet", async () 
     assert.match(lines.join("\n"), /3 elem, 3 írás \(száraz futás, nem írt\)/);
 });
 
-test("sorszám NÉLKÜLI elem: azt a listát kihagyja és megnevezi — a többit átállítja", async () => {
+test("sorszám NÉLKÜLI elem: azt a listát kihagyja és megnevezi - a többit átállítja", async () => {
     const Model = memoryModel([
         ...items([1, 2], "rossz", 0), {_id: id(9), user: "rossz"},
         ...items([1, 2], "jó", 20),
@@ -108,8 +108,8 @@ test("sorszám NÉLKÜLI elem: azt a listát kihagyja és megnevezi — a többi
     assert.deepStrictEqual(ordersOf(Model, "jó"), [GAP, 2 * GAP]);
 });
 
-test("a változás-számláló ott lép, ahol a szkript írt — előtte, a seq-blokk foglalásakor és utána", async () => {
-    // A „kész" lista: a sorszám a rang szerinti, és van változás-jel — nincs mit írni.
+test("a változás-számláló ott lép, ahol a szkript írt - előtte, a seq-blokk foglalásakor és utána", async () => {
+    // A „kész" lista: a sorszám a rang szerinti, és van változás-jel - nincs mit írni.
     const done = items([GAP, 2 * GAP], "kész", 20).map((item, index) => ({...item, seq: index + 1}));
     const Model = memoryModel([...items([1, 2], "régi", 0), ...done]);
 
@@ -119,7 +119,7 @@ test("a változás-számláló ott lép, ahol a szkript írt — előtte, a seq-
 });
 
 /* A valódi séma mezői (az updatedAt már nincs köztük): így a pótlék a Mongoose strict-szűrését
-   is utánozza — a sémán kívüli mező $unset-jét csak `strict: false` mellett hajtja végre. */
+   is utánozza - a sémán kívüli mező $unset-jét csak `strict: false` mellett hajtja végre. */
 const SCHEMA_PATHS = ["_id", "user", "order", "seq"];
 
 test("minden átírt elem SAJÁT seq-et kap, és a régi updatedAt TÖRLŐDIK (D7)", async () => {
@@ -150,7 +150,7 @@ test("a jó sorszámú, de seq nélküli (vagy updatedAt-es) elem is megkapja a 
 });
 
 test("több kötegben is (a köteg-méret fölött) minden elem EGYEDI seq-et kap", async () => {
-    // 1200 elem: legalább három köteg — a seq a kötegeken át is folytatólagos.
+    // 1200 elem: legalább három köteg - a seq a kötegeken át is folytatólagos.
     const Model = memoryModel(items(Array.from({length: 1200}, (unused, index) => index + 1)));
 
     await runSpread({sections: [{name: "quotes", model: Model}], write: true, ...quiet});

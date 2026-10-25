@@ -1,4 +1,4 @@
-/* A HELYI TÁR KULCSAI — HKDF-fel a mesterkulcsból (E2EE.md 6.5, 6.6 F3b-2).
+/* A HELYI TÁR KULCSAI - HKDF-fel a mesterkulcsból (E2EE.md 6.5, 6.6 F3b-2).
 
    MI A HKDF. Egy erős kulcsból (itt az MK: 256 véletlen bit) több, egymástól független
    alkulcsot csinál. A „só" (salt) és a „cél-címke" (info) minden kimenetet külön világba
@@ -12,7 +12,7 @@
      böngészőben is fiókonként más mindkettő: a szerver nem tudja összekapcsolni a két
      fiókot, és a lemezen a DB neve sem árulja el, kié. Hogy miért a sóból és nem az
      eszköz-titokból: ezek a titok lekérése ELŐTT kellenek (az azonosítóval kérjük le), és
-     egy titok-csere után is ugyanazok maradnak — különben a régi adatbázis árván maradna a
+     egy titok-csere után is ugyanazok maradnak - különben a régi adatbázis árván maradna a
      lemezen.
    - Az ESZKÖZ-TITOK (32 bájt a szervertől, F3b-1) adja a kulcs-ujjlenyomatot, a vödör- és a
      manifest-kulcsot. A titok tartósan csak a szerveren él: ha ott törlődik (kijelentkezés
@@ -35,9 +35,9 @@ import {bytesToBase64} from "./base64";
 
 export const BROWSER_SALT_BYTES = 32;
 /* 16 bájt = 128 bit: ütközés gyakorlatilag kizárt, és a szerver kanonikus alakja (22
-   karakteres base64url) erre a hosszra szól — a kettőt a frontendContract.test.js köti. */
+   karakteres base64url) erre a hosszra szól - a kettőt a frontendContract.test.js köti. */
 const DEVICE_ID_BYTES = 16;
-// A szerver által kiadott titok hossza (backend/src/deviceSecrets.js) — szerződés-teszt köti.
+// A szerver által kiadott titok hossza (backend/src/deviceSecrets.js) - szerződés-teszt köti.
 export const DEVICE_SECRET_BYTES = 32;
 const DATABASE_NAME_BYTES = 16;
 const FINGERPRINT_BYTES = 16;
@@ -48,14 +48,14 @@ const DATABASE_PREFIX = "notes-local-";
 const info = (purpose: string): Uint8Array<ArrayBuffer> => new TextEncoder().encode(INFO_PREFIX + purpose);
 
 /* A sót és a titkot kívülről kapjuk (IndexedDB, szerver), ezért a hosszuk futásidőben
-   kérdés. Rossz hosszal a HKDF csendben mást számolna — itt ez hangos hiba. */
+   kérdés. Rossz hosszal a HKDF csendben mást számolna - itt ez hangos hiba. */
 function requireLength(bytes: Uint8Array, expected: number, what: string): void {
     if (bytes.length !== expected)
         throw new Error(`A(z) ${what} hossza ${bytes.length} bájt, ${expected} kellene.`);
 }
 
 /* Egy HKDF-SHA-256 lépés: a már importált bemeneti kulcsból (`ikm`), sóval és
-   cél-címkével, `length` bájtnyi kimenet. Szabványos HKDF (RFC 5869) — a teszt az RFC
+   cél-címkével, `length` bájtnyi kimenet. Szabványos HKDF (RFC 5869) - a teszt az RFC
    vektoraival méri. */
 export async function hkdfBytes(ikm: CryptoKey, salt: Uint8Array<ArrayBuffer>,
                                 purpose: Uint8Array<ArrayBuffer>, length: number): Promise<Uint8Array<ArrayBuffer>> {
@@ -68,7 +68,7 @@ const importMasterKey = (masterKey: Uint8Array<ArrayBuffer>): Promise<CryptoKey>
     crypto.subtle.importKey("raw", masterKey, "HKDF", false, ["deriveBits", "deriveKey"]);
 
 /* A szerver kanonikus alakja: kitöltés (`=`) nélküli base64url. A 16 bájt utolsó karakterének
-   alsó 4 bitje kitöltés, amit a kódoló nullára állít — ezért kanonikus a kimenet. */
+   alsó 4 bitje kitöltés, amit a kódoló nullára állít - ezért kanonikus a kimenet. */
 const toBase64Url = (bytes: Uint8Array): string =>
     bytesToBase64(bytes).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 

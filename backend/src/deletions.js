@@ -1,13 +1,13 @@
-/* A TÖRLÉS KÖNYVELÉSE — az elem törlése, a sírköve, és a sírkövek korlátja. Szekciótól
+/* A TÖRLÉS KÖNYVELÉSE - az elem törlése, a sírköve, és a sírkövek korlátja. Szekciótól
    független: a modell paraméter, mint az itemWrite.js-ben.
 
    KÉT ÍRÁS, TRANZAKCIÓ NÉLKÜL. Egy törlés az elem törlése ÉS a sírkő (models/tombstones.js);
-   a kettő nem köthető atomi egységbe — MÉRVE (2026-10-05, FerretDB v2.7): a
+   a kettő nem köthető atomi egységbe - MÉRVE (2026-10-05, FerretDB v2.7): a
    `commitTransaction` parancs nem létezik, a „tranzakcióba" írt adat pedig azonnal, tranzakció
    nélkül íródik be. A sorrend ezért számít: ELŐBB AZ ELEM, AZTÁN A SÍRKŐ. Fordítva egy
    félbeszakadás után „zombi" maradna (sírkő is van, elem is): a kliensek törölnék, a szerver
    mégis tárolná és számolná. Így a legrosszabb köztes állapot: az elem nincs, a sírköve még
-   nincs — és ezt a SZÁNDÉK-NAPLÓ fejezi be (l. changes.js countChanges): a törlés a
+   nincs - és ezt a SZÁNDÉK-NAPLÓ fejezi be (l. changes.js countChanges): a törlés a
    seq-foglalással egy atomi írásban feljegyzi magát a felhasználón (`pendingDeletes`), és a
    felhasználó következő, zár alatti művelete ugyanebben a szekcióban a félbemaradtat
    befejezi, friss seq-kel. A befejezés ugyanez a függvény: ismételhető (az elem törlése és a
@@ -18,7 +18,7 @@
    PADLÓT (users.syncFloors) a legnagyobb törölt seq-re emeljük. A szinkron a padló alatti
    kurzorú eszköznek teljes újraszinkront ad: annak a közben törölt elemekről már nem biztos,
    hogy van sírköve. A korlát nem a törlések számát fogja, hanem azt, hogy egy eszköz hány
-   törlésnyit pótolhat be LÉPÉSENKÉNT — enélkül a létrehozás+törlés körforgása korlátlanul
+   törlésnyit pótolhat be LÉPÉSENKÉNT - enélkül a létrehozás+törlés körforgása korlátlanul
    növelhetné a tárat. */
 const Tombstones = require("./models/tombstones");
 const Users = require("./models/users");
@@ -30,16 +30,16 @@ const TOMBSTONE_MAX = 1000;
 const TOMBSTONE_KEEP = 900;
 
 /* Az azonosító KANONIKUS alakja: kisbetűs hexa. A validátor a nagybetűset is átengedi
-   (middleware/validators.js, `/i`), és a Mongoose ugyanarra az ObjectId-ra alakítja — ha a
+   (middleware/validators.js, `/i`), és a Mongoose ugyanarra az ObjectId-ra alakítja - ha a
    sírkő a nyers szöveget tárolná, egy nagybetűs ismétlés elkerülné a feltámadás-őrt. */
 const canonicalId = (id) => String(id).toLowerCase();
 
 // A szándék-napló kulcsa a felhasználón: `<szekció>:<azonosító>`.
 const pendingKey = (section, itemId) => `${section}:${canonicalId(itemId)}`;
 
-/* A sírkövek korlátja egy fiók egy szekciójában — l. a fájl elején. A PADLÓ ELŐBB íródik, a
+/* A sírkövek korlátja egy fiók egy szekciójában - l. a fájl elején. A PADLÓ ELŐBB íródik, a
    törlés UTÁNA: ha a kettő között félbeszakad, a padló túl magas (néhány eszköz fölöslegesen
-   újraszinkronizál) — fordítva viszont a sírkövek eltűnnének a padló emelése nélkül, és egy
+   újraszinkronizál) - fordítva viszont a sírkövek eltűnnének a padló emelése nélkül, és egy
    lemaradt eszköz NÉMÁN kihagyná a törléseiket. A `$max` csak emelhet: egy régebbi takarítás
    padlója nem írhatja felül egy újabbét. */
 async function trimTombstones(section, userId) {
@@ -58,7 +58,7 @@ async function trimTombstones(section, userId) {
  * értéke.
  *
  * @param Model    a szekció modellje
- * @param section  a szekció neve (Model.exportName — a számláló kulcsa)
+ * @param section  a szekció neve (Model.exportName - a számláló kulcsa)
  * @param userId   a tulajdonos (a tokenből; a törlés a szűrőben is rá szűkít)
  * @param itemId   a törölt elem azonosítója
  * @param seq      a törlés változás-jele

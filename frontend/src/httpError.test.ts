@@ -2,7 +2,7 @@ import {describe, expect, it} from "vitest";
 import {errorDetail, responseStatus} from "./httpError";
 
 /* Ezek a függvények váltottak ki két `as` cast-ot (auth.tsx, log.ts). A cast
-   némán engedett át bármit; ezek ellenőriznek — a teszt tehát nem csak azt nézi,
+   némán engedett át bármit; ezek ellenőriznek - a teszt tehát nem csak azt nézi,
    hogy a jó alakot felismerik, hanem hogy a ROSSZAKON nem szállnak el és nem is
    találgatnak. Egy hibakezelő, ami maga dob kivételt, a hibaágat viszi magával. */
 

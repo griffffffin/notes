@@ -4,10 +4,10 @@ import {PATHS} from "../../paths";
 
 /* Egy kategória-hivatkozás. KÉT helyen jelenik meg: a to-do kártya láblécében ÉS
    a navbar kategória-legördülőjében. A link VÁZÁT (kódolás, szín, megjelenés) a
-   közös FilterLink adja — ugyanaz, ami az idézetek szerző-hivatkozását is.
+   közös FilterLink adja - ugyanaz, ami az idézetek szerző-hivatkozását is.
 
    A szűrő az URL-ben utazik (/to-dos/category/:name): MELYIK kategóriát kérje le a
-   lista. Így F5/direkt link után is áll — szemben a régi navigációs state-tel. */
+   lista. Így F5/direkt link után is áll - szemben a régi navigációs state-tel. */
 type LinkCategoryProps = Omit<FilterLinkProps, "buildPath" | "value"> & {
     /* A szerződésből származtatva (nem külön `string`): ha a to-do kategóriája
        valaha alakot vált, ez a link magától követi. */

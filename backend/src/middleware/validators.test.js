@@ -1,10 +1,10 @@
 /* A minden szekcióban KÖZÖS bemenet-ellenőrzés tesztjei. Korábban az azonosító
    ellenőrzését a to-do és az idézet tesztfájlja külön-külön vizsgálta (ugyanazt a
    kódot kétszer); mióta egy middleware szolgálja ki mindkettőt, egy helyen van a
-   helye — egy új szekció pedig ingyen kapja ezt a hálót.
+   helye - egy új szekció pedig ingyen kapja ezt a hálót.
 
    A HELY-middleware (validatePlacement) is itt: a kliens nem sorszámot küld, hanem a
-   két szomszéd azonosítóját ({after, before}) — ez zárja ki, hogy egy kérés
+   két szomszéd azonosítóját ({after, before}) - ez zárja ki, hogy egy kérés
    operátor-objektumot, fél helyet vagy önmagára mutató szomszédot vigyen a
    hely-számításba. */
 const test = require("node:test");
@@ -34,12 +34,12 @@ test("érvényes ObjectId-t átenged", async () => {
 });
 
 test("formailag hibás vagy hiányzó azonosítót elutasít (400)", async () => {
-    // Enélkül a Mongoose CastError-t dobna a lekérdezésnél — csúf 500 lenne belőle.
+    // Enélkül a Mongoose CastError-t dobna a lekérdezésnél - csúf 500 lenne belőle.
     assert.strictEqual((await postId({id: "nem-id"})).status, 400);
     assert.strictEqual((await postId({})).status, 400);
 });
 
-test("azonosító helyett küldött OPERÁTORT elutasít — NoSQL-injekció ellen (400)", async () => {
+test("azonosító helyett küldött OPERÁTORT elutasít - NoSQL-injekció ellen (400)", async () => {
     assert.strictEqual((await postId({id: {$ne: null}})).status, 400);
 });
 
@@ -49,7 +49,7 @@ test("azonosító helyett küldött OPERÁTORT elutasít — NoSQL-injekció ell
    az azonosító mindig a szerverről jött vissza, ez elméleti maradt; a
    LÉTREHOZÁS azonosítóját viszont a kliens adja, tehát ez valódi bemeneti
    felület. A saját, szigorú alak-ellenőrzés (pontosan 24 hexa) ezt a rést zárja
-   — és ha valaki egyszer visszatérne a könyvtár tágabb vizsgálatához, ez a teszt
+   - és ha valaki egyszer visszatérne a könyvtár tágabb vizsgálatához, ez a teszt
    szól érte. */
 test("SZÁMKÉNT küldött azonosítót elutasít (400)", async () => {
     assert.strictEqual((await postId({id: 12345})).status, 400);
@@ -74,30 +74,30 @@ test("a kért hely: két azonosító, egy azonosító + null, vagy két null (ü
 });
 
 test("ahol a hely KÖTELEZŐ (létrehozás, átsorolás), a hiánya és a FÉL hely is 400", async () => {
-    // A félig megadott hely nem „alapértelmezés", hanem hibás kérés — nem találgatjuk ki.
+    // A félig megadott hely nem „alapértelmezés", hanem hibás kérés - nem találgatjuk ki.
     assert.strictEqual((await postRequired({id: SELF})).status, 400);
     assert.strictEqual((await postRequired({id: SELF, after: A})).status, 400);
     assert.strictEqual((await postRequired({id: SELF, before: B})).status, 400);
 });
 
-test("ahol ELHAGYHATÓ (módosítás), a hely nélküli kérés átmegy — de a fél hely ott is 400", async () => {
+test("ahol ELHAGYHATÓ (módosítás), a hely nélküli kérés átmegy - de a fél hely ott is 400", async () => {
     assert.strictEqual((await postOptional({id: SELF})).status, 200);
     assert.strictEqual((await postOptional({id: SELF, after: A})).status, 400);
     assert.strictEqual((await postOptional({id: SELF, after: A, before: null})).status, 200);
 });
 
-test("a szomszéd helyén csak azonosító vagy null állhat — szám, szöveg, OPERÁTOR nem (400)", async () => {
+test("a szomszéd helyén csak azonosító vagy null állhat - szám, szöveg, OPERÁTOR nem (400)", async () => {
     for (const bad of [12345, "nem-id", "", {$ne: null}, {$gt: ""}, [A], undefined]) {
         assert.strictEqual((await postRequired({id: SELF, after: bad, before: null})).status, 400, JSON.stringify(bad));
         assert.strictEqual((await postRequired({id: SELF, after: null, before: bad})).status, 400, JSON.stringify(bad));
     }
 });
 
-test("ÖNMAGÁRA mutató szomszéd, vagy kétszer ugyanaz: értelmetlen hely, 400 — nagybetűvel is", async () => {
+test("ÖNMAGÁRA mutató szomszéd, vagy kétszer ugyanaz: értelmetlen hely, 400 - nagybetűvel is", async () => {
     assert.strictEqual((await postRequired({id: SELF, after: SELF, before: null})).status, 400);
     assert.strictEqual((await postRequired({id: SELF, after: null, before: SELF})).status, 400);
     assert.strictEqual((await postRequired({id: SELF, after: A, before: A})).status, 400);
-    // Az azonosító-alak a nagybetűset is elfogadja — az összevetés sem lehet kisbetű-érzékeny.
+    // Az azonosító-alak a nagybetűset is elfogadja - az összevetés sem lehet kisbetű-érzékeny.
     assert.strictEqual((await postRequired({id: SELF, after: SELF.toUpperCase(), before: null})).status, 400);
     assert.strictEqual((await postRequired({id: SELF, after: A, before: A.toUpperCase()})).status, 400);
 });

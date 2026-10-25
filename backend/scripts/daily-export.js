@@ -1,14 +1,14 @@
-/* Napi JSON-export — éjfélkor fut (notes-export.timer). Egy szekció akkor kap új
+/* Napi JSON-export - éjfélkor fut (notes-export.timer). Egy szekció akkor kap új
    fájlt (az előző nap dátumával), ha a LEGUTÓBBI MENTÉSE ÓTA változott: ezt a
-   felhasználók szekciónkénti változás-számlálója mondja meg (src/changes.js —
+   felhasználók szekciónkénti változás-számlálója mondja meg (src/changes.js -
    minden írás lépteti, a törlés is), a legutóbb mentett értéket pedig a
    mentés-könyvtár állapotfájlja őrzi (exportState.js). JSON, mert az adat
-   beágyazott (tasks, később alsorok) — ezt a CSV nem viszi hűen. Régi exportot
+   beágyazott (tasks, később alsorok) - ezt a CSV nem viszi hűen. Régi exportot
    csak akkor töröl, ha van nála frissebb, nem üres mentés.
 
    KORÁBBAN az elemek updatedAt-jéből döntött („volt-e aznapi módosítás"). Az egy
    TÖRLÉST nem látott, ha az senkit nem tolt el (a törölt elem időbélyegét nincs
-   honnan olvasni) — a mentés kimaradt, és a következőig a törölt elemet őrizte. És
+   honnan olvasni) - a mentés kimaradt, és a következőig a törölt elemet őrizte. És
    egy kimaradt éjszakai futás után a bepótló futás csak a „tegnapot" nézte, a
    korábbi napok változásait nem. A számláló mindkettőt zárja: amíg egy mentés el nem
    viszi, a változás „mozdult" marad.
@@ -31,20 +31,20 @@ const Users = require("../src/models/users");
 const {sectionKey} = require("../src/changes");
 const {localDateString} = require("../src/localDate");
 
-/* FIGYELEM: ez egy VALÓDI, a gépen létező könyvtár neve, nem kódbeli azonosító —
+/* FIGYELEM: ez egy VALÓDI, a gépen létező könyvtár neve, nem kódbeli azonosító -
    átnevezni csak a gépen lévő könyvtárral EGYÜTT szabad. (Egy többesszámosító
    refaktor egyszer "to-dos"-ra írta át, amitől a napi mentés némán kimaradt: a
    szolgáltatás elhasalt, de ezt csak a journal tudta.) A testvére a heti mentés
-   könyvtára a deploy/weekly-backup.sh-ban — a kettő közös gyökerét a
+   könyvtára a deploy/weekly-backup.sh-ban - a kettő közös gyökerét a
    backupPaths.test.js őrzi. */
 const EXPORT_DIR = process.env.EXPORT_DIR || "/opt/backups/notes/daily";
 // Szekciónként ennyi LEGFRISSEBB exportfájlt tartunk meg, a többit töröljük.
 const RETENTION_COUNT = 30;
 
 /* Egy szekció exportja: a teljes (szűkített) tartalom egy fájlba. Hogy KELL-e, azt a
-   hívó dönti el (runExport) — ez csak ír. */
+   hívó dönti el (runExport) - ez csak ír. */
 async function exportSection({section, scope, exportDir, labelDate}) {
-    /* A rendezés kulcsa a lista sorrendje, (order, _id) — holtversenyben is
+    /* A rendezés kulcsa a lista sorrendje, (order, _id) - holtversenyben is
        determinisztikus, így két egymást követő napi fájl diffelhető. */
     const documents = await section.model.find(scope).sort("user order _id").lean();
     /* A fájlnév dátuma a LEZÁRT nap (labelDate), HELYI idő szerint (l. localDate.js). Az
@@ -52,7 +52,7 @@ async function exportSection({section, scope, exportDir, labelDate}) {
        22:00 (nyáron), amitől a mentés címkéje hazudna egy napot. */
     const file = path.join(exportDir,
         section.name + "-" + localDateString(labelDate) + ".json");
-    /* 0640: az export a felhasználó adatait tartalmazza, tehát MÁSNAK semmit — de a
+    /* 0640: az export a felhasználó adatait tartalmazza, tehát MÁSNAK semmit - de a
        CSOPORTNAK olvashatónak kell lennie. A könyvtár setgid bites és a csoportja az
        a felhasználó, aki a mentést a másik gépre lehúzza (deploy/setup-backup-permissions.sh),
        így az itt született fájl automatikusan az ő csoportjába kerül.
@@ -60,18 +60,18 @@ async function exportSection({section, scope, exportDir, labelDate}) {
        KORÁBBAN 0600 ÁLLT ITT, és az akkor helyes volt: az exportot ugyanaz a
        felhasználó írta, aki lehúzta. 2026-08-22-én az export külön szolgáltatás-
        felhasználóra került (deploy/notes.service), és ezzel a 0600 NÉMÁN elvágta
-       volna a mentés-lehúzást — a fájl megszületik, a szkript sikert jelent, csak
+       volna a mentés-lehúzást - a fájl megszületik, a szkript sikert jelent, csak
        a másik gép nem tudja elolvasni. Mérve, kézi próbán derült ki.
 
        TARTÓSAN írjuk (fsync, l. exportState.js writeDurably): az állapotfájl csak
-       ezután rögzíti, hogy a szekció le van mentve — egy áramszünet ne hagyhasson
+       ezután rögzíti, hogy a szekció le van mentve - egy áramszünet ne hagyhasson
        üres fájlt egy „kész" feljegyzés mögött. */
     writeDurably(file, JSON.stringify(documents, null, 2) + "\n", 0o640);
     console.log(`[${section.name}] ${documents.length} dokumentum exportálva: ${file}`);
 }
 
 /* Retenció EGY szekcióra: a RETENTION_COUNT legfrissebb fájlt tartjuk meg, a
-   többit töröljük — DE csak akkor, ha a szekció legfrissebb mentése érvényes,
+   többit töröljük - DE csak akkor, ha a szekció legfrissebb mentése érvényes,
    nem üres JSON-tömb (legalább egy elemmel): üres/hibás friss mentés ne
    tüntethesse el a még adatot őrző régieket. A szűrés a szekció fájlnév-
    előtagjára megy, hogy a szekciók retenciója NE keveredjen (a quotes friss
@@ -101,15 +101,15 @@ function retainSection(section, exportDir) {
     }
 }
 
-/* A BEIRATKOZÁS EXPORTJA — a mentés ÖNMAGÁBAN visszafejthetőségéhez (l. exportEnrollment.js
+/* A BEIRATKOZÁS EXPORTJA - a mentés ÖNMAGÁBAN visszafejthetőségéhez (l. exportEnrollment.js
    és [[offline-restorable-backups]]). Külön a szekció-exporttól: a beiratkozás nem szekció
    (nincs napi módosítás-ablaka, nem idősor, hanem jelenállapot), ezért stabil néven,
-   retenció nélkül írjuk, és csak ha nem üres — üres/félkész fájl ne írja felül a jót.
+   retenció nélkül írjuk, és csak ha nem üres - üres/félkész fájl ne írja felül a jót.
 
    ELTÉRÉS a szekció-exporttól (daily-export.js szekció-ága): EXPORT_USER_ID NÉLKÜL a szekció-
    export „mindenki"-re esik, a beiratkozás-export viszont KIHAGYJA magát. Indok: a beiratkozás
    kulcsanyag (bár a jelszó nélkül haszontalan), a felesleges kitettséget minimalizáljuk, és a
-   decrypt-export úgyis EGY fiók rekordját várja — minden fiók kulcsanyagának egy fájlba
+   decrypt-export úgyis EGY fiók rekordját várja - minden fiók kulcsanyagának egy fájlba
    dumpolása se nem kell, se nem kívánatos. */
 async function exportEnrollment({Users, exportDir, exportUserId}) {
     if (!exportUserId) {
@@ -129,7 +129,7 @@ async function exportEnrollment({Users, exportDir, exportUserId}) {
 }
 
 /**
- * Egy teljes mentés-futás, adatbázis-kapcsolat NÉLKÜL (a modelleket a hívó adja) —
+ * Egy teljes mentés-futás, adatbázis-kapcsolat NÉLKÜL (a modelleket a hívó adja) -
  * így a döntés a teljes útján tesztelhető (daily-export.test.js).
  *
  * @param sections      a mentendő szekciók (exportSections.js discoverSections)
@@ -146,7 +146,7 @@ async function runExport({sections, Users, exportDir, exportUserId, labelDate}) 
     if (status === "corrupt") console.error("A mentés-állapot olvashatatlan - minden szekció mentődik.");
     let state = recorded;
 
-    /* A SZÁMLÁLÓK A LEMENTÉS ELŐTT olvasódnak — és ez a sorrend a protokoll lényege.
+    /* A SZÁMLÁLÓK A LEMENTÉS ELŐTT olvasódnak - és ez a sorrend a protokoll lényege.
        Az írás UTÁN léptető számláló (src/changes.js) így ezt garantálja: ha egy írás
        a lementés közben ér célba (és a fájlból kimarad), az utána következő
        léptetése már nincs benne az itt rögzített értékben, tehát a következő futás
@@ -161,7 +161,7 @@ async function runExport({sections, Users, exportDir, exportUserId, labelDate}) 
         } else {
             await exportSection({section, scope, exportDir, labelDate});
             /* Szekciónként, AZONNAL rögzítjük: ha egy későbbi szekció elszáll, az
-               eddigiek ne mentődjenek újra fölöslegesen — és az elszállt se kerüljön
+               eddigiek ne mentődjenek újra fölöslegesen - és az elszállt se kerüljön
                be, hiszen a fájlja nem készült el. */
             state = withSection(state, section.name, counts);
             writeState(exportDir, state);
@@ -183,21 +183,21 @@ async function main() {
     await mongoose.connect(process.env.DATABASE);
     /* Kinek az adatait mentjük. Az azonosító a .env-ből jön, NEM a kódból:
 
-       Egy ObjectId nem a program része, hanem EZ a gép EZ a telepítése — ugyanolyan
+       Egy ObjectId nem a program része, hanem EZ a gép EZ a telepítése - ugyanolyan
        gépfüggő adat, mint az IP-cím, ami szintén nincs a repóban. A repo publikus lesz:
        egy odaírt azonosító a szemlélőnek semmit nem mond, és hazudna abban a
        pillanatban, amikor a fiókot újra kellene hozni.
 
-       Ha nincs megadva, MINDEN elem exportálódik — ez volt a régi viselkedés, és
+       Ha nincs megadva, MINDEN elem exportálódik - ez volt a régi viselkedés, és
        így a szkript egy másik telepítésen is használható marad, ahol nincs ilyen
        szűkítés. A szűkítés a DÖNTÉSBEN is érvényes, nem csak a fájl tartalmában:
-       enélkül egy MÁSIK fiók írása indítana exportot a mi változatlan adatunkról —
+       enélkül egy MÁSIK fiók írása indítana exportot a mi változatlan adatunkról -
        nap mint nap ugyanaz a fájl, más néven. */
     const exportUserId = process.env.EXPORT_USER_ID || null;
     console.log(exportUserId ? "Szűkítve egy felhasználóra." : "Minden felhasználó adata (nincs EXPORT_USER_ID).");
 
     /* A fájlnevek dátuma az ELŐZŐ nap: a futás éjfélkor indul, és az addigi napot
-       zárja le. (A döntéshez az idő már nem kell — azt a számláló adja.) */
+       zárja le. (A döntéshez az idő már nem kell - azt a számláló adja.) */
     const labelDate = new Date();
     labelDate.setHours(0, 0, 0, 0);
     labelDate.setDate(labelDate.getDate() - 1);
@@ -218,7 +218,7 @@ async function main() {
     }
 }
 
-/* A futás CSAK közvetlen indításkor (`node scripts/daily-export.js`) — importáláskor
+/* A futás CSAK közvetlen indításkor (`node scripts/daily-export.js`) - importáláskor
    (daily-export.test.js) nem, a teszt a runExport-ot hívja adatbázis nélkül. */
 module.exports = {runExport};
 

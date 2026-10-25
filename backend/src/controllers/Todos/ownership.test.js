@@ -1,4 +1,4 @@
-/* A tulajdonos-ellenőrzés tesztjei — a második nagy biztonsági garancia.
+/* A tulajdonos-ellenőrzés tesztjei - a második nagy biztonsági garancia.
    A régi appban bárki elolvashatta, módosíthatta és TÖRÖLHETTE más listáját,
    ha ismerte az azonosítóját. Itt rögzítjük, hogy ez soha ne térhessen vissza.
 
@@ -41,10 +41,10 @@ test.beforeEach(() => {
     TodosModel.state.push({...OWNER_LIST}, {...OWNER_SECOND});
 });
 require.cache[modelPath] = {id: modelPath, filename: modelPath, loaded: true, exports: TodosModel};
-// A törlés sírkövet is ír (src/deletions.js) — memóriában.
+// A törlés sírkövet is ír (src/deletions.js) - memóriában.
 stubTombstones();
 
-// Az őr azóta a user létezését is ellenőrzi — Anna és Béla is valódi fiók.
+// Az őr azóta a user létezését is ellenőrzi - Anna és Béla is valódi fiók.
 require.cache[userModelPath] = {
     id: userModelPath, filename: userModelPath, loaded: true,
     exports: {
@@ -66,7 +66,7 @@ const app = express();
 app.use(express.json());
 app.use(auth);
 /* A tulajdon-ellenőrzés a route-lánc requireOwnership middleware-ébe költözött (a
-   controllerek a request.item-ből dolgoznak) — a teszt a valódi láncot tükrözi.
+   controllerek a request.item-ből dolgoznak) - a teszt a valódi láncot tükrözi.
    A Todos itt a fent require.cache-be tett mock (findById-t ad). */
 app.use("/id", requireOwnership(Todos), readById);
 app.use("/delete", requireOwnership(Todos), deleteTodo);
@@ -111,7 +111,7 @@ test("nem létező listánál sem szivárog ki információ (403, nem 404)", asy
 });
 
 /* Az átsorolás (főoldali húzás) ugyanúgy más listáját is elérhetné, mint az
-   olvasás vagy a törlés — a tulajdonos-ellenőrzésnek ott is állnia kell. */
+   olvasás vagy a törlés - a tulajdonos-ellenőrzésnek ott is állnia kell. */
 test("IDEGEN nem sorolhatja át más listáját (403)", async () => {
     const response = await request(app).post("/reorder")
         .set("Cookie", sessionCookieFor(STRANGER))

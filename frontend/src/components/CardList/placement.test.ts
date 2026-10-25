@@ -3,7 +3,7 @@ import {dropPlacement, placementAt, positionOf} from "./placement";
 
 /* A KLIENS FELE az áthelyezésnek: mit kér a húzás és a léptető. A szerver fele (hova
    kerül ebből az elem) a backend tesztjeiben él (backend/src/ordering.test.js,
-   controllers/placement.test.js) — a kettő ugyanazt a szándékot mondja ki:
+   controllers/placement.test.js) - a kettő ugyanazt a szándékot mondja ki:
    „közvetlenül X után" / „közvetlenül Y előtt". */
 
 describe("a húzás helye: csak a célkártya", () => {
@@ -20,7 +20,7 @@ describe("a húzás helye: csak a célkártya", () => {
         expect(dropPlacement(2, 1, "b")).toEqual({after: null, before: "b"});
     });
 
-    it("SZŰRT nézetben is csak a célkártya megy — a globális szomszédot a szerver keresi", () => {
+    it("SZŰRT nézetben is csak a célkártya megy - a globális szomszédot a szerver keresi", () => {
         /* A szűrt lista indexei a részhalmazé; a kérés ettől függetlenül ugyanaz: a
            célkártya azonosítója és az irány. Nincs benne a nézet másik szomszédja, ami
            globálisan nem is szomszéd. */
@@ -47,7 +47,7 @@ describe("a léptető helye: mindkét szomszéd, a mozgatott elem nélkül", () 
         expect(placementAt([], 1, null)).toEqual({after: null, before: null});
     });
 
-    it("MÓDOSÍTÁS: a pozíció a saját helye NÉLKÜLI listában értendő — felfelé", () => {
+    it("MÓDOSÍTÁS: a pozíció a saját helye NÉLKÜLI listában értendő - felfelé", () => {
         // A c-t az 1. helyre: a és b elé.
         expect(placementAt(ids, 1, "c")).toEqual({after: null, before: "a"});
     });
@@ -73,7 +73,7 @@ describe("a látható pozíció: a hely a rendezett listában, 1-től", () => {
         expect(positionOf(["a", "b", "c"], "a")).toBe(1);
     });
 
-    it("a listában nem szereplő elemre null — nem egy kitalált szám", () => {
+    it("a listában nem szereplő elemre null - nem egy kitalált szám", () => {
         expect(positionOf(["a", "b"], "x")).toBeNull();
     });
 });

@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from "vitest";
 import {base64ToBytes, bytesToBase64} from "./base64";
 
-/* A NATÍV ÉS A TARTALÉK BASE64-ÚT EGYEZÉSE — valódi Chromiumban (vitest.config.js,
+/* A NATÍV ÉS A TARTALÉK BASE64-ÚT EGYEZÉSE - valódi Chromiumban (vitest.config.js,
    `chromium` projekt).
 
    Miért kell: a dekódolás két úton mehet (base64.ts): a böngésző natív
@@ -9,7 +9,7 @@ import {base64ToBytes, bytesToBase64} from "./base64";
    BÖNGÉSZŐ VERZIÓJÁN múlik, nem rajtunk. Ha a kettő egy bemenetre mást adna, ugyanaz a
    titkosított tartalom két telefonon kétféleképp dekódolódna, és ezt semmi nem jelezné.
    A jsdom-os teszt (base64.test.ts) csak azt nézi, hogy a modul a megfelelő utat
-   VÁLASZTJA — a natív függvény ott nem is létezik (Node 22). Ez a fájl a VALÓDI natív
+   VÁLASZTJA - a natív függvény ott nem is létezik (Node 22). Ez a fájl a VALÓDI natív
    függvényt veti össze a tartalékkal: ugyanazt fogadják-e el, és ugyanazt adják-e. */
 
 const nativeDescriptor = Object.getOwnPropertyDescriptor(Uint8Array, "fromBase64");
@@ -116,14 +116,14 @@ const EDGE_CASES: readonly (readonly [string, string])[] = [
     ["öt karakter", "AQIDB"],
 ];
 
-describe("base64 — natív és tartalék út egy valódi böngészőben", () => {
+describe("base64 - natív és tartalék út egy valódi böngészőben", () => {
     it("a Chromium ismeri a natív dekódolót és kódolót (enélkül a lenti összevetés üres volna)", () => {
         expect(Uint8Array.fromBase64).toBeTypeOf("function");
         expect(Reflect.get(Uint8Array.prototype, "toBase64")).toBeTypeOf("function");
     });
 
     it("a modul natív dekódolóval NEM hívja az atob-ot, a tartalék-kényszerítés alatt igen", () => {
-        // A kém igazolja, hogy a withFallback tényleg a tartalék utat futtatja — különben az
+        // A kém igazolja, hogy a withFallback tényleg a tartalék utat futtatja - különben az
         // összevetés a natívat a natívval hasonlítaná, és mindig átmenne.
         const atob = vi.spyOn(globalThis, "atob");
 

@@ -9,7 +9,7 @@ const request = require("supertest");
 const {corsOptions} = require("./corsOptions");
 const {SYNC_NEXT_HEADER} = require("./syncCursor");
 
-test("a dev-originnek a szinkron fejléce LÁTHATÓ, a süti átmegy — idegen originnek semmi", async () => {
+test("a dev-originnek a szinkron fejléce LÁTHATÓ, a süti átmegy - idegen originnek semmi", async () => {
     const app = express();
     app.use(cors(corsOptions(["http://dev.example:5173"])));
     app.post("/", (request_, response) => response.set(SYNC_NEXT_HEADER, "x").json("ok"));

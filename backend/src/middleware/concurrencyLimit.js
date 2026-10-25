@@ -1,14 +1,14 @@
-/* EGYIDEJŰSÉGI PLAFON — egy hívótól egyszerre legfeljebb `max` kérés lehet úton.
+/* EGYIDEJŰSÉGI PLAFON - egy hívótól egyszerre legfeljebb `max` kérés lehet úton.
 
    MIÉRT NEM ELÉG A KÉRÉS-KORLÁT (rateLimit.js). Az azt fogja, hány kérés jön egy IDŐABLAKBAN;
    ez azt, hány FUT EGYSZERRE. A szinkron egy fiók olvasásait a felhasználónkénti zár alatt
-   egymás után futtatja (userLock.js) — a zár előtti sor viszont korlát nélkül nőhetne: minden
+   egymás után futtatja (userLock.js) - a zár előtti sor viszont korlát nélkül nőhetne: minden
    várakozó kérés egy nyitott kapcsolat és egy kérés-objektum a memóriában. Egy ellopott token
    ezrével sorba állíthatná őket. A plafon a sort korlátozza; a fölötte érkező 429-et kap, és el
    sem jut a zárig.
 
    A KÉRÉST A VÁLASZ VÉGÉIG számolja (`finish`), és a félbeszakadt kapcsolatnál is elengedi
-   (`close`) — a kettő közül az elsőnél, egyszer. A térkép nem nőhet: a nullára fogyó hívó
+   (`close`) - a kettő közül az elsőnél, egyszer. A térkép nem nőhet: a nullára fogyó hívó
    bejegyzése törlődik.
 
    A KULCS a hívó azonosítója (`keyOf`, a szinkronnál a tokenből vett userId). A megengedő
@@ -43,7 +43,7 @@ function concurrencyLimit({max, message, keyOf}) {
         response.on("close", release);
         next();
     };
-    /* CSAK A TESZTNEK: hány hívónak van épp úton lévő kérése — a térkép növekedése másképp
+    /* CSAK A TESZTNEK: hány hívónak van épp úton lévő kérése - a térkép növekedése másképp
        nem megfigyelhető (l. a userLock.js lockedUsers-ének indoklását). */
     middleware.activeCallers = () => active.size;
     return middleware;

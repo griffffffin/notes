@@ -13,7 +13,7 @@ Description=Check the Notes app's health every minute
 OnBootSec=2min
 OnUnitActiveSec=1min
 
-# SZÁNDÉKOSAN nincs Persistent=true — szemben az export/backup timerekkel.
+# SZÁNDÉKOSAN nincs Persistent=true - szemben az export/backup timerekkel.
 # Azoknál a kimaradt futást be KELL pótolni (egy elmaradt mentés hiányzó adat).
 # Az életjel viszont a JELENRŐL szól: hogy tíz perce épp nem válaszolt az app,
 # azt utólag megkérdezni értelmetlen.

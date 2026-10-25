@@ -4,7 +4,7 @@ import {useTheme} from "../../../../contexts/theme-context";
 
 /* A teljes űrlap-belső: cím, felhasználónév, és alatta a jelszó-csoport. A
    jelszóhoz tartozó propokat változatlanul adja tovább, ezért azok típusa a
-   PasswordGroup-ból származik — EGY kivétellel: az `isPasswordVisible` itt más
+   PasswordGroup-ból származik - EGY kivétellel: az `isPasswordVisible` itt más
    néven fut (lentebb `isVisible`-ként megy tovább), mert ezen a szinten a "mi
    látszik" kérdés a jelszóra vonatkozik, nem a csoportra. */
 type InputGroupProps = Omit<PasswordGroupProps, "isVisible"> & {

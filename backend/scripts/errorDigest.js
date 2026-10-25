@@ -1,4 +1,4 @@
-/* HETI NAPLÓ-ÖSSZEFOGLALÓ — a Notes journaljából, a heti e-mailhez.
+/* HETI NAPLÓ-ÖSSZEFOGLALÓ - a Notes journaljából, a heti e-mailhez.
 
    MIÉRT LÉTEZIK. Nincs (és egyelőre nem lesz) külön hibakövető: a Pi journalja a
    hibakövető (l. a döntést a memóriában/observability-backlogban). Ez a szkript a
@@ -8,7 +8,7 @@
    ⚠ A LEGFONTOSABB SZABÁLY: A KIMENET A GMAILEN (3. FÉL) MEGY ÁT, tehát SEMMI
    ÉRZÉKENY nem kerülhet bele. Ezért a digest CSAK a következőket adja ki:
      - SZÁMOK (darabszámok),
-     - a MI saját context-címkéink (pl. "Todos.update", "POST /to-dos" — ezek a
+     - a MI saját context-címkéink (pl. "Todos.update", "POST /to-dos" - ezek a
        kódból jönnek, l. logError hívások),
      - a /client-error VÉGPONTJAI (útvonal-alak, a validátor amúgy is szűkíti).
    SOHA nem kerül ki a hiba ÜZENETE, VERME vagy bármely felhasználói tartalom. Amit
@@ -22,7 +22,7 @@
 
 "use strict";
 
-// A címke legfeljebb ennyi karakter — a context és a "METÓDUS /út" is belefér.
+// A címke legfeljebb ennyi karakter - a context és a "METÓDUS /út" is belefér.
 const MAX_LABEL = 80;
 /* Biztonságos címke-karakterek: a mi context-stringjeink (Todos.update) és a
    globális hibakezelő "METÓDUS /út" contextje (app.js) fér bele. Bármi más
@@ -44,7 +44,7 @@ function safeLabel(raw) {
     return trimmed;
 }
 
-/* Egy naplóbejegyzés első sora, az "[ISO] " előtag nélkül — VAGY null, ha a sor
+/* Egy naplóbejegyzés első sora, az "[ISO] " előtag nélkül - VAGY null, ha a sor
    nem a mi formátumunk (pl. systemd saját err-üzenete). A null a hívónak azt
    jelenti: ismeretlen forrás, csak SZÁMOLD, ne olvass ki belőle címkét. */
 function ownContent(message) {
@@ -53,7 +53,7 @@ function ownContent(message) {
 }
 
 /**
- * A heti err-sorok aggregálása — CSAK biztonságos címkékké és számokká.
+ * A heti err-sorok aggregálása - CSAK biztonságos címkékké és számokká.
  * @param {string[]} messages journald MESSAGE-ek (egy err-bejegyzésenként egy)
  */
 function summarize(messages) {
@@ -64,7 +64,7 @@ function summarize(messages) {
     for (const message of messages) {
         const content = ownContent(message);
         if (content === null) {
-            // Nem a mi formátumunk (systemd err stb.) — csak szám, tartalom nélkül.
+            // Nem a mi formátumunk (systemd err stb.) - csak szám, tartalom nélkül.
             otherTotal++;
         } else if (content.startsWith(CLIENT_PREFIX)) {
             clientTotal++;
@@ -118,7 +118,7 @@ function formatDigest(summary, {period, infoCount, noticeCount}) {
 }
 
 /* A stdin JSON-soraiból a MESSAGE-ek. A journald `-o json`-ja soronként egy
-   objektum; a MESSAGE lehet string, vagy (nem-UTF8 esetén) bájt-tömb — utóbbit
+   objektum; a MESSAGE lehet string, vagy (nem-UTF8 esetén) bájt-tömb - utóbbit
    összefűzzük (a címke-kinyerés úgyis "egyéb"-re esik, ha nem értelmes). */
 function messagesFromJsonLines(text) {
     const messages = [];

@@ -1,9 +1,9 @@
-/* MELYIK SZEKCIÓKAT menti a napi export — a modellekből felderítve.
+/* MELYIK SZEKCIÓKAT menti a napi export - a modellekből felderítve.
 
    Korábban ez egy kézi lista volt a daily-export.js-ben. A baja nem az volt,
    hogy hosszú, hanem hogy a KIMARADÁS NÉMA: ha egy új szekció modellje mellé
    nem került oda a listasor, a szkript nem hibázott, csak nem tudott a
-   szekcióról — az adat SOHA nem került mentésbe, és ez először egy
+   szekcióról - az adat SOHA nem került mentésbe, és ez először egy
    visszaállításnál derült volna ki, amikor már késő.
 
    A megoldás nem a puszta automatizmus. A collectionöket önmagukban felderíteni
@@ -13,8 +13,8 @@
        Model.exportName = "to-dos";   // mentendő szekció, ez a fájlnév-előtagja
        Model.exportName = null;       // soha ne exportáld (l. users.js)
 
-   A nyilatkozat nélküli modell HIBA — a felejtés így nem néma kihagyás, hanem
-   hangos elszállás —, de a hiba CSAK A SAJÁT szekcióját ejti ki: a többi
+   A nyilatkozat nélküli modell HIBA - a felejtés így nem néma kihagyás, hanem
+   hangos elszállás -, de a hiba CSAK A SAJÁT szekcióját ejti ki: a többi
    szekció mentése aznap éjjel akkor is elkészül, a szkript pedig utána lép ki
    nem-nulla kóddal. A hangos hibának nem szabad járulékos kárt okoznia.
 
@@ -27,13 +27,13 @@ const path = require("path");
 
 const MODELS_DIR = path.join(__dirname, "../src/models");
 
-/* Amit egy exportált szekció modelljétől ELVÁRUNK — mindkettőt maga az export
+/* Amit egy exportált szekció modelljétől ELVÁRUNK - mindkettőt maga az export
    használja, és mindkettő hiánya CSENDBEN rontana el valamit, nem hibával:
    ezért ellenőrizzük itt, a felderítéskor.
 
    (Korábban harmadikként az updatedAt is itt állt, mert az export abból döntötte el,
-   volt-e változás. A döntés azóta a felhasználó változás-számlálóján áll — l.
-   src/changes.js és daily-export.js —, az export tehát az updatedAt-et nem olvassa.) */
+   volt-e változás. A döntés azóta a felhasználó változás-számlálóján áll - l.
+   src/changes.js és daily-export.js -, az export tehát az updatedAt-et nem olvassa.) */
 const REQUIRED_PATHS = {
     user: "erre szűkít az EXPORT_USER_ID (enélkül idegen adat is a fájlba kerülne)",
     order: "erre rendez a sort(\"user order _id\") - enélkül a napi fájlok sorrendje esetleges, és nem diffelhetők",
@@ -58,7 +58,7 @@ function declaredSection(file, model) {
             `Kaptam: ${JSON.stringify(name)}`);
     }
     /* A fájlnév-előtag a fájlrendszerbe megy: a "/" alkönyvtárat, a ".." pedig
-       kilépést jelentene az EXPORT_DIR-ből — az ilyen név nem elgépelés, hanem
+       kilépést jelentene az EXPORT_DIR-ből - az ilyen név nem elgépelés, hanem
        csendben máshová (vagy sehová) mentés. */
     if (name !== path.basename(name)) {
         throw new Error(`${file}: az exportName fájlnév-előtag, nem útvonal - nem tartalmazhat "/"-t vagy ".."-ot. ` +
@@ -75,7 +75,7 @@ function declaredSection(file, model) {
 }
 
 /* A nyilatkozatok összegyűjtése egy [fájlnév, modell] listából: a mentendő
-   szekciók ÉS a hibák, egyszerre. Nem dob — a hívó dolga, mit kezd velük.
+   szekciók ÉS a hibák, egyszerre. Nem dob - a hívó dolga, mit kezd velük.
 
    Miért nem dob? Mert egy nyilatkozat nélküli új modell miatt nem szabad
    elmaradnia a to-dók és az idézetek aznapi mentésének is. A hiba hangos marad
@@ -101,7 +101,7 @@ function sectionsFrom(entries) {
     }
 
     /* Két szekció azonos előtaggal ugyanabba a fájlba írna (a későbbi felülírná a
-       korábbit), és a retenciójuk is összekeveredne — az egyik szekció friss
+       korábbit), és a retenciójuk is összekeveredne - az egyik szekció friss
        mentése törölné a másik régijét. Ilyenkor EGYIKET SEM exportáljuk: az egyik
        adata így is, úgy is kimaradna, de legalább nem keveredik el egy olyan
        fájlban, aminek a neve mást ígér. */
@@ -130,13 +130,13 @@ function sectionsFrom(entries) {
    TypeScript-átállás alatt a mappa hosszú ideig VEGYES lesz.
 
    Miért nem elég a ".js": ha a szűrő csak azt ismerné, egy már átírt quotes.ts-t
-   nem találna meg — és ez a hiba a legrosszabb fajta volna. Nem üresen futna
+   nem találna meg - és ez a hiba a legrosszabb fajta volna. Nem üresen futna
    (arra a fenti "egyetlen szekciót sem találtam" ág figyel), hanem RÉSZLEGESEN:
    a még .js-ben lévő szekciókat lementené, hibát nem jelezne, kilépési kódja 0
-   maradna. Vagyis a szolgáltatás zöld, a mentés hiányos — pontosan az a néma
+   maradna. Vagyis a szolgáltatás zöld, a mentés hiányos - pontosan az a néma
    kimaradás, ami ellen ez az egész gépezet készült.
 
-   A tesztfájlok és a típusdeklarációk (.d.ts — csak típus, futásidejű exportja
+   A tesztfájlok és a típusdeklarációk (.d.ts - csak típus, futásidejű exportja
    nincs) kimaradnak. */
 function isModelFile(file) {
     return /\.[jt]s$/.test(file) && !/\.test\.[jt]s$/.test(file) && !file.endsWith(".d.ts");

@@ -1,7 +1,7 @@
 const serverError = require("../serverError");
 const {countOwned, existsOwned} = require("../ownership");
 
-/* FIÓKONKÉNTI ELEM-KVÓTA — egy szekció ennyi elemnél többet nem enged létrehozni
+/* FIÓKONKÉNTI ELEM-KVÓTA - egy szekció ennyi elemnél többet nem enged létrehozni
    egy fióknak. A kvótát a MODELL deklarálja (Model.itemQuota, l. models/todos.js);
    ez a middleware olvassa ki és kényszeríti a create-végpont előtt.
 
@@ -10,7 +10,7 @@ const {countOwned, existsOwned} = require("../ownership");
    váltja a másikat.
 
    MIÉRT MIDDLEWARE, NEM A createOnce-BAN. A kvóta-túllépés VÁRT, felhasználónak
-   szóló hiba (mint az üres cím vagy a hibás id) — 403-at ad, ahol a hívó fogalmazza
+   szóló hiba (mint az üres cím vagy a hibás id) - 403-at ad, ahol a hívó fogalmazza
    meg, épp mint a többi validátor. A serverError SZÁNDÉKOSAN csak a VÁRATLAN
    hibákat kezeli (500 + napló); a kvótát oda vinni téves 500-at és fölös naplózást
    adna (l. serverError.js kommentje).
@@ -25,7 +25,7 @@ const {countOwned, existsOwned} = require("../ownership");
    validateObjectId után, a zár előtt áll. Ez azt jelenti, hogy két PÁRHUZAMOS,
    UGYANAZON fiók általi create pontosan a határon a kvótát néhánnyal túlléphetné
    (mindkettő a régi számot látja). Ez tudatosan elfogadott: a kvóta ~500k-s
-   ABSZOLÚT védőháló, nem pontos számláló — pár elem eltérés a határon lényegtelen,
+   ABSZOLÚT védőháló, nem pontos számláló - pár elem eltérés a határon lényegtelen,
    és a jogos használat úgysem közelíti. A pontos sorosításért cserébe a
    body-validáció mögé, a zár alá kellene tenni, ami a lenti szekció-agnosztikus
    őr-tesztet szekció-specifikussá tenné. */
@@ -45,7 +45,7 @@ function enforceItemQuota(Model) {
             return response.status(403).json(
                 "Elérted ennek a szekciónak az elemkorlátját. Új elem felvételéhez törölj néhányat.");
         } catch (error) {
-            /* A számlálás/létezés-lekérdezés DB-hibája váratlan — a create maga is
+            /* A számlálás/létezés-lekérdezés DB-hibája váratlan - a create maga is
                elszállna a DB nélkül. Egységesen a serverError kezeli (500 + napló). */
             return serverError(response, error, `${Model.modelName}.quota`);
         }

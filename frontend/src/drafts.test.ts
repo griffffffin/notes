@@ -10,7 +10,7 @@ import {giveDraftKey} from "./test/draftKey";
    (b) csak akkor kerül vissza, ha ÉRTELMEZHETŐ, és (c) nem marad ott örökre.
 
    A (b) a legfontosabb: a localStorage tartalmát a felhasználó, egy böngésző-
-   kiegészítő vagy egy RÉGEBBI appverzió is írhatta — ez kívülről jövő érték,
+   kiegészítő vagy egy RÉGEBBI appverzió is írhatta - ez kívülről jövő érték,
    tehát sémával olvassuk. A rossz alak nem "üres piszkozat", hanem NINCS
    piszkozat, és a szemetet takarítjuk is. */
 
@@ -21,7 +21,7 @@ beforeEach(() => {
     localStorage.clear();
     vi.useRealTimers();
     /* A piszkozat MA TITKOSÍTVA íródik ki, tehát kulcs nélkül meg sem születne.
-       A kulcs-nélküli állapotnak külön blokkja van lentebb — az a viselkedés
+       A kulcs-nélküli állapotnak külön blokkja van lentebb - az a viselkedés
        ugyanolyan fontos, mint a titkosítás maga. */
     giveDraftKey();
 });
@@ -35,7 +35,7 @@ afterEach(() => {
 describe("draftKey", () => {
     it("elemenként külön kulcsot ad, a create-nek pedig sajátot", () => {
         /* Ha két elem ugyanazt a kulcsot kapná, az egyik piszkozata felülírná a
-           másikat — a felhasználó egy IDEGEN szöveget kapna vissza. */
+           másikat - a felhasználó egy IDEGEN szöveget kapna vissza. */
         expect(draftKey("quotes", "q-1")).not.toBe(draftKey("quotes", "q-2"));
         expect(draftKey("quotes", null)).not.toBe(draftKey("quotes", "q-1"));
         // A szekciók sem üthetik egymást.
@@ -86,7 +86,7 @@ describe("saveDraft + readDraft", () => {
     it("EGY HÉTNÉL régebbi piszkozatot eldob, és törli", () => {
         /* Nem valódi várakozás: az órát tekerjük. A korlát a user döntése
            (2026-08-20, korábban egy hónap): a piszkozat egy elmaradt mentés
-           pótlása, nem archívum — és egy hétnél tovább a Safari sem tartja meg a
+           pótlása, nem archívum - és egy hétnél tovább a Safari sem tartja meg a
            script-ből írt tárolót, ha közben nem használják az oldalt. */
         vi.useFakeTimers();
         saveDraft(KEY, {quote: "Nagyon régi", order: 1});
@@ -98,7 +98,7 @@ describe("saveDraft + readDraft", () => {
 
     it("HAT NAPOSAT viszont megtart (kontroll a lejárathoz)", () => {
         /* A kontroll a korlát ALATT, de közel hozzá: így a teszt akkor is megbukik,
-           ha valaki a lejáratot lejjebb viszi (pl. egy napra) — a puszta "egy
+           ha valaki a lejáratot lejjebb viszi (pl. egy napra) - a puszta "egy
            hétnél régebbi elévül" állítás azt nem venné észre. */
         vi.useFakeTimers();
         saveDraft(KEY, {quote: "Hat napja írtam", order: 1});
@@ -116,7 +116,7 @@ describe("saveDraft + readDraft", () => {
     });
 
     it("BASE NÉLKÜL is olvasható (create-piszkozat, régi bejegyzés): base = null", () => {
-        /* Create-nél nincs mihez képest — nincs is mit felülírni. A hívó ebből
+        /* Create-nél nincs mihez képest - nincs is mit felülírni. A hívó ebből
            tudja, hogy ütközés-vizsgálat nélkül kell döntenie. */
         saveDraft(KEY, {quote: "Új elem", order: 1});
 
@@ -125,7 +125,7 @@ describe("saveDraft + readDraft", () => {
 
     it("ha a tároló ÍRÁSA elszáll, az app nem borul fel", () => {
         /* A localStorage dobhat: tele a kvóta, privát ablak, letiltott tárolás.
-           Ez a mentés végső vésztartaléka — ha ő sem megy, akkor sincs mit tenni,
+           Ez a mentés végső vésztartaléka - ha ő sem megy, akkor sincs mit tenni,
            de a felhasználó munkamenetét nem viheti magával. */
         const setItem = vi.spyOn(Storage.prototype, "setItem")
             .mockImplementation(() => { throw new Error("QuotaExceededError"); });
@@ -145,14 +145,14 @@ describe("saveDraft + readDraft", () => {
     });
 });
 
-/* AMI A LEMEZRE KERÜL — ez az egész titkosítás értelme.
+/* AMI A LEMEZRE KERÜL - ez az egész titkosítás értelme.
 
    A piszkozat a felhasználó gépén, a böngésző profilkönyvtárában fekvő fájlba
    kerül. Amíg nyílt szöveg volt, addig egy másik OS-fiók vagy egy ellopott lemez
    simán elolvasta. Ezek a tesztek azt kérik számon, hogy ott már ne legyen mit
    elolvasni. */
 describe("a tárolóba írt érték", () => {
-    it("TITKOSÍTVA fekszik ott — a beírt szöveg nem olvasható ki belőle", () => {
+    it("TITKOSÍTVA fekszik ott - a beírt szöveg nem olvasható ki belőle", () => {
         saveDraft(KEY, {quote: "A bankkartyam PIN kodja 1234", order: 1});
 
         const stored = localStorage.getItem(KEY);
@@ -165,7 +165,7 @@ describe("a tárolóba írt érték", () => {
 
     it("UGYANAZ a piszkozat kétszer mentve KÜLÖNBÖZŐ tárolt értéket ad (friss IV)", () => {
         /* Ha két mentés azonos értéket adna, az azt jelentené, hogy az IV nem
-           változik — a GCM-nél az IV újrahasználata a hitelesítő kulcsot is
+           változik - a GCM-nél az IV újrahasználata a hitelesítő kulcsot is
            kiszivárogtatja, nem csak a két üzenetet rontja el. */
         saveDraft(KEY, {quote: "Ugyanaz", order: 1});
         const first = localStorage.getItem(KEY);
@@ -176,14 +176,14 @@ describe("a tárolóba írt érték", () => {
 
     it("a MÁS KULCCSAL titkosított piszkozatot nem adja vissza, és takarít", () => {
         /* Élesben: másik fiók maradéka, vagy a szerveren újragenerált kulcs. A
-           tartalom visszafejthetetlen, tehát nincs mit felajánlani — és mivel ez
+           tartalom visszafejthetetlen, tehát nincs mit felajánlani - és mivel ez
            a bejegyzés soha többé nem lesz olvasható, a helye sem indokolt. */
         saveDraft(KEY, {quote: "Idegen szöveg", order: 1});
         const foreign = localStorage.getItem(KEY);
         clearDraftKey();
         giveDraftKey();
         localStorage.setItem(KEY, foreign ?? "");
-        // Ugyanaz a kulcs — cseréljük ki egy MÁSIKRA.
+        // Ugyanaz a kulcs - cseréljük ki egy MÁSIKRA.
         setDraftKey(btoa(String.fromCharCode(...new Uint8Array(32).fill(8))));
 
         expect(readDraft(KEY, schema)).toBeNull();
@@ -191,7 +191,7 @@ describe("a tárolóba írt érték", () => {
     });
 });
 
-/* KULCS NÉLKÜL — a szabály: inkább NINCS piszkozat, mint nyílt szövegű.
+/* KULCS NÉLKÜL - a szabály: inkább NINCS piszkozat, mint nyílt szövegű.
 
    Ez az állapot valóságos: a lap újratöltése után a memóriában tartott kulcs
    eltűnik, és a szervertől való visszakérése egy kérésnyi időbe telik; ha pedig
@@ -230,7 +230,7 @@ describe("kulcs nélkül", () => {
 
    A titkosítás bevezetése előtt írt piszkozatok ott fekszenek a felhasználók
    gépén. Eldobni őket adatvesztés volna (a bennük álló szöveg SEHOL máshol nem
-   létezik), ezért elolvassuk — és rögtön újra is írjuk, immár titkosítva. */
+   létezik), ezért elolvassuk - és rögtön újra is írjuk, immár titkosítva. */
 describe("régi, titkosítatlan piszkozat", () => {
     // Pontosan az az alak, amit a titkosítás ELŐTTI kód írt ki.
     const legacy = () => localStorage.setItem(KEY, JSON.stringify({
@@ -258,7 +258,7 @@ describe("régi, titkosítatlan piszkozat", () => {
     });
 
     it("kulcs nélkül is olvasható marad, és a helyén marad", () => {
-        /* Itt a nyílt szöveg MÁR a lemezen van — nem mi írnánk oda. A választás
+        /* Itt a nyílt szöveg MÁR a lemezen van - nem mi írnánk oda. A választás
            tehát nem "titkosítunk vagy sem", hanem "visszaadjuk a munkáját vagy
            eldobjuk". */
         legacy();
@@ -275,12 +275,12 @@ describe("régi, titkosítatlan piszkozat", () => {
     });
 });
 
-/* A CSAK-AZONOSÍTÓ OLVASÓ — és ami megkülönbözteti a readDraft-tól.
+/* A CSAK-AZONOSÍTÓ OLVASÓ - és ami megkülönbözteti a readDraft-tól.
 
    A létrehozás belépője (components/routes.tsx) csak azt kérdezi: van-e függő
    create, és milyen azonosítóval? Nem ismeri az adott szekció mezőit, tehát a
    readDraft-ot nem hívhatja: az a TARTALMAT is ellenőrizné a kapott sémával, és
-   ha nem illik rá, ELDOBNÁ a bejegyzést — a felhasználó mentetlen szövegét. */
+   ha nem illik rá, ELDOBNÁ a bejegyzést - a felhasználó mentetlen szövegét. */
 describe("readDraftItemId", () => {
     it("visszaadja a burokban őrzött azonosítót", () => {
         saveDraft(KEY, {quote: "Szöveg", order: 1}, undefined, "507f1f77bcf86cd799439011");
@@ -305,7 +305,7 @@ describe("readDraftItemId", () => {
     it("NEM TÖRLI a piszkozatot, akkor sem, ha a tartalma ismeretlen alakú", () => {
         /* EZ A LÉNYEG. A belépő nem ismeri a tartalom sémáját; ha ez a függvény
            takarítana, egy nem várt alakú (de tökéletesen érvényes) piszkozatot
-           némán kitörölne — és a felhasználó szövege azzal együtt veszne. */
+           némán kitörölne - és a felhasználó szövege azzal együtt veszne. */
         localStorage.setItem(KEY, JSON.stringify({
             savedAt: Date.now(),
             itemId: "507f1f77bcf86cd799439011",

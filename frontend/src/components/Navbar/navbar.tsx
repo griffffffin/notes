@@ -8,10 +8,10 @@ import {PATHS} from "../../paths";
 
 /* A navbar KÉT alakja diszkriminált unió az `isVisible`-en. Kijelentkezve (pl.
    megosztott idézet nézete) a navbar szinte üres: csak a téma-váltó marad, a
-   vezérlő-propoknak nincs értelmük — ezért az `isVisible: false` ág NEM is kéri
+   vezérlő-propoknak nincs értelmük - ezért az `isVisible: false` ág NEM is kéri
    őket. Bejelentkezve mind a hat vezérlő KÖTELEZŐ. Így a hívó (routes.tsx) a
    kijelentkezett navbart egyetlen `isVisible={false}`-szal hívhatja, a
-   bejelentkezettet viszont csak a teljes készlettel — se többet, se kevesebbet.
+   bejelentkezettet viszont csak a teljes készlettel - se többet, se kevesebbet.
    (A JSX-ben a `props.isVisible ? / &&` ágak a fordítónak is szűkítenek a
    bejelentkezett alakra, ezért a vezérlő-propok ott gond nélkül elérhetők.) */
 export type NavbarProps =
@@ -20,7 +20,7 @@ export type NavbarProps =
         isVisible: true;
         handleLinkClicked: () => void;
         /* A szín- és kategória-legördülő NYITOTTSÁGA a hívónál (app) él, mert a
-           lista-nézetnek is tudnia kell róla — a navbar csak billenti. */
+           lista-nézetnek is tudnia kell róla - a navbar csak billenti. */
         isColorClicked: boolean;
         setIsColorClicked: (isClicked: boolean) => void;
         isCategoryClicked: boolean;
@@ -30,7 +30,7 @@ export type NavbarProps =
         categoriesLoading: CategoryAndColorGroupProps["categoriesLoading"];
         onRetryCategories: CategoryAndColorGroupProps["onRetryCategories"];
         /* VISZNEK-E MOST VALAHOVA A LINKEK. Csak a kinézetet érinti: ha nem, a
-           navbar LINKJEI a normál egérmutatót kapják a mutató kéz helyett — a
+           navbar LINKJEI a normál egérmutatót kapják a mutató kéz helyett - a
            felület ELŐRE megmondja, hogy a kattintás nem visz sehova.
 
            KÉT ÁLLAPOT hajtja, és ezért nem `isSaving` a neve (az volt korábban):
@@ -39,7 +39,7 @@ export type NavbarProps =
            mindkét érték. A kijelentkezés a fontosabb eset, és nem is ritka: a
            kijelentkezés-karika csak 300 ms után gyullad ki (addig a navbar
            látszik), egészséges mentésnél viszont az egész századmásodpercek alatt
-           lefut — vagyis a TIPIKUS kijelentkezésnél a karika meg sem jelenik, és a
+           lefut - vagyis a TIPIKUS kijelentkezésnél a karika meg sem jelenik, és a
            navbar végig ott van, kézzel a linkjein.
 
            A kijelentkezett ágon nincs értelme (ott nincs se szerkesztő, se
@@ -49,23 +49,23 @@ export type NavbarProps =
 
 export default function Navbar(props: NavbarProps) {
     /* A szín- és kategória-választó a to-do SAJÁTJA (kártyaszín, kategória-szűrés);
-       más SZEKCIÓBAN — pl. idézetek — nincs értelme, ezért csak a to-do útjain
+       más SZEKCIÓBAN - pl. idézetek - nincs értelme, ezért csak a to-do útjain
        jelenik meg. (A "kategória" itt a to-do belső, elemekre vonatkozó mezője; a
-       "szekció" a felső szint — l. sectionSwitcher.tsx.) A kijelentkezés-ikon és a
+       "szekció" a felső szint - l. sectionSwitcher.tsx.) A kijelentkezés-ikon és a
        téma-váltó mindenhol marad. A useLocation itt működik: a Navbar a Routeren
        BELÜL renderelődik. */
     const pathname = useLocation().pathname;
     const isTodo = currentSection(pathname).path === PATHS.todos;
     /* (A korábbi navbar-beli idézet-kereső az E2EE-vel megszűnt: a szerver titkosított
-       tartalomra nem tud keresni — a kliens-oldali keresés F3-ban jön.) */
-    /* Nincs useCallback: ezek sima onClick-ekre mennek, memózatlan komponensekre —
+       tartalomra nem tud keresni - a kliens-oldali keresés F3-ban jön.) */
+    /* Nincs useCallback: ezek sima onClick-ekre mennek, memózatlan komponensekre -
        a memózásnak nem lenne fogyasztója. (Ráadásul a régi [props] függőség
        hatástalan volt: a props objektum minden rendernél új.) */
     /* Az `isVisible` őr a fordítónak szűkít a bejelentkezett alakra (a vezérlő-
        propok csak ott léteznek). Futásidőben nem elérhető ág: ezek a handlerek
        csak a bejelentkezett navbar gyerekeiből (ColorCategoryAndSignOut,
        CategoryAndColorGroup) hívódnak, amik maguk is csak `isVisible` mellett
-       renderelnek — az őr a típus-invariánst teszi explicitté. */
+       renderelnek - az őr a típus-invariánst teszi explicitté. */
     const handleColorClick = () => {
         if (!props.isVisible) return;
         props.setIsColorClicked(!props.isColorClicked);
@@ -79,7 +79,7 @@ export default function Navbar(props: NavbarProps) {
     };
 
     /* A `navbar-blocked` osztály CSAK az egérmutatót állítja át a navbar LINKJEIN
-       (index.css) — a téma-kapcsolót és a kijelentkezést nem érinti, mert azok
+       (index.css) - a téma-kapcsolót és a kijelentkezést nem érinti, mert azok
        mentés közben is tényleg működnek. A `props.isVisible &&` azért kell, mert a
        kijelentkezett ág propjai közt nincs ilyen mező: a union-típus itt még nincs
        szűkítve. */
@@ -91,14 +91,14 @@ export default function Navbar(props: NavbarProps) {
             {/* position-relative: a kereső ehhez képest kerül ABSZOLÚT középre
                 (start-50 + translate-middle), így pontosan a navbar közepén ül,
                 függetlenül a bal (logó+"+") és jobb (kijelentkezés+kapcsoló) blokk
-                eltérő szélességétől — nem a "maradék hely" közepén. Kifolyáskor a
+                eltérő szélességétől - nem a "maradék hely" közepén. Kifolyáskor a
                 bal/jobb blokkot nem tolja, mert kikerül a flex-folyamból. */}
             <div className="container-fluid ms-2 me-1 position-relative">
                 {/* Kijelentkezve (pl. megosztott idézet nézete) nincs kategória-
                     felirat és "+", DE a logó HELYÉT fenntartjuk egy láthatatlan
                     logóval (invisible = visibility:hidden, a magasságot megtartja).
                     Így a navbar sor magassága ugyanaz, és a téma-váltó PONTOSAN
-                    ugyanott áll — vízszintesen és függőlegesen is —, mint
+                    ugyanott áll - vízszintesen és függőlegesen is -, mint
                     bejelentkezve; nem ugrik feljebb/balra. */}
                 {props.isVisible
                     ? <LogoAndCreate handleLinkClicked={props.handleLinkClicked} isVisible={props.isVisible}
@@ -106,7 +106,7 @@ export default function Navbar(props: NavbarProps) {
                     : <div className="d-grid pb-1" aria-hidden="true">
                           <div className="input-group align-items-center">
                               {/* A magasságot az igazi logó font-osztályai (display-5 logo)
-                                  adják — ha az igazi logó mérete változik, ITT is kövesd,
+                                  adják - ha az igazi logó mérete változik, ITT is kövesd,
                                   különben a téma-váltó függőlegesen elcsúszik. */}
                               <div className="display-5 logo invisible">&nbsp;</div>
                           </div>

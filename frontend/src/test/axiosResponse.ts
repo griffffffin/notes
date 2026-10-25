@@ -3,12 +3,12 @@ import type {AxiosResponse} from "axios";
 
 /* A SZERVER VÁLASZA a `then` visszahívás alakjában.
 
-   A tesztek eddig egy csonka `{data: …}` objektumot adtak át — olyat, ami a
+   A tesztek eddig egy csonka `{data: …}` objektumot adtak át - olyat, ami a
    valódi láncban SOSEM fordul elő: az axios teljes választ ad (status,
    statusText, headers, config). Amíg a kód csak a `.data`-t olvasta, ez nem tűnt
    fel; az első `response.status`-ra hivatkozó sor viszont `undefined`-ot kapott
    volna, hibaüzenet nélkül. Egy pótlék akkor ér valamit, ha a valóság HELYETT
-   áll be — nem akkor, ha csak addig hasonlít rá, ameddig épp ránézünk.
+   áll be - nem akkor, ha csak addig hasonlít rá, ameddig épp ránézünk.
 
    Az `AxiosHeaders` az axios saját fejléc-osztálya (nem sima objektum): a típus
    is ezt kéri, és a valódi válaszban is ez áll.

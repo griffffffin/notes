@@ -18,7 +18,7 @@ type DeleteAndModalProps = {
     handleLinkClicked: () => void;
     color: BootstrapColor;
     /* A `deleteUrl` VÉGPONT (a szervernek szól), a `listUrl` NAVIGÁCIÓS út (a
-       böngésző címe a törlés után) — a két fogalom szándékosan külön típusú, hogy
+       böngésző címe a törlés után) - a két fogalom szándékosan külön típusú, hogy
        ne lehessen összecserélni őket (l. endpoints.ts). */
     deleteUrl?: Endpoint;
     listUrl?: string;
@@ -41,7 +41,7 @@ export default function DeleteAndModal(props: DeleteAndModalProps) {
     const [isModalShow, setIsModalShow] = useState(false);
     /* A törlés FOLYAMATBAN / ELBUKOTT állapota. Eddig egyik sem létezett: a
        dialógus a kattintás pillanatában bezárult, a kérés pedig a háttérben
-       elszállhatott — a felhasználó azt látta, hogy semmi nem történik, és nem
+       elszállhatott - a felhasználó azt látta, hogy semmi nem történik, és nem
        tudta eldönteni, törölt-e vagy sem. */
     const [isDeleting, setIsDeleting] = useState(false);
     const [deleteFailed, setDeleteFailed] = useState(false);
@@ -61,7 +61,7 @@ export default function DeleteAndModal(props: DeleteAndModalProps) {
         props.handleLinkClicked();
         props.setIsCategoryClicked?.(false);
         props.setIsColorClicked?.(false);
-        /* ÚJ NEKIFUTÁS: az előző kudarc üzenete ne köszönjön vissza — és a
+        /* ÚJ NEKIFUTÁS: az előző kudarc üzenete ne köszönjön vissza - és a
            "folyamatban" jelző se. Az utóbbi azért kell ITT, mert a SIKERES törlés
            SZÁNDÉKOSAN igazon hagyja (l. handleDelete): különben a dialógus a
            navigáció előtti pillanatra visszaöltené a kérdést. Ha valamiért mégis
@@ -90,10 +90,10 @@ export default function DeleteAndModal(props: DeleteAndModalProps) {
 
                SZÁNDÉKOSAN csak itt, nem a kérés előtt: korábban a jelzés a kérés
                INDÍTÁSAKOR ment el, tehát egy elbukott törlés után a szerkesztő
-               úgy maradt ott, hogy a leváláskori mentése le van tiltva — a
+               úgy maradt ott, hogy a leváláskori mentése le van tiltva - a
                felhasználó ezután beírt szövege némán elveszett volna. */
             /* A "folyamatban" jelzőt SZÁNDÉKOSAN NEM állítjuk vissza. A törlés
-               sikerült, innen egyenesen a listára megyünk — a dialógusnak nincs
+               sikerült, innen egyenesen a listára megyünk - a dialógusnak nincs
                több mondanivalója. Ha itt hamisra állítanánk, a React még
                kirajzolná a törzset (a kérdést és a gombokat) meg a bezáró X-et,
                MIELŐTT a dialógus bezárása és a navigáció lefutna: a felhasználó
@@ -109,14 +109,14 @@ export default function DeleteAndModal(props: DeleteAndModalProps) {
             logRequestError(error);
             /* A 403 ITT AZT JELENTI: "nálad nincs ilyen elem". A szerver
                SZÁNDÉKOSAN nem különbözteti meg a nem létezőt az idegentől (l.
-               backend/src/ownership.js) — így nem árulja el, létezik-e egy
+               backend/src/ownership.js) - így nem árulja el, létezik-e egy
                azonosító. A szerkesztőt viszont csak a SAJÁT elemeidre lehet
                megnyitni, tehát a gyakorlatban ez az eset azt jelenti, hogy az
                elem időközben megszűnt (pl. másik eszközön törölted).
 
                Ilyenkor a törlés CÉLJA teljesült: nincs mit törölni. Hibát
                kiírni és Törlés gombot kínálni félrevezető lenne (a következő
-               próbálkozás is 403-at kapna) — ugyanoda megyünk, mint sikernél. */
+               próbálkozás is 403-at kapna) - ugyanoda megyünk, mint sikernél. */
             if (responseStatus(error) === 403) {
                 // Ugyanaz, mint a sikernél: a jelző marad, hogy ne villanjon vissza a kérdés.
                 props.onDelete?.();

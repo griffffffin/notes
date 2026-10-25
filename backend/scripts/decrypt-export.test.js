@@ -1,16 +1,16 @@
-/* A MENTÉS-VISSZAFEJTŐ (decrypt-export.js) HÁLÓJA — a kör-teszt, ami a „vissza lehet
+/* A MENTÉS-VISSZAFEJTŐ (decrypt-export.js) HÁLÓJA - a kör-teszt, ami a „vissza lehet
    állítani"-t TÉNNYÉ teszi (E2EE.md 7., [[offline-restorable-backups]]).
 
    A teszt szíve a GOLDEN-VEKTOR: egy VALÓDI frontend e2ee-kóddal (deriveKek + wrapMasterKey
    + encryptContent) legyártott, befagyasztott minta. Azért így, mert a szkript és a frontend
    AES-GCM-/Argon2id-formátuma KÉTOLDALI KÖTÉS (CLAUDE.md 1.): ha csak a szkript titkosítana
    és a szkript fejtene, az önmagával konzisztens maradna akkor is, ha közben mindkét oldal
-   elcsúszott a klienstől. A frontend-eredetű vektor ezt kizárja — a recoverMasterKey a
+   elcsúszott a klienstől. A frontend-eredetű vektor ezt kizárja - a recoverMasterKey a
    frontend által KÉSZÍTETT wrappedMk-ból pontosan a frontend MK-ját nyeri vissza (bájtra),
    és a frontend `ciphertext`-jét a frontend nyílt tartalmára fejti.
 
    A vektort egy ideiglenes frontend-teszt írta ki 2026-09-22-én (a frontend/src/e2ee/
-   mappában futott, majd törölve). Kis KDF-paraméterek (m=8 MiB, t=1) a sebességért — a
+   mappában futott, majd törölve). Kis KDF-paraméterek (m=8 MiB, t=1) a sebességért - a
    helyesség független a paraméter nagyságától. Új vektor kell, ha az aead.ts, a masterKey.ts
    vagy a content.ts formátuma SZÁNDÉKOSAN változik (akkor a régi minta joggal bukik: az a dolga).
 
@@ -25,7 +25,7 @@ const {
 } = require("./decrypt-export");
 const {sealWithPepper} = require("../src/e2ee/pepper");
 
-/* A BEFAGYASZTOTT GOLDEN-VEKTOR — a frontend kódja termelte (l. a fenti fejléc), külön
+/* A BEFAGYASZTOTT GOLDEN-VEKTOR - a frontend kódja termelte (l. a fenti fejléc), külön
    fixtúra-modulban, hogy a beiratkozás-export kör-tesztje is UGYANEZT a mintát használhassa
    (egy forrás). A `wrappedMk`/`ciphertext` a kliens BORSTALANÍTOTT "e2ee1…" alakja; a borsozott
    utat a tesztek sealWithPepper-rel maguk állítják elő. */
@@ -42,7 +42,7 @@ const goldenDoc = (overrides = {}) => ({
 const PEPPER_A = Buffer.alloc(32, 7).toString("base64");
 const PEPPER_B = Buffer.alloc(32, 9).toString("base64");
 
-/* Független AES-256-GCM titkosító a szkript node:crypto-oldalától FÜGGETLENÜL — a több-
+/* Független AES-256-GCM titkosító a szkript node:crypto-oldalától FÜGGETLENÜL - a több-
    dokumentumos teszthez, hogy a szkript `openEnvelope`-ja egy MÁSHOL épített borítékot is
    megnyisson (nem csak a golden-vektort). A "e2ee1"-formátum: iv, majd ciphertext||címke. */
 function sealWithNodeCrypto(key, plaintext, aad) {
@@ -133,7 +133,7 @@ test("ROSSZ BORS: a borsozott wrappedMk másik borssal nem oldható fel", async 
 test("TÖBB dokumentum: mind visszafejtődik, a névtelen idézet is", async () => {
     const masterKey = Buffer.from(GOLDEN.mkBase64, "base64");
     const id2 = "5eb7cf5a86d9755df3a6c593";
-    // Névtelen idézet (nincs author) — a mentésből SEMMI nem zárhat ki elemet
+    // Névtelen idézet (nincs author) - a mentésből SEMMI nem zárhat ki elemet
     // ([[backup-unconditional-and-export-word]]); a visszafejtésnek is át kell engednie.
     const content2 = {quote: "Második idézet.", fontSize: 20, createdAt: "2026-01-01T00:00:00.000Z"};
     const doc2 = {
@@ -161,8 +161,8 @@ test("openEnvelope: hibás formátum/alak DOB (formátum- és hossz-őr)", () =>
 
 test("a laza base64-ű KDF-sót érthető hibával utasítja el (nem „rossz jelszó”-ként)", async () => {
     /* A laza dekódoló a szeméttel kevert sót vagy CSENDBEN ugyanarra a 16 bájtra fejtené (mint
-       itt: a „!"-t átugorja — a régi kóddal ez a visszafejtés SIKERÜLNE, a sérülés észrevétlen
-       maradna), vagy más bájtokra — akkor a KEK rossz, és a hiba a félrevezető „rossz jelszó"
+       itt: a „!"-t átugorja - a régi kóddal ez a visszafejtés SIKERÜLNE, a sérülés észrevétlen
+       maradna), vagy más bájtokra - akkor a KEK rossz, és a hiba a félrevezető „rossz jelszó"
        alakjában jönne elő. Mindkettő helyett: érthető, a sóra mutató hiba. */
     await assert.rejects(decryptExport({
         documents: [goldenDoc()], enrollment: {...goldenEnrollment(), kdfSalt: GOLDEN.kdfSalt + "!"},
@@ -170,10 +170,10 @@ test("a laza base64-ű KDF-sót érthető hibával utasítja el (nem „rossz je
     }), /kdfSalt/);
 });
 
-test("openEnvelope: a laza base64-et is elutasítja — ugyanaz a szabály, mint íráskor (közös értelmező)", () => {
+test("openEnvelope: a laza base64-et is elutasítja - ugyanaz a szabály, mint íráskor (közös értelmező)", () => {
     /* A szkript a szerver írás-validátorával AZONOS értelmezőt használ (src/e2ee/envelope.js),
        tehát pontosan azt fogadja el, amit a szerver eltárolhatott. A szóközzel tűzdelt borítékot
-       a laza Node-dekódoló ugyanazokra a bájtokra fejtené, és a GCM is átengedné — ezért bizonyít
+       a laza Node-dekódoló ugyanazokra a bájtokra fejtené, és a GCM is átengedné - ezért bizonyít
        ez a próba: egy saját, laza értelmezőre visszaírt szkriptnél ez a teszt bukna. */
     const masterKey = Buffer.from(GOLDEN.mkBase64, "base64");
     const aad = aadFor("quotes", GOLDEN.id);

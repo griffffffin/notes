@@ -1,13 +1,13 @@
-/* AZ ÁTHELYEZÉS MINDEN ÚTJA a végpontokon át — mindkét szekcióban, a VALÓDI
+/* AZ ÁTHELYEZÉS MINDEN ÚTJA a végpontokon át - mindkét szekcióban, a VALÓDI
    útvonal-táblán (routes.js: validátorok, zár, tulajdon-ellenőrzés, elem-kvóta), a
    modellek helyén egy végrehajtó memóriamodellel (test/memoryModel.js).
 
    A user feltétele a ritka sorszámozáshoz (E2EE.md 6.3/D1): az áthelyezés minden mai
-   útja megmarad, és mindegyikre teszt kell —
-     - a HÚZÁS (lefelé: a célkártya UTÁN, felfelé: ELÉ — csak a célkártyát küldi),
+   útja megmarad, és mindegyikre teszt kell -
+     - a HÚZÁS (lefelé: a célkártya UTÁN, felfelé: ELÉ - csak a célkártyát küldi),
      - a szerkesztő SORSZÁM-LÉPTETŐJE (létrehozásnál és módosításnál: mindkét szomszéd),
      - húzás SZŰRT vagy TALÁLATI nézetben: a célkártya GLOBÁLIS helyére (a kliens a
-       globális szomszédot nem ismeri — a szerver keresi meg),
+       globális szomszédot nem ismeri - a szerver keresi meg),
      - a lista ELEJE és VÉGE.
    A teszt a lista SORRENDJÉT nézi (a tárolt kulcs szerint), nem a lekérdezések alakját.
 
@@ -28,7 +28,7 @@ const id = (number) => number.toString(16).padStart(24, "0");
 
 /* A modellek a VALÓDI routes.js mögé kerülnek: a require-gyorsítótárba tesszük őket,
    MIELŐTT a routes betöltődik. A Users-pótlék bármely azonosítóra ad felhasználót (a
-   tesztek fiókonként külön vödörben futnak — a kérés-korlát fiók-alapú), és jegyzi a
+   tesztek fiókonként külön vödörben futnak - a kérés-korlát fiók-alapú), és jegyzi a
    változás-számláló léptetéseit. */
 const Todos = memoryModel([], {exportName: "to-dos", modelName: "Todos"});
 const Quotes = memoryModel([], {exportName: "quotes", modelName: "Quotes"});
@@ -42,7 +42,7 @@ for (const [file, exports] of [["../models/todos", Todos], ["../models/quotes", 
     const resolved = require.resolve(file);
     require.cache[resolved] = {id: resolved, filename: resolved, loaded: true, exports};
 }
-// A létrehozás a sírköveket is kérdezi, a törlés írja (src/deletions.js) — memóriában.
+// A létrehozás a sírköveket is kérdezi, a törlés írja (src/deletions.js) - memóriában.
 stubTombstones();
 const routes = require("../routes");
 const GOLDEN = require("../test/goldenVector.fixture");
@@ -54,7 +54,7 @@ const SECTIONS = [
     {name: "to-dos", Model: Todos,
         content: () => ({title: "Lista", category: "otthon", color: "warning", tasks: {}, taskOrder: []})},
     /* A borítéknak valódi alakúnak kell lennie: a szigorú validátor (validateQuote.js) a
-       kitalált "e2ee1.iv.ct"-t már elutasítaná — a valódi frontend-kimenet (arany-vektor) megy. */
+       kitalált "e2ee1.iv.ct"-t már elutasítaná - a valódi frontend-kimenet (arany-vektor) megy. */
     {name: "quotes", Model: Quotes, content: () => ({ciphertext: GOLDEN.ciphertext})},
 ];
 
@@ -76,9 +76,9 @@ test.beforeEach(() => { bumps.length = 0; });
 for (const {name, Model, content} of SECTIONS) {
     const base = `/${name}`;
 
-    // ——— LÉTREHOZÁS: a szerkesztő léptetője (mindkét szomszéd) ———
+    // --- LÉTREHOZÁS: a szerkesztő léptetője (mindkét szomszéd) ---
 
-    test(`${name} — létrehozás a lista ELEJÉRE (a szerkesztő alapértelmezése)`, async () => {
+    test(`${name} - létrehozás a lista ELEJÉRE (a szerkesztő alapértelmezése)`, async () => {
         const {user, ids: [a, b], post} = freshList(Model, 2);
         const created = newId();
 
@@ -88,7 +88,7 @@ for (const {name, Model, content} of SECTIONS) {
         assert.deepStrictEqual(listOf(Model, user), [created, a, b]);
     });
 
-    test(`${name} — létrehozás a lista VÉGÉRE és KÉT ELEM KÖZÉ`, async () => {
+    test(`${name} - létrehozás a lista VÉGÉRE és KÉT ELEM KÖZÉ`, async () => {
         const {user, ids: [a, b], post} = freshList(Model, 2);
         const last = newId(), middle = newId();
 
@@ -98,7 +98,7 @@ for (const {name, Model, content} of SECTIONS) {
         assert.deepStrictEqual(listOf(Model, user), [a, middle, b, last]);
     });
 
-    test(`${name} — létrehozás ÜRES listába: GAP`, async () => {
+    test(`${name} - létrehozás ÜRES listába: GAP`, async () => {
         const {user, post} = freshList(Model, 0);
         const created = newId();
 
@@ -108,7 +108,7 @@ for (const {name, Model, content} of SECTIONS) {
         assert.strictEqual(orderOf(Model, created), GAP);
     });
 
-    test(`${name} — a kliens által küldött SORSZÁMOT a szerver figyelmen kívül hagyja`, async () => {
+    test(`${name} - a kliens által küldött SORSZÁMOT a szerver figyelmen kívül hagyja`, async () => {
         // A sorszám a szerveré (a zár alatt számolt): a kliens csak a helyet kérheti.
         const {post} = freshList(Model, 0);
         const created = newId();
@@ -118,13 +118,13 @@ for (const {name, Model, content} of SECTIONS) {
         assert.strictEqual(orderOf(Model, created), GAP);
     });
 
-    test(`${name} — létrehozás hely nélkül: 400 (a hely-validátor a láncban)`, async () => {
+    test(`${name} - létrehozás hely nélkül: 400 (a hely-validátor a láncban)`, async () => {
         const {post} = freshList(Model, 1);
 
         assert.strictEqual((await post(`${base}/create`, {id: newId(), ...content()})).status, 400);
     });
 
-    test(`${name} — az ISMÉTELT létrehozás nem hoz létre újat, és nem is lépteti a számlálót`, async () => {
+    test(`${name} - az ISMÉTELT létrehozás nem hoz létre újat, és nem is lépteti a számlálót`, async () => {
         const {user, ids: [a], post} = freshList(Model, 1);
         const created = newId();
         const body = {id: created, ...content(), after: null, before: a};
@@ -138,7 +138,7 @@ for (const {name, Model, content} of SECTIONS) {
         assert.strictEqual(bumps.length, bumpsAfterFirst, "az ismétlés semmit nem ír");
     });
 
-    test(`${name} — ugyanoda sok létrehozás: újraosztással is mind a helyére kerül`, async () => {
+    test(`${name} - ugyanoda sok létrehozás: újraosztással is mind a helyére kerül`, async () => {
         // Mindig az első és a második közé: ~16 után elfogy a hely, újra kell osztani.
         const {user, ids: [a, b], post} = freshList(Model, 2);
         const expected = [a];
@@ -152,9 +152,9 @@ for (const {name, Model, content} of SECTIONS) {
         assert.deepStrictEqual(listOf(Model, user), [...expected, b]);
     });
 
-    // ——— MÓDOSÍTÁS: a szerkesztő léptetője ———
+    // --- MÓDOSÍTÁS: a szerkesztő léptetője ---
 
-    test(`${name} — módosítás HELY-VÁLTÁSSAL (léptető): a tartalom és a hely is íródik`, async () => {
+    test(`${name} - módosítás HELY-VÁLTÁSSAL (léptető): a tartalom és a hely is íródik`, async () => {
         const {user, ids: [a, b, c], post} = freshList(Model, 3);
 
         const response = await post(`${base}/update`, {id: c, ...content(), after: null, before: a});
@@ -163,7 +163,7 @@ for (const {name, Model, content} of SECTIONS) {
         assert.deepStrictEqual(listOf(Model, user), [c, a, b]);
     });
 
-    test(`${name} — módosítás hely NÉLKÜL: a sorszám változatlan`, async () => {
+    test(`${name} - módosítás hely NÉLKÜL: a sorszám változatlan`, async () => {
         const {ids: [, b], post} = freshList(Model, 3);
         const before = orderOf(Model, b);
 
@@ -172,7 +172,7 @@ for (const {name, Model, content} of SECTIONS) {
         assert.strictEqual(orderOf(Model, b), before);
     });
 
-    test(`${name} — módosítás a JELENLEGI helyére: a sorszám változatlan`, async () => {
+    test(`${name} - módosítás a JELENLEGI helyére: a sorszám változatlan`, async () => {
         const {ids: [a, b, c], post} = freshList(Model, 3);
         /* A b SZÁNDÉKOSAN nem a két szomszéd felezőpontján áll: ott egy fölösleges
            újraszámolás véletlenül ugyanazt az értéket adná, és a teszt nem látná. */
@@ -184,9 +184,9 @@ for (const {name, Model, content} of SECTIONS) {
         assert.strictEqual(orderOf(Model, b), before);
     });
 
-    // ——— ÁTSOROLÁS: a húzás (csak a célkártya) ———
+    // --- ÁTSOROLÁS: a húzás (csak a célkártya) ---
 
-    test(`${name} — húzás LEFELÉ: a célkártya UTÁN`, async () => {
+    test(`${name} - húzás LEFELÉ: a célkártya UTÁN`, async () => {
         const {user, ids: [a, b, c], post} = freshList(Model, 3);
 
         const response = await post(`${base}/reorder`, {id: a, after: c, before: null});
@@ -195,7 +195,7 @@ for (const {name, Model, content} of SECTIONS) {
         assert.deepStrictEqual(listOf(Model, user), [b, c, a]);
     });
 
-    test(`${name} — húzás FELFELÉ: a célkártya ELÉ`, async () => {
+    test(`${name} - húzás FELFELÉ: a célkártya ELÉ`, async () => {
         const {user, ids: [a, b, c], post} = freshList(Model, 3);
 
         await post(`${base}/reorder`, {id: c, after: null, before: b});
@@ -203,9 +203,9 @@ for (const {name, Model, content} of SECTIONS) {
         assert.deepStrictEqual(listOf(Model, user), [a, c, b]);
     });
 
-    test(`${name} — húzás SZŰRT nézetben: a célkártya GLOBÁLIS helyére`, async () => {
+    test(`${name} - húzás SZŰRT nézetben: a célkártya GLOBÁLIS helyére`, async () => {
         /* A szűrt nézet [a, b, c]-t mutatja; az x és az y nem látszik. A kliens csak a
-           célkártyát ismeri — a globális szomszédot a szerver keresi meg. */
+           célkártyát ismeri - a globális szomszédot a szerver keresi meg. */
         const {user, ids: [a, x, b, y, c], post} = freshList(Model, 5);
 
         await post(`${base}/reorder`, {id: c, after: null, before: b});
@@ -215,7 +215,7 @@ for (const {name, Model, content} of SECTIONS) {
         assert.deepStrictEqual(listOf(Model, user), [x, c, b, a, y], "lefelé: KÖZVETLENÜL b után");
     });
 
-    test(`${name} — húzás a lista ELEJÉRE és VÉGÉRE (az első / az utolsó kártyára)`, async () => {
+    test(`${name} - húzás a lista ELEJÉRE és VÉGÉRE (az első / az utolsó kártyára)`, async () => {
         const {user, ids: [a, b, c], post} = freshList(Model, 3);
 
         await post(`${base}/reorder`, {id: b, after: null, before: a});
@@ -225,7 +225,7 @@ for (const {name, Model, content} of SECTIONS) {
         assert.deepStrictEqual(listOf(Model, user), [a, c, b]);
     });
 
-    test(`${name} — átsorolás UGYANODA: „Sorrend változatlan.", írás és léptetés nélkül`, async () => {
+    test(`${name} - átsorolás UGYANODA: „Sorrend változatlan.", írás és léptetés nélkül`, async () => {
         const {ids: [a, b], post} = freshList(Model, 3);
         const before = orderOf(Model, b);
 
@@ -236,7 +236,7 @@ for (const {name, Model, content} of SECTIONS) {
         assert.strictEqual(bumps.length, 0);
     });
 
-    test(`${name} — elavult nézet: az azóta törölt célkártya UTÁN → a lista végére`, async () => {
+    test(`${name} - elavult nézet: az azóta törölt célkártya UTÁN → a lista végére`, async () => {
         const {user, ids: [a, b, c], post} = freshList(Model, 3);
         await post(`${base}/delete`, {id: c});
 
@@ -245,7 +245,7 @@ for (const {name, Model, content} of SECTIONS) {
         assert.deepStrictEqual(listOf(Model, user), [b, a]);
     });
 
-    test(`${name} — IDEGEN horgony: mintha nem létezne (más elemének helye nem szivárog)`, async () => {
+    test(`${name} - IDEGEN horgony: mintha nem létezne (más elemének helye nem szivárog)`, async () => {
         const stranger = freshList(Model, 1);
         const {user, ids: [a, b], post} = freshList(Model, 2);
 
@@ -255,15 +255,15 @@ for (const {name, Model, content} of SECTIONS) {
         assert.deepStrictEqual(listOf(Model, stranger.user), stranger.ids, "az idegen lista érintetlen");
     });
 
-    test(`${name} — önmagára mutató szomszéd: 400`, async () => {
+    test(`${name} - önmagára mutató szomszéd: 400`, async () => {
         const {ids: [a], post} = freshList(Model, 2);
 
         assert.strictEqual((await post(`${base}/reorder`, {id: a, after: a, before: null})).status, 400);
     });
 
-    // ——— TÖRLÉS ———
+    // --- TÖRLÉS ---
 
-    test(`${name} — törlés: senki más sorszáma nem mozdul, a számláló lép`, async () => {
+    test(`${name} - törlés: senki más sorszáma nem mozdul, a számláló lép`, async () => {
         const {user, ids: [a, b, c], post} = freshList(Model, 3);
         const orders = [orderOf(Model, a), orderOf(Model, c)];
 
@@ -274,13 +274,13 @@ for (const {name, Model, content} of SECTIONS) {
         assert.ok(bumps.some((bump) => bump.user === user && bump.key === "changes." + name));
     });
 
-    // ——— A SZERKESZTŐ FORRÁSA ———
+    // --- A SZERKESZTŐ FORRÁSA ---
 
-    test(`${name} — /order: a saját azonosítók a lista sorrendjében (holtversenyben az azonosító dönt)`, async () => {
+    test(`${name} - /order: a saját azonosítók a lista sorrendjében (holtversenyben az azonosító dönt)`, async () => {
         const stranger = freshList(Model, 2);
         const {user, ids: [a, b, c], post} = freshList(Model, 3);
         /* Egy KÉSŐBB tárolt, de KISEBB azonosítójú elem holtversenyben a b-vel: a
-           tárolási sorrend és az azonosító-sorrend itt SZÁNDÉKOSAN eltér — csak az
+           tárolási sorrend és az azonosító-sorrend itt SZÁNDÉKOSAN eltér - csak az
            (order, _id) kulcs teszi a b ELÉ. */
         const early = id(0);   // ilyet a freshList soha nem gyárt (1-től számoz), és ez a legkisebb
         Model.state.push({_id: early, user, order: orderOf(Model, b)});

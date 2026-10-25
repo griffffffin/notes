@@ -9,7 +9,7 @@ import type {Task as TaskItem} from "../../../types/api";
 import {requireElement} from "../../../test/dom";
 
 
-/* A Task useSortable-t hív, ami a SortableContextre támaszkodik — ezért valódi
+/* A Task useSortable-t hív, ami a SortableContextre támaszkodik - ezért valódi
    DnD-kontextusba ágyazzuk. NEM húzunk: a checkbox/mező LOGIKÁJÁT vizsgáljuk,
    ami a húzástól független (a régi kód splice-index-buktatóinak melegágya). */
 const setup = (task: TaskItem, todo: TodoDraft) => {
@@ -38,7 +38,7 @@ describe("Task listaelem", () => {
             columnOrder: ["createColumn"],
         } satisfies TodoDraft;
         /* A listaelem azonosítója SZÖVEG (a `tasks` objektum viszont számmal
-           indexel) — öröklött kettősség, l. types/api.ts. A fixtúra eddig számot
+           indexel) - öröklött kettősség, l. types/api.ts. A fixtúra eddig számot
            adott, vagyis olyan alakot, amit a szerkesztő sosem állít elő. */
         const props = setup({id: "2", content: "tej", done: false}, todo);
 

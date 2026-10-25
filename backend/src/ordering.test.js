@@ -1,14 +1,14 @@
-/* A RITKA SORSZÁMOZÁS tesztjei — adatbázis nélkül, egy VÉGREHAJTÓ memóriamodellen
+/* A RITKA SORSZÁMOZÁS tesztjei - adatbázis nélkül, egy VÉGREHAJTÓ memóriamodellen
    (test/memoryModel.js): a lekérdezések tényleg lefutnak, és a teszt az EREDMÉNYT, a
    lista sorrendjét kéri számon, nem a lekérdezések alakját.
 
    Négy réteg:
      (1) a tiszta számtan (felezőpont, a lista széle, a határ);
-     (2) a sorrend-megtartó írási sorrend — MINDEN félbeszakadási pontra;
+     (2) a sorrend-megtartó írási sorrend - MINDEN félbeszakadási pontra;
      (3) a hely megkeresésének szabályai (a kliens szándéka, elavult és idegen horgony,
          holtverseny, nagy hézag, változatlan hely);
      (4) egy hosszú, véletlen (de rögzített magú, tehát megismételhető) műveletsor,
-         aminek az eredményét egy egyszerű tömb-modellel vetjük össze — ugyanazzal a
+         aminek az eredményét egy egyszerű tömb-modellel vetjük össze - ugyanazzal a
          szándékkal („X után", „Y előtt"), sorszámok nélkül.
 
    A memóriamodell az én művem, tehát tévedhet: ugyanez a műveletsor valódi FerretDB-n
@@ -66,12 +66,12 @@ test("a lista végére a szélső + GAP, az elejére a szélső − GAP (a 0 és
     assert.strictEqual(orderBetween(null, 0), -GAP);
 });
 
-test("két szomszéd közé a felezőpont — egész számon", () => {
+test("két szomszéd közé a felezőpont - egész számon", () => {
     assert.strictEqual(orderBetween(GAP, 2 * GAP), GAP + GAP / 2);
     assert.strictEqual(orderBetween(10, 13), 11);
 });
 
-test("ha nincs köztük egész (szomszédos értékek, holtverseny), NINCS hely — újra kell osztani", () => {
+test("ha nincs köztük egész (szomszédos értékek, holtverseny), NINCS hely - újra kell osztani", () => {
     assert.strictEqual(orderBetween(10, 11), null);
     assert.strictEqual(orderBetween(10, 10), null);
 });
@@ -142,7 +142,7 @@ test("a sorrend-megtartó írási sorrend MINDEN félbeszakadási pontban rendez
     const random = seeded(20261002);
     for (let round = 0; round < 400; round++) {
         const count = 1 + Math.floor(random() * 12);
-        // Kiinduló értékek a kulcs szerint rendezve — holtversennyel is (régi adat).
+        // Kiinduló értékek a kulcs szerint rendezve - holtversennyel is (régi adat).
         const starts = Array.from({length: count}, () => Math.floor(random() * 40) - 20).sort((a, b) => a - b);
         const rows = items(starts);
         // Szigorúan növekvő célértékek, a kiindulókkal összevissza keveredve.
@@ -169,7 +169,7 @@ const placeNew = async (Model, placement) => {
     return orderForSlot(Model, USER, slot, null, seqReserve());
 };
 
-test("„X után”: közvetlenül X mögé — a jobb szomszédot a szerver keresi meg", async () => {
+test("„X után”: közvetlenül X mögé - a jobb szomszédot a szerver keresi meg", async () => {
     const Model = memoryModel(items([GAP, 2 * GAP, 3 * GAP]));
 
     const slot = await resolveSlot(Model, USER, {after: id(1), before: null});
@@ -178,7 +178,7 @@ test("„X után”: közvetlenül X mögé — a jobb szomszédot a szerver ker
     assert.strictEqual(await orderForSlot(Model, USER, slot, null, seqReserve()), GAP + GAP / 2);
 });
 
-test("„Y előtt”: közvetlenül Y elé — a bal szomszédot a szerver keresi meg", async () => {
+test("„Y előtt”: közvetlenül Y elé - a bal szomszédot a szerver keresi meg", async () => {
     const Model = memoryModel(items([GAP, 2 * GAP, 3 * GAP]));
 
     const slot = await resolveSlot(Model, USER, {after: null, before: id(3)});
@@ -193,7 +193,7 @@ test("az első elé és az utolsó mögé: a lista széle ± GAP", async () => {
     assert.strictEqual(await placeNew(Model, {after: id(2), before: null}), 3 * GAP);
 });
 
-test("ha mindkét szomszéd adott, az „after” dönt — a „before”-t el sem olvassuk", async () => {
+test("ha mindkét szomszéd adott, az „after” dönt - a „before”-t el sem olvassuk", async () => {
     /* Az elavult nézetben a kettő már nem feltétlenül szomszéd: a szerver a valódi
        szomszédot keresi meg, így holtverseny sem keletkezik. */
     const Model = memoryModel(items([GAP, 2 * GAP, 3 * GAP]));
@@ -219,7 +219,7 @@ test("csak eltűnt „after”: a lista VÉGÉRE (a szándék „X után” volt
     assert.deepStrictEqual([String(slot.left._id), slot.right], [id(2), null]);
 });
 
-test("csak eltűnt „before”, vagy semmi: a lista ELEJÉRE — üres listában GAP", async () => {
+test("csak eltűnt „before”, vagy semmi: a lista ELEJÉRE - üres listában GAP", async () => {
     const Model = memoryModel(items([GAP, 2 * GAP]));
     const stale = await resolveSlot(Model, USER, {after: null, before: id(99)});
     const none = await resolveSlot(Model, USER, {after: null, before: null});
@@ -229,7 +229,7 @@ test("csak eltűnt „before”, vagy semmi: a lista ELEJÉRE — üres listába
     assert.strictEqual(await placeNew(memoryModel(), {after: null, before: null}), GAP);
 });
 
-test("IDEGEN horgony olyan, mintha nem létezne — egy más elemének helye nem szivárog", async () => {
+test("IDEGEN horgony olyan, mintha nem létezne - egy más elemének helye nem szivárog", async () => {
     const Model = memoryModel([...items([GAP, 2 * GAP]), ...items([GAP + 7], OTHER, 50)]);
 
     const slot = await resolveSlot(Model, USER, {after: id(51), before: null});
@@ -271,7 +271,7 @@ test("a mozgatott elem kimarad a saját szomszédai közül", async () => {
     assert.strictEqual(String(slot.right._id), id(3), "a mozgatott (2) nem lehet a saját szomszédja");
 });
 
-test("ha az elem MÁR ott áll, a hely változatlan — nincs írás", async () => {
+test("ha az elem MÁR ott áll, a hely változatlan - nincs írás", async () => {
     const Model = memoryModel(items([GAP, 2 * GAP, 3 * GAP]));
     const moving = Model.state[1];
 
@@ -292,10 +292,10 @@ test("a közös út NEM rendez az adatbázisban (a FerretDB-n a rendezett lekér
     assert.deepStrictEqual(Model.queries.filter((query) => query.sort), []);
 });
 
-test("a lista VÉGÉRE: egy ablak és egy „van-e túl?” kérdés — nem duplázza az ablakot a határig", async () => {
+test("a lista VÉGÉRE: egy ablak és egy „van-e túl?” kérdés - nem duplázza az ablakot a határig", async () => {
     /* Az utolsó elem mögött nincs szomszéd: a „van-e túl?” kérdés (üres eredménynél
        mérve 5 ms) ezt egy lépésben kimondja. Nélküle az ablak ~37-szer duplázódna a
-       ±2^52 határig — helyes eredménnyel, de 50 000 elemnél ~egy másodperc pluszban. */
+       ±2^52 határig - helyes eredménnyel, de 50 000 elemnél ~egy másodperc pluszban. */
     const Model = memoryModel(items(Array.from({length: 20}, (unused, index) => (index + 1) * GAP)));
 
     await resolveSlot(Model, USER, {after: id(20), before: null});
@@ -304,9 +304,9 @@ test("a lista VÉGÉRE: egy ablak és egy „van-e túl?” kérdés — nem dup
 });
 
 test("ha a MOZGATOTT elem áll a szomszéd helyén, egyetlen (széles) ablak elég", async () => {
-    /* A mozgatott elem a saját szomszédai közül kimarad — ha épp a horgony mögött áll, egy
+    /* A mozgatott elem a saját szomszédai közül kimarad - ha épp a horgony mögött áll, egy
        keskeny ablak üresnek látszana, és a drága „van-e túl?” kérdés jönne (mérve: 50 000
-       elemnél 82–119 ms). A széles első ablak ugyanannyiba kerül, és átlát rajta. */
+       elemnél 82-119 ms). A széles első ablak ugyanannyiba kerül, és átlát rajta. */
     const Model = memoryModel(items([GAP, 2 * GAP, 3 * GAP]));
     const moving = Model.state[1];
 
@@ -380,7 +380,7 @@ test("FÉLBESZAKADT újraosztás után is rendezett a lista (minden lehetséges 
 
 // (4) VÉLETLEN MŰVELETSOR, TÖMB-MODELLEL ÖSSZEVETVE -----------------------------------
 
-/* A SZÁNDÉK egy sima tömbön, sorszámok nélkül — ugyanaz a szabály, mint a resolveSlot-é. */
+/* A SZÁNDÉK egy sima tömbön, sorszámok nélkül - ugyanaz a szabály, mint a resolveSlot-é. */
 function referencePlace(list, itemId, {after, before}) {
     const others = list.filter((current) => current !== itemId);
     let index;
@@ -395,7 +395,7 @@ function referencePlace(list, itemId, {after, before}) {
 test("hosszú véletlen műveletsor: a lista MINDEN lépés után a szándék szerinti sorrendben áll", async () => {
     const random = seeded(4242);
     const pick = (array) => array[Math.floor(random() * array.length)];
-    // A másik felhasználó elemei ugyanabban a sorszám-tartományban — nem keveredhetnek bele.
+    // A másik felhasználó elemei ugyanabban a sorszám-tartományban - nem keveredhetnek bele.
     const Model = memoryModel(items(Array.from({length: 20}, (unused, index) => (index + 1) * GAP), OTHER, 5000));
     let reference = [];
     const gone = [];
@@ -414,13 +414,13 @@ test("hosszú véletlen műveletsor: a lista MINDEN lépés után a szándék sz
             Model.state.push({_id: newId, user: USER, order: await placeNew(Model, placement)});
             reference = referencePlace(reference, newId, placement);
         } else if (roll < 0.45) {
-            // Létrehozás UGYANODA (a 2. elem elé) — ez fogyasztja el a helyet, újraosztást kényszerít.
+            // Létrehozás UGYANODA (a 2. elem elé) - ez fogyasztja el a helyet, újraosztást kényszerít.
             const placement = {after: reference[0], before: reference[1]};
             const newId = id(next++);
             Model.state.push({_id: newId, user: USER, order: await placeNew(Model, placement)});
             reference = referencePlace(reference, newId, placement);
         } else if (roll < 0.65) {
-            // Húzás: csak a célkártya — lefelé „utána", felfelé „elé" (szűrt nézetben is így).
+            // Húzás: csak a célkártya - lefelé „utána", felfelé „elé" (szűrt nézetben is így).
             const moving = pick(reference), target = pick(reference);
             if (moving === target) continue;
             const placement = reference.indexOf(moving) < reference.indexOf(target)
@@ -458,7 +458,7 @@ test("hosszú véletlen műveletsor: a lista MINDEN lépés után a szándék sz
 });
 
 /* Egy elem áthelyezése úgy, ahogy az írás-segéd teszi (itemWrite.js writeItem): a hely,
-   és ha nem változatlan, az új érték — a mozgatott elemet a saját ablakából kihagyva. */
+   és ha nem változatlan, az új érték - a mozgatott elemet a saját ablakából kihagyva. */
 async function move(Model, itemId, placement, reserve = seqReserve()) {
     const moving = Model.state.find((item) => item._id === itemId);
     const slot = await resolveSlot(Model, USER, placement, moving);

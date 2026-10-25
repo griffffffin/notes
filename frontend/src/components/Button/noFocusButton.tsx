@@ -11,7 +11,7 @@ type NoFocusButtonProps = {
     /* Opcionális, mert a navbar és a jelszó-mezők gombjai NEM adnak színt: náluk
        a látható tartalom egy ikon vagy egy kép, ami a saját osztályában viszi a
        színt. Ilyenkor a lenti "text-" + color a nem létező "text-undefined"
-       osztályt adja — hatástalan, de innen tudni, hogy nem elfelejtett prop. */
+       osztályt adja - hatástalan, de innen tudni, hogy nem elfelejtett prop. */
     color?: TodoColor;
     /* Nem `string`: a hívók zöme ikont vagy <img>-et ad át. A ReactNode az a
        típus, ami MINDENT lefed, amit a React ki tud rajzolni (elem, szöveg,

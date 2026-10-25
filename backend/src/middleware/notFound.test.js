@@ -2,7 +2,7 @@
 
    1) VISELKEDÉS: az illeszkedés nélküli kérés szűkszavú, metódus-független 404-et
       kap, ami NEM tükrözi vissza a kért utat (a visszatükrözés a szivárgás, amit a
-      kapu kivált — l. notFound.js). Ez a "ne segíts a támadónak" elv állítása:
+      kapu kivált - l. notFound.js). Ez a "ne segíts a támadónak" elv állítása:
       külön kimondjuk, hogy a kért út NINCS benne a válaszban, mert épp ez különül
       el az Express beépített `Cannot POST /...` alakjától.
 
@@ -43,14 +43,14 @@ test("az illeszkedés nélküli kérés 404-et kap, szűkszavú üzenettel", asy
 
 test("a válasz NEM tükrözi vissza a kért utat (nincs keret-ujjlenyomat)", async () => {
     /* Ez a kapu LÉTOKA: az Express beépített 404-e `Cannot POST /titkos-utvonal`-t
-       adna, benne a metódussal és az úttal. A miénk fix szöveg — a kért útnak
+       adna, benne a metódussal és az úttal. A miénk fix szöveg - a kért útnak
        (és a metódusnévnek) nyoma sem lehet a válaszban. */
     const secretPath = "/titkos-belso-utvonal-42";
     const answer = await request(appWithNotFound()).post(secretPath);
     assert.ok(!answer.text.includes(secretPath),
-        `A 404 visszatükrözte a kért utat (${secretPath}) — épp ezt a szivárgást kellene kiváltania.`);
+        `A 404 visszatükrözte a kért utat (${secretPath}) - épp ezt a szivárgást kellene kiváltania.`);
     assert.ok(!/cannot\s+post/i.test(answer.text),
-        "A válasz az Express beépített 'Cannot POST' alakját adta — a kapu nem ült a helyére.");
+        "A válasz az Express beépített 'Cannot POST' alakját adta - a kapu nem ült a helyére.");
 });
 
 test("a 404 metódus-független (GET és DELETE ugyanazt kapja)", async () => {
@@ -68,7 +68,7 @@ test("az app.js-ben a route-ok UTÁN és a hibakezelő ELŐTT áll", () => {
         const index = source.findIndex((line) => pattern.test(line));
         assert.ok(index >= 0,
             `Nem találom az app.js-ben ezt a sort: ${what}. Ha az alakja megváltozott, ` +
-            "ezt a tesztet is vezesd át — enélkül a sorrendet SEMMI nem őrzi.");
+            "ezt a tesztet is vezesd át - enélkül a sorrendet SEMMI nem őrzi.");
         return index;
     };
 

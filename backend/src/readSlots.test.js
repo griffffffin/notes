@@ -1,4 +1,4 @@
-/* A KÖZÖS OLVASÁSI HELYEK tesztjei (readSlots.js) — plafon, FIFO-sorrend, átadás, és a hely
+/* A KÖZÖS OLVASÁSI HELYEK tesztjei (readSlots.js) - plafon, FIFO-sorrend, átadás, és a hely
    elengedése hibánál is. */
 const test = require("node:test");
 const assert = require("node:assert");
@@ -11,7 +11,7 @@ const deferred = () => {
 };
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
-test("egyszerre legfeljebb `max` feladat fut — a többi vár", async () => {
+test("egyszerre legfeljebb `max` feladat fut - a többi vár", async () => {
     const run = createSlots(2);
     const gates = [deferred(), deferred(), deferred()];
     const started = [];
@@ -28,7 +28,7 @@ test("egyszerre legfeljebb `max` feladat fut — a többi vár", async () => {
     assert.deepStrictEqual(run.state(), {active: 0, waiting: 0});
 });
 
-test("FIFO, átadással: a felszabaduló helyet a sor ELSŐ várakozója kapja — a pont akkor érkező friss kérés nem csúszik be mellé", async () => {
+test("FIFO, átadással: a felszabaduló helyet a sor ELSŐ várakozója kapja - a pont akkor érkező friss kérés nem csúszik be mellé", async () => {
     const run = createSlots(1);
     const first = deferred(), second = deferred();
     const started = [];
@@ -36,7 +36,7 @@ test("FIFO, átadással: a felszabaduló helyet a sor ELSŐ várakozója kapja �
     const waiting = run(() => { started.push("várakozó"); return second.promise; });
     /* A friss kérés PONT a hely felszabadulásakor érkezik: az első futás lezárultára fűzve. Ha a
        hely előbb „szabad" lenne (active--), és a várakozó csak utána ébredne, ez a kérés szabad
-       helyet találna, és a várakozóval EGYÜTT futna — a plafon fölött. */
+       helyet találna, és a várakozóval EGYÜTT futna - a plafon fölött. */
     const latecomer = running.then(() => run(async () => { started.push("új"); }));
     await tick();
     first.resolve();

@@ -5,7 +5,7 @@ import {restrictToList} from "./restrictToList";
 /* A módosító a dnd-kit-től a húzás TELJES állapotát kapja meg (kilenc mező),
    ebből a restrictToList hármat használ. A típus SZÁRMAZTATOTT (`Parameters<
    Modifier>[0]`), nem egy kézzel átmásolt alak: ha a könyvtár egyszer átszabja a
-   módosítók bemenetét, ez a teszt is elhasal — nem csak az éles kód. A segéd a
+   módosítók bemenetét, ez a teszt is elhasal - nem csak az éles kód. A segéd a
    nem használt mezőket üresen tölti ki, hogy a HÍVÁS alakja ugyanaz legyen, mint
    élesben; korábban a teszt három mezőt adott át kilenc helyett, és ez a
    különbség sehol nem látszott. */
@@ -27,7 +27,7 @@ describe("restrictToList (húzás listára korlátozása)", () => {
     /* A húzott kártya téglalapja és a konténeré, minden teszthez ugyanaz.
 
        A dnd-kit `ClientRect`-je MIND A HAT mezőt megköveteli (top, bottom, left,
-       right, width, height) — a valódi rect is mind a hatot hozza, hiszen egy
+       right, width, height) - a valódi rect is mind a hatot hozza, hiszen egy
        kirajzolt elemből származik. A fixtúra korábban csak négyet adott meg, és
        ez a hiányosság nem volt látható: ha a modifier egyszer a `width`-hez
        nyúlna, `undefined`-dal számolna, és NaN-t adna vissza minden hibajelzés
@@ -38,7 +38,7 @@ describe("restrictToList (húzás listára korlátozása)", () => {
     const containerNodeRect = {top: 0, left: 0, width: 500, height: 1000, right: 500, bottom: 1000};
 
     /* A `Transform` NÉGY mezős: az eltolás mellett a nagyítást is viszi. A húzás
-       nálunk nem nagyít, ezért a skála mindenütt 1 — de kimondva, mert a 0 (amit
+       nálunk nem nagyít, ezért a skála mindenütt 1 - de kimondva, mert a 0 (amit
        egy hiányzó mező sugallna) összelapítaná az elemet. */
     const noScale = {scaleX: 1, scaleY: 1};
 

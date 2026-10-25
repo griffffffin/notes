@@ -1,17 +1,17 @@
-/* AZ API GYÖKERE — egy helyen kiolvasva, ELLENŐRIZVE.
+/* AZ API GYÖKERE - egy helyen kiolvasva, ELLENŐRIZVE.
 
    Minden szerverhívás URL-je ezzel a szöveggel kezdődik (contexts/auth.tsx). Eddig
-   két helyen állt `import.meta.env.VITE_BACKEND`-ként, ellenőrzés nélkül — és ez a
+   két helyen állt `import.meta.env.VITE_BACKEND`-ként, ellenőrzés nélkül - és ez a
    projekt tiltólistás hibaosztálya volt, csak a kérés MÁSIK végén, mint a
    válasz-sémáké (types/api.ts):
 
      - Ha az env-fájl hiányzik vagy a kulcs nincs benne, az érték `undefined`, a
        kérés címe pedig szó szerint "undefined/to-dos" lesz. Semmi nem hibázik: a
        böngésző elküldi, a szerver 404-gyel válaszol, a felületen üres lista vagy
-       pörgő betöltő marad. A `vite-env.d.ts` típusa ezt NEM fogja meg — az a
+       pörgő betöltő marad. A `vite-env.d.ts` típusa ezt NEM fogja meg - az a
        fordítónak szól, az env-fájl viszont futásidőben (buildkor) hiányzik.
      - Ha valaki elgépeli a KULCS nevét, azt viszont már a fordító megfogja
-       (l. vite-env.d.ts, `strictImportMetaEnv`) — az a másik fél védelem.
+       (l. vite-env.d.ts, `strictImportMetaEnv`) - az a másik fél védelem.
 
    MIÉRT A BETÖLTÉSKOR DOBUNK, és nem az első kérésnél? Mert ez nem futásidejű
    hiba, hanem KONFIGURÁCIÓS: a rosszul buildelt vagy rosszul telepített app EGYIK

@@ -16,7 +16,7 @@ import {giveDraftKey} from "../test/draftKey";
 
 /* A `satisfies Todo` a fixtúrát a VALÓDI szerződéshez méri: pontosan a hálózatra
    szánt mezők vannak jelen, ahogy a szerver küldi. A `user` és az időbélyegek
-   SZÁNDÉKOSAN nincsenek itt — a válasz whitelistje (backend models/todos.js
+   SZÁNDÉKOSAN nincsenek itt - a válasz whitelistje (backend models/todos.js
    toJSON) nem adja ki őket, a /to-dos/id (readById.js) is csak ezt a szűkített
    alakot adja. A fixtúra és a séma együtt mozog: ha valamelyik elcsúszik, a
    `satisfies` vagy a futásidejű séma-ellenőrzés hangosan jelez. */
@@ -28,7 +28,7 @@ const TODO = {
 /* Állandó handleAxios: az App effektje az azonosságára függ, egy rendernként
    újragyártott függvény végtelen újratöltő ciklust okozna. A valódi
    auth-context is SZÁNDÉKOSAN stabilan tartja (a tokent refből olvassa), ezért
-   a mock ebben hű a valósághoz — a közös pótlék (test/mockAuth.ts) egyszer
+   a mock ebben hű a valósághoz - a közös pótlék (test/mockAuth.ts) egyszer
    építi fel a contextet, és a fordító a VALÓDI Auth alakjához méri. */
 const {auth, handleAxios} = await vi.hoisted(async () => {
     const {mockAuth} = await import("../test/mockAuth");
@@ -63,7 +63,7 @@ beforeEach(() => {
     /* A szerkesztő CSAK piszkozat-kulccsal nyílik meg (l. draftKeySession.ts,
        useDraftKeyGate): kulcs nélkül a mentetlen munkának nem lenne helyi
        másolata, tehát meg sem írható. Élesben a bejelentkezés szerzi meg; itt a
-       mockolt auth miatt kézzel adjuk oda — l. test/draftKey.ts. */
+       mockolt auth miatt kézzel adjuk oda - l. test/draftKey.ts. */
     giveDraftKey();
     handleAxios.mockReset();
 });
@@ -79,17 +79,17 @@ const renderApp = () => render(
 // A kategóriák a navbar legördülőjében a szűrt nézetre mutató linkként jelennek meg.
 const categoryLink = (name: string) => screen.queryByRole("link", {name});
 
-/* VERSENYHELYZET a kategórialista lekérésében — az app.tsx sorszám-őre.
+/* VERSENYHELYZET a kategórialista lekérésében - az app.tsx sorszám-őre.
    Ez a lekérés ÖT helyről indulhat (a mount-effekt, a to-do törlése, és a
    szerkesztő három mentési útja), ezért NINCS egyetlen effekt-cleanup, amire a
-   többi betöltőnél használt `active` zászlót fel lehetne fűzni — helyette
+   többi betöltőnél használt `active` zászlót fel lehetne fűzni - helyette
    sorszám dönti el, melyik válasz írhat.
 
    A hiba, amit megelőz: mentesz egy to-dót ÚJ kategóriával (a mentés utáni
    lekérés válasza már tartalmazza), de a lassabb, még a megnyitáskor indult
-   lekérés válasza fut be utána a RÉGI listával — az új kategória némán eltűnik
+   lekérés válasza fut be utána a RÉGI listával - az új kategória némán eltűnik
    a legördülőből, és a következő lekérésig nincs is ott. */
-describe("App — versenyhelyzet a kategórialista lekérésében", () => {
+describe("App - versenyhelyzet a kategórialista lekérésében", () => {
     it("a korábbi lekérés KÉSVE érkező válasza nem írja felül a friss kategóriákat", async () => {
         /* A kategória-lekérések callbackjeit gyűjtjük; a többi végpont automatikus.
            A típus kimondja, MIT fog kapni ez a visszahívás: a kategórialistát,
@@ -113,7 +113,7 @@ describe("App — versenyhelyzet a kategórialista lekérésében", () => {
         await waitFor(() => expect(screen.getByPlaceholderText("Cím")).toHaveValue("Bevásárlás"));
 
         /* Mentés: a to-do ÚJ kategóriát kap. A sikeres mentés hívja a
-           handleCategoryChange-t — ez a MÁSODIK lekérés, miközben az első még fut. */
+           handleCategoryChange-t - ez a MÁSODIK lekérés, miközben az első még fut. */
         await userEvent.clear(screen.getByPlaceholderText("Kategória"));
         await userEvent.type(screen.getByPlaceholderText("Kategória"), "munka");
         await userEvent.click(screen.getByRole("button", {name: "Mentés"}));
@@ -136,13 +136,13 @@ describe("App — versenyhelyzet a kategórialista lekérésében", () => {
     });
 });
 
-/* A KATEGÓRIA-LEKÉRÉS HIBÁJA — a bekötés (2026-08-19).
+/* A KATEGÓRIA-LEKÉRÉS HIBÁJA - a bekötés (2026-08-19).
 
    A navbar tesztje a MEGJELENÍTÉST méri (kapott hibajelzővel), ez pedig azt,
    hogy az App a lekérés hibáját tényleg továbbadja. Ez a kötés egyetlen sor,
    amit egy refaktor némán kivehet: a legördülő attól még megjelenne, csak
-   üresen — vagyis azt állítaná, hogy nincs egyetlen kategóriád sem. */
-describe("App — a kategóriák betöltése elbukott", () => {
+   üresen - vagyis azt állítaná, hogy nincs egyetlen kategóriád sem. */
+describe("App - a kategóriák betöltése elbukott", () => {
     const MESSAGE = "A kategóriák betöltése sikertelen.";
 
     it("a legördülőben megjelenik a hibajelzés", async () => {
@@ -178,7 +178,7 @@ describe("App — a kategóriák betöltése elbukott", () => {
    úgyis elnyeli a navigációt), de a KIJELENTKEZÉSRŐL a navbar nem tudott.
 
    A rés nem elméleti, és nem is a szélső eset. A kijelentkezés-karika 300 ms után
-   gyullad ki, és amíg nincs ott, a teljes navbar látszik — egy egészséges mentés
+   gyullad ki, és amíg nincs ott, a teljes navbar látszik - egy egészséges mentés
    viszont századmásodpercek alatt lefut, tehát a TIPIKUS kijelentkezésnél a karika
    meg sem jelenik. Vagyis a felhasználó végig egy olyan navbart lát, aminek a
    linkjei kézzel hívogatnak, holott a lap pillanatokon belül eltűnik alóluk.
@@ -186,14 +186,14 @@ describe("App — a kategóriák betöltése elbukott", () => {
    A TESZT NEM IDŐZÍTÉSRE ÉPÜL. Nem a 300 ms-os ablakot próbálja eltalálni (az
    flaky volna), hanem közvetlenül azt az ÁLLAPOTOT állítja elő, ami abban a
    résben fennáll: fut a kijelentkezés, a karika még nem gyulladt ki. */
-describe("App — a navbar linkjei kijelentkezés közben", () => {
+describe("App - a navbar linkjei kijelentkezés közben", () => {
     beforeEach(() => {
         handleAxios.mockImplementation((url, data, then) => {
             then(axiosResponse(url === "/to-dos/categories" ? ["otthon"] : []));
         });
     });
     /* A mockolt context objektumát a tesztek MUTÁLJÁK, mert a modul-szintű mock
-       ugyanazt a példányt adja minden renderben. Ezért kötelező visszaállítani —
+       ugyanazt a példányt adja minden renderben. Ezért kötelező visszaállítani -
        különben a következő teszt egy félig kijelentkezett appot kapna. */
     afterEach(() => { auth.isLoggingOut = false; });
 
@@ -203,13 +203,13 @@ describe("App — a navbar linkjei kijelentkezés közben", () => {
         renderApp();
 
         expect(screen.getByRole("navigation"),
-            "kijelentkezés közben a linkek nem visznek sehova — a kéz-kurzor mást ígér")
+            "kijelentkezés közben a linkek nem visznek sehova - a kéz-kurzor mást ígér")
             .toHaveClass("navbar-blocked");
     });
 
     it("kijelentkezés NÉLKÜL a linkek megtartják a kéz-kurzort (kontroll)", () => {
         /* A párja az előzőnek. Enélkül a fenti teszt akkor is zöld volna, ha az
-           osztály MINDIG felkerülne — a kurzor pedig sosem mutatná, hogy a link
+           osztály MINDIG felkerülne - a kurzor pedig sosem mutatná, hogy a link
            visz valahova. */
         renderApp();
 
@@ -220,14 +220,14 @@ describe("App — a navbar linkjei kijelentkezés közben", () => {
 /* AZ E2EE ZÁROLT-MUNKAMENET KAPUJA (F1b-2b).
 
    Reload után a /me visszaadja a munkamenetet és a beiratkozást, de a mesterkulcs a
-   memóriából eltűnt (masterKeySession.ts) — a süti szerint belépve vagyunk, a tartalom
+   memóriából eltűnt (masterKeySession.ts) - a süti szerint belépve vagyunk, a tartalom
    mégsem fejthető vissza. A kapu ilyenkor a feloldó képernyőt rendereli a Routes helyett.
 
    HÁROM ÁLLAPOT, ÉS KÉT KONTROLL A KAPU-FELTÉTELRE. A feltétel
    `enrollment !== undefined && !hasMasterKey`: az első teszt a zárolt esetet állítja, a
-   másik kettő pontosan a feltétel két fele ellen véd — ha bármelyiket kivennénk, a hozzá
+   másik kettő pontosan a feltétel két fele ellen véd - ha bármelyiket kivennénk, a hozzá
    tartozó kontroll bukna. */
-describe("App — az E2EE zárolt munkamenet kapuja", () => {
+describe("App - az E2EE zárolt munkamenet kapuja", () => {
     // A beiratkozás alakja a valódi Enrollment-hez mérve.
     const ENROLLMENT = {
         wrappedMk: "e2ee1.aaaa.bbbb",

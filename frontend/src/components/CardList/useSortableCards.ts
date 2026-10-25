@@ -12,12 +12,12 @@ import {dropPlacement} from "./placement";
 /* Ujjal ennyit kell a kártyán tartani, mire a húzás elindul. Ez választja szét a
    GÖRGETÉST a húzástól: enélkül minden felfelé simítás megfogná a kártyát. A
    tolerancia pár pixel elmozdulást enged (ujj sosem áll teljesen). 300 ms: az
-   Android hosszú-nyomása 500 ms, de az lomha — a kártya megfogása közvetlen
+   Android hosszú-nyomása 500 ms, de az lomha - a kártya megfogása közvetlen
    mozdulat, nem menü-előhívás; 300 ms még bőven a görgetés fölött van. */
 const TOUCH_HOLD_MS = 300;
 const TOUCH_TOLERANCE_PX = 5;
 
-/* Egérrel nem kell várni — ott a MOZGÁS választ szét: 8 pixel alatt kattintás
+/* Egérrel nem kell várni - ott a MOZGÁS választ szét: 8 pixel alatt kattintás
    (megnyit), fölötte húzás. */
 const MOUSE_DRAG_START_PX = 8;
 
@@ -25,16 +25,16 @@ const MOUSE_DRAG_START_PX = 8;
    határ dönti el, melyik rendezési stratégia helyes (a SortableCardGrid-ben). */
 const SINGLE_COLUMN_QUERY = "(max-width: 575.98px)";
 
-/* Amit egy kártyától MEGKÖVETELÜNK — és pontosan csak azt. A hook nem tudja (és
+/* Amit egy kártyától MEGKÖVETELÜNK - és pontosan csak azt. A hook nem tudja (és
    nem is akarja tudni), hogy to-dót vagy idézetet rendezünk: neki egyetlen dolog kell,
-   az azonosító — a húzáshoz és a kért helyhez is (a sorszámot a szerver számolja, l.
+   az azonosító - a húzáshoz és a kért helyhez is (a sorszámot a szerver számolja, l.
    placement.ts). A `T extends SortableCard` ezt mondja ki: bármi jöhet, ami legalább
-   ennyit tud, és a hívó a SAJÁT teljes típusát kapja vissza a `cards`-ban — nem egy
+   ennyit tud, és a hívó a SAJÁT teljes típusát kapja vissza a `cards`-ban - nem egy
    megcsonkított alakot. */
 export type SortableCard = {_id: Id};
 
 type SortableCardsOptions<T> = {
-    // A lista LEKÉRÉSÉNEK végpontja (nem a böngésző címe) — l. endpoints.ts.
+    // A lista LEKÉRÉSÉNEK végpontja (nem a böngésző címe) - l. endpoints.ts.
     url: Endpoint;
     /* A szűrő szekció-specifikus (kategória, szín, szerző, keresőkifejezés), ezért a
        hívó adja. MEMOIZÁLVA kell érkeznie: egy rendernként újragyártott
@@ -42,26 +42,26 @@ type SortableCardsOptions<T> = {
     filter?: Record<string, unknown> | null | undefined;
     reorderUrl: Endpoint;
     handleAxios: HandleAxios;
-    /* A VÁLASZ ELLENŐRZŐJE — a hívótól, mert csak ő tudja, MILYEN kártyát kért.
+    /* A VÁLASZ ELLENŐRZŐJE - a hívótól, mert csak ő tudja, MILYEN kártyát kért.
        A hook szándékosan nem ismeri a `T`-t (to-dót és idézetet is listáz), egy
        ismeretlen alakot pedig nem lehet ellenőrizni: aki a típust megadja, annak
-       kell a hozzá tartozó sémát is adnia. Enélkül a `T` puszta ígéret maradna —
+       kell a hozzá tartozó sémát is adnia. Enélkül a `T` puszta ígéret maradna -
        pontosan az, amit ezzel az átállással megszüntettünk (l. types/api.ts).
 
        MODUL SZINTŰ KONSTANS kell ide (todoListSchema, quoteListSchema), nem a
        renderben összerakott `v.array(...)`: a séma a betöltő effekt függősége,
-       és egy rendernként újragyártott objektum végtelen ciklusba vinné —
+       és egy rendernként újragyártott objektum végtelen ciklusba vinné -
        ugyanaz a kényszer, mint a `filter`-nél. */
     schema: Validator<T[]>;
 };
 
-/* Egy húzással átrendezhető kártyalista LOGIKÁJA — szekciótól független. A
+/* Egy húzással átrendezhető kártyalista LOGIKÁJA - szekciótól független. A
    to-do és az idézet lista ugyanezt a betöltés+húzás gépezetet használja; csak a
    végpont (`url`, `reorderUrl`), a `filter` és a kártya TARTALMA tér el (az
    utóbbi a SortableCardGrid render-propja).
 
    A kártyák azonosítója egységesen a MongoDB `_id` (mindkét szekcióban az), a
-   sorrend pedig az, ahogy a szerver a listát adja — (order, _id) szerint. */
+   sorrend pedig az, ahogy a szerver a listát adja - (order, _id) szerint. */
 export function useSortableCards<T extends SortableCard>(
     {url, filter, reorderUrl, handleAxios, schema}: SortableCardsOptions<T>,
 ) {
@@ -75,7 +75,7 @@ export function useSortableCards<T extends SortableCard>(
        CardListView emptyRedirect). */
     const [loadFailed, setLoadFailed] = useState(false);
     /* ÚJRAPRÓBÁLKOZÁS-SZÁMLÁLÓ. A betöltő effekt függőségei közt szerepel, tehát a
-       léptetése újra lefuttatja a lekérést — anélkül, hogy az egész oldalt
+       léptetése újra lefuttatja a lekérést - anélkül, hogy az egész oldalt
        újratöltenénk (az minden állapotot elvesztene: nyitott legördülők, görgetés,
        a szerkesztőben beírt szöveg). A `reload` a nézetnek szól: a hibajelzés
        „Újra" gombja hívja. */
@@ -84,7 +84,7 @@ export function useSortableCards<T extends SortableCard>(
 
     /* Versenyhelyzet ellen. Ez az effekt egy betöltésen belül többször is
        elindulhat (a törlés utáni navigáció két lekérést indít), és két
-       párhuzamos válasz fordított sorrendben is visszaérhet — ilyenkor egy RÉGI
+       párhuzamos válasz fordított sorrendben is visszaérhet - ilyenkor egy RÉGI
        válasz felülírná a frisset (éles buildben ez ragasztotta bent a törölt
        elem "szellemét"). A guard: minden lefutás saját `active` jelzőt kap, a
        cleanup false-ra állítja; csak a LEGUTÓBBI kérés írhat. */
@@ -93,7 +93,7 @@ export function useSortableCards<T extends SortableCard>(
         setLoadFailed(false);
         setIsLoading(true);
         handleAxios(url, filter ?? {}, (response) => {
-            /* A séma a hívóé, a `T` is az övé — a kettő ugyanonnan jön, tehát a
+            /* A séma a hívóé, a `T` is az övé - a kettő ugyanonnan jön, tehát a
                `cards` most már ELLENŐRZÖTT adatot tart, nem ígéretet. A bukó
                ellenőrzés dob, és a lenti hibaágon köt ki, mint egy időtúllépés. */
             const loaded = parseResponse(schema, response.data, url);
@@ -101,13 +101,13 @@ export function useSortableCards<T extends SortableCard>(
         }, (error) => {
             if (!active) return;
             logRequestError(error);
-            /* A pörgő karika azt ígéri, MINDJÁRT jön az adat — hiba után tehát
+            /* A pörgő karika azt ígéri, MINDJÁRT jön az adat - hiba után tehát
                nem várakoztatunk tovább. De üres listát sem mutatunk: az azt
                ÁLLÍTANÁ, hogy nincs egyetlen elem sem. A `loadFailed` a kettő
                közti különbség; a nézet ebből tud a hiányzó adatról szólni.
 
                Mindegy, MIÉRT bukott: hálózati hiba, időtúllépés vagy elcsúszott
-               szerződés (séma-bukás) — a felhasználó számára ugyanaz a tény, hogy
+               szerződés (séma-bukás) - a felhasználó számára ugyanaz a tény, hogy
                most nem tudjuk megmutatni a listát. A szerződés-hiba külön útja a
                szerver naplója felé megy (contractFault.ts), nem a képernyőre. */
             setLoadFailed(true);
@@ -140,7 +140,7 @@ export function useSortableCards<T extends SortableCard>(
 
     /* Volt-e húzás a mostani lenyomás óta? Enélkül nem tudnánk különbséget tenni
        a húzást lezáró kattintás (elnyelendő) és a szándékos kattintás
-       (átengedendő) között — a kettő ugyanúgy néz ki. Ref, mert a változása nem
+       (átengedendő) között - a kettő ugyanúgy néz ki. Ref, mert a változása nem
        járhat újrarajzolással. */
     const draggedSincePress = useRef(false);
 
@@ -159,13 +159,13 @@ export function useSortableCards<T extends SortableCard>(
 
        A DOKUMENTUMON és a felépüléskor felkötve: a dnd-kit is tesz fel egy
        dokumentum-szintű, capture-fázisú click-kezelőt, ami stopPropagation-t hív
-       — onnantól az esemény el sem jut egy rács-szintű kezelőig. Azonos elemen a
+       - onnantól az esemény el sem jut egy rács-szintű kezelőig. Azonos elemen a
        capture-kezelők a felkötés sorrendjében futnak: a dnd-kit a lenyomáskor
-       köti a magáét, mi a felépüléskor — így mi vagyunk előbb.
+       köti a magáét, mi a felépüléskor - így mi vagyunk előbb.
 
        preventDefault (nem csak stopPropagation): a dnd-kit stopPropagation-je a
        React-kezelőket (a router-navigációt) némítja, de az <a> ALAPÉRTELMEZETT
-       viselkedését nem — a böngésző emiatt teljes oldalbetöltéssel ment a linkre.
+       viselkedését nem - a böngésző emiatt teljes oldalbetöltéssel ment a linkre.
        Ezt CSAK a preventDefault állítja meg. */
     useEffect(() => {
         const swallowClickAfterDrag = (event: MouseEvent) => {
@@ -194,8 +194,8 @@ export function useSortableCards<T extends SortableCard>(
            hanem a CÉLKÁRTYÁT: lefelé húzva „utána", felfelé „elé" (placement.ts). Az
            index csak a szűretlen listán jelentene globális helyet; egy szűrt nézetben a
            lista részhalmaz. A „tedd közvetlenül e kártya mellé" viszont mindkét
-           esetben ugyanazt jelenti — a globális szomszédot a szerver keresi meg. */
-        /* A két kártya a `findIndex`-ből jön, és a -1 esetet fentebb kizártuk — a
+           esetben ugyanazt jelenti - a globális szomszédot a szerver keresi meg. */
+        /* A két kártya a `findIndex`-ből jön, és a -1 esetet fentebb kizártuk - a
            fordító viszont ezt nem tudja végigvezetni, és jól teszi: az
            `Array.prototype[i]` bármelyik indexre adhat `undefined`-ot (ritka
            tömb, közben módosított lista). A valódi vizsgálat olcsó, és ha valaha
@@ -206,7 +206,7 @@ export function useSortableCards<T extends SortableCard>(
         const previous = cards;
 
         // Optimista: azonnal a helyére ugrik. Ha a mentés megbukik, visszaállunk
-        // — a néma elcsúszás rosszabb lenne, mert csak legközelebbi töltéskor
+        // - a néma elcsúszás rosszabb lenne, mert csak legközelebbi töltéskor
         // derülne ki.
         setCards(arrayMove(cards, from, to));
 
@@ -233,7 +233,7 @@ export function useSortableCards<T extends SortableCard>(
    másolat").
 
    A behelyettesített `SortableCard` itt tetszőleges: a vezérlők EGYIKE SEM függ a
-   kártya konkrét típusától — a húzás azonosítókkal dolgozik. Egyedül a `cards`
+   kártya konkrét típusától - a húzás azonosítókkal dolgozik. Egyedül a `cards`
    függ tőle, azt pedig épp kihagyjuk, ahogy a betöltés-jelzőt is (mindkettőt
    külön propként kapja a nézet). */
 export type CardGridControls =

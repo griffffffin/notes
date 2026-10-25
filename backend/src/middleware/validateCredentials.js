@@ -2,7 +2,7 @@
 
    A tét nem formaság: a name egyenesen egy adatbázis-lekérdezésbe megy
    (Users.findOne({name: ...})). Ha nem kényszerítjük ki, hogy STRING legyen,
-   akkor egy saját kliens objektumot is küldhet — például {"$ne": null} —, amit
+   akkor egy saját kliens objektumot is küldhet - például {"$ne": null} -, amit
    a Mongoose lekérdezés-OPERÁTORKÉNT értelmezne, nem értékként. Ez a NoSQL-
    injekció: a szűrő jelentése változik meg. Bejelentkezni így sem lehetne
    (a jelszó-ellenőrzés utána jön), de a fiókok létezése kideríthető lenne,

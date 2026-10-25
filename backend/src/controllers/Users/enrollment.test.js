@@ -3,10 +3,10 @@
    Amit bizonyít: (1) a regisztráció a `wrappedMk`-t BORSOZVA tárolja (nem a nyers
    értéket), és a válasz csak a név (a kliensnek nincs szüksége az echóra); (2) a belépés
    és (3) az újratöltéskori /me a beiratkozást VISSZAADJA, a `wrappedMk`-ról a borsot
-   LESZEDVE — különben a kliens a jelszavából nem tudná kicsomagolni a mesterkulcsot.
+   LESZEDVE - különben a kliens a jelszavából nem tudná kicsomagolni a mesterkulcsot.
 
    Adatbázis nincs: a Users modellt a require.cache-ben cseréljük (a create/login/session
-   tesztek mintájára) — itt EGYSZERRE konstruktor (create) és statikus findOne/findById
+   tesztek mintájára) - itt EGYSZERRE konstruktor (create) és statikus findOne/findById
    (login, auth). A jelszó-hash valódi (argon2id), tehát a login tényleg ellenőrzi. */
 
 const test = require("node:test");
@@ -20,9 +20,9 @@ process.env.E2EE_PEPPER = process.env.E2EE_PEPPER || Buffer.alloc(32, 3).toStrin
 
 const USER_ID = "507f1f77bcf86cd799439011";
 const NAME = "e2eeuser";
-// Formailag jó, nincs a gyakori-listán, nem egyezik a névvel — átjut a regisztráción.
+// Formailag jó, nincs a gyakori-listán, nem egyezik a névvel - átjut a regisztráción.
 const PASSWORD = "Str0ngUnique9";
-// A VALÓDI frontend-kóddal gyártott beiratkozás (arany-vektor) — a szigorú validátor
+// A VALÓDI frontend-kóddal gyártott beiratkozás (arany-vektor) - a szigorú validátor
 // csak valódi alakú becsomagolt kulcsot és 16 bájtos sót enged át.
 const GOLDEN = require("../../test/goldenVector.fixture");
 const ENROLLMENT = {
@@ -69,7 +69,7 @@ test("a regisztráció BORSOZVA tárolja a wrappedMk-t, a válasz csak a név", 
 
     assert.strictEqual(response.status, 200);
     assert.deepStrictEqual(response.body, {name: NAME},
-        "a regisztráció ne echozza vissza a beiratkozást — a kliensnél már megvan");
+        "a regisztráció ne echozza vissza a beiratkozást - a kliensnél már megvan");
     assert.ok(storedDoc.wrappedMk.startsWith("pepper1."),
         "a tárolt wrappedMk-nak borsozottnak kell lennie");
     assert.notStrictEqual(storedDoc.wrappedMk, ENROLLMENT.wrappedMk,
@@ -90,7 +90,7 @@ test("a belépés visszaadja a beiratkozást, a wrappedMk-t BORSTALANÍTVA", asy
 test("a /me újratöltéskor visszaadja a beiratkozást", async () => {
     const cookie = tokenCookie(await register());
     /* Süti nélkül a kérés el se induljon: a `set("Cookie", undefined)` hibát dob, de a supertest
-       ideiglenes szervere addigra már nyitva van, és nyitva is marad — a tesztfájl sosem lépne
+       ideiglenes szervere addigra már nyitva van, és nyitva is marad - a tesztfájl sosem lépne
        ki. MÉRVE (2026-10-05, egy mutáció-próbán, ahol a regisztráció elbukott): a három teszt
        hibát jelzett, utána a fájl végtelenségig állt. Így egy elbukott regisztráció érthető
        bukás, nem lefagyás. */

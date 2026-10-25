@@ -9,19 +9,19 @@ import {dragEndEvent} from "../../../test/dndEvents";
 import {at} from "../../../test/at";
 
 /* Valódi húzást jsdom-ban nem tudunk lejátszani (nincs elrendezés). A húzás VÉGE
-   viszont egy sima függvényhívás (onDragEnd), amit a DndContext ad át — ezt
+   viszont egy sima függvényhívás (onDragEnd), amit a DndContext ad át - ezt
    kapjuk el, és hívjuk közvetlenül.
 
    A pótlék `memo`-val készül, mert a valódi DndContext típusa
-   `NamedExoticComponent` — egy nyers függvénykomponens nem áll a helyére. A
+   `NamedExoticComponent` - egy nyers függvénykomponens nem áll a helyére. A
    `vi.mock` import()-tal veszi át a modult: így az `importOriginal()` a modul
    VALÓDI típusát adja (a `...actual` szórás enélkül `unknown`-on dolgozna), és a
    pótlék propjai is a valódi szerződéshez méretnek. */
-/* A kém alakja KIMONDVA, és a gyár VISSZATÉRÉSI TÍPUSAKÉNT megadva — nem
+/* A kém alakja KIMONDVA, és a gyár VISSZATÉRÉSI TÍPUSAKÉNT megadva - nem
    `null as (…) | null` alakban. A kettő nem ugyanaz: az `as` csak ÁLLÍTJA, hogy a
    `null` ilyen típusú (a fordító elhiszi), az annotáció viszont ELLENŐRZI, hogy a
    visszaadott objektum tényleg ilyen. A `null` kezdőérték típusát így is ki kell
-   mondani (különben a fordító örökre `null`-ra szűkítené a mezőt — l. CLAUDE.md,
+   mondani (különben a fordító örökre `null`-ra szűkítené a mezőt - l. CLAUDE.md,
    "Kezdőérték ≠ típus"), csak épp ellenőrzött módon. */
 type DndSpy = {endDrag: ((event: DragEndEvent) => void) | null};
 const dnd = vi.hoisted((): DndSpy => ({endDrag: null}));
@@ -38,7 +38,7 @@ vi.mock(import("@dnd-kit/core"), async (importOriginal) => {
 });
 
 /* A húzás-eseményt a közös építő adja (test/dndEvents.ts): a `dnd.endDrag`
-   null-vizsgálata nem formaság — ha a pótlék egyszer nem kapná meg az
+   null-vizsgálata nem formaság - ha a pótlék egyszer nem kapná meg az
    onDragEnd-et, a teszt ITT bukna, beszédesen, nem egy "not a function"-nel. */
 const endDrag = (activeId: string, overId: string | null) => {
     if (!dnd.endDrag) throw new Error("a DndContext-pótlék nem kapott onDragEnd-et");
@@ -57,7 +57,7 @@ const makeTodo = (): TodoDraft => ({
 
 /* A `setTodo` típusa a KOMPONENSTŐL származik, nem kézzel odaírva: a
    szerkesztő state-settere `Dispatch<SetStateAction<TodoDraft>>`, tehát frissítő
-   FÜGGVÉNYT is kaphat — egy szűkebb `(todo) => void` nem állna a helyén. */
+   FÜGGVÉNYT is kaphat - egy szűkebb `(todo) => void` nem állna a helyén. */
 const renderDnd = (setTodo: ComponentProps<typeof DragAndDrop>["setTodo"]) => render(
     <DragAndDrop todo={makeTodo()} setTodo={setTodo} setTaskOrder={vi.fn()} setTask={vi.fn()} color="warning"/>,
 );
@@ -67,7 +67,7 @@ describe("Listaelem-húzás sorrendezése", () => {
         const setTodo = vi.fn();
         renderDnd(setTodo);
         // Az első elemet (id 10) a harmadik (id 30) helyére. A dnd-kit stringként
-        // adja az azonosítót — a mentett sorrendnek mégis számnak kell maradnia,
+        // adja az azonosítót - a mentett sorrendnek mégis számnak kell maradnia,
         // mert a backend azt várja (a régi @hello-pangea óta).
         endDrag("10", "30");
         expect(setTodo).toHaveBeenCalledOnce();

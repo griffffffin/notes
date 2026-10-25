@@ -12,14 +12,14 @@ type QuoteCardProps = {
     handleLinkClicked: MouseEventHandler<HTMLAnchorElement>;
 };
 
-/* Egy idézet-kártya tartalma: felül az idézet szövege (a szerkesztőre visz), alul —
-   ha van — a szerző neve. KÖZÖS a lista (QuoteRead) számára; az idézetnek nincs saját
+/* Egy idézet-kártya tartalma: felül az idézet szövege (a szerkesztőre visz), alul -
+   ha van - a szerző neve. KÖZÖS a lista (QuoteRead) számára; az idézetnek nincs saját
    színe, ezért a kártya a TÉMA színét viseli.
 
    VÉGPONTOK KÖZÖTTI TITKOSÍTÁS (E2EE): a szerver csak a titkosított borítékot
    (`quote.ciphertext`) adja, a szöveget/szerzőt/betűméretet ITT fejtjük vissza a
    mesterkulccsal (l. quoteContent.ts). A `useMemo` csak az elem VÁLTOZÁSAKOR fejt
-   újra — a húzás-átrendezés (a `cards` mutációja) nem érinti a tartalmat, tehát nem
+   újra - a húzás-átrendezés (a `cards` mutációja) nem érinti a tartalmat, tehát nem
    dolgoztat fölöslegesen.
 
    ELTÉRÉS a korábbi kártyától (külön szerző-link komponenst használt): a szerző MOST
@@ -27,7 +27,7 @@ type QuoteCardProps = {
    szerver titkosított tartalomra nem tud szűrni); a kliens-oldali szűrés F3-ban jön.
 
    HIBÁS ELEM: ha a boríték nem fejthető vissza (megbuherált blob, séma-eltérés, vagy
-   valahogy zárolt kulcs), a `decryptQuote` DOB — ezt ELKAPJUK, és CSAK EZ az egy
+   valahogy zárolt kulcs), a `decryptQuote` DOB - ezt ELKAPJUK, és CSAK EZ az egy
    kártya kap hiba-jelzést, a lista többi eleme épen marad (l. E2EE.md 10.). */
 export default function QuoteCard({quote, handleLinkClicked}: QuoteCardProps) {
     const {color} = useTheme();
@@ -52,7 +52,7 @@ export default function QuoteCard({quote, handleLinkClicked}: QuoteCardProps) {
         <div className={"card bg-transparent border-2 border-" + color}>
             <LinkQuoteUpdate id={quote._id} text={content.quote} fontSize={content.fontSize}
                              color={color} handleLinkClicked={handleLinkClicked}/>
-            {/* Névtelen idézetnek nincs lábléce — mint korábban (a szerző-link null-t adott
+            {/* Névtelen idézetnek nincs lábléce - mint korábban (a szerző-link null-t adott
                 üres szerzőre). A stílus a régi láblécé, csak most sima szöveg, nem link. */}
             {content.author &&
                 <div className={"card-footer small text-center bg-transparent mx-2 border-" + color}>

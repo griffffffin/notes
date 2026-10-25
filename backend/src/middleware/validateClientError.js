@@ -2,17 +2,17 @@
 
    Ez a végpont a frontendtől kap egy FIX KULCSOT: melyik végpont válasza nem
    felelt meg a sémának a kliens séma-ellenőrzésén. A törzsben tehát nem
-   szabad szabad szövegnek lennie — és ezt nem elég kérni, ki kell kényszeríteni.
+   szabad szabad szövegnek lennie - és ezt nem elég kérni, ki kell kényszeríteni.
 
    HÁROM OK, MIÉRT SZIGORÚ EZ A MEZŐ:
 
    1. NAPLÓ-HAMISÍTÁS. A kapott érték a szerver naplójába kerül. Egy sortörést
-      tartalmazó szöveg ÚJ NAPLÓSORT tud írni — a támadó így tetszőleges bejegyzést
+      tartalmazó szöveg ÚJ NAPLÓSORT tud írni - a támadó így tetszőleges bejegyzést
       költhet a naplóba ("a rendszergazda törölte a fiókot"), és a naplónk mint
       bizonyíték elértéktelenedik. Ez a "log injection", és a védekezés az, hogy a
       naplóba írt értéket ELŐBB szűkítjük, nem utólag escape-eljük.
    2. MÉRET. A végpont publikus (l. routes.js): jelentkezés nélkül is hívható.
-      Korlát nélkül a naplót tele lehetne írni — a lemez megtelése pedig az egész
+      Korlát nélkül a naplót tele lehetne írni - a lemez megtelése pedig az egész
       gépet viszi.
    3. ALAK. Egy elgépelt vagy kitalált kulcsból nem tudnánk, mit jelentsen. Ha
       útvonalnak látszik, akkor legyen az.

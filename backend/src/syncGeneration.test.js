@@ -1,4 +1,4 @@
-/* A SZINKRON-GENERÁCIÓ tesztjei (syncGeneration.js) — születés, megtartás, forgatás, eldobás.
+/* A SZINKRON-GENERÁCIÓ tesztjei (syncGeneration.js) - születés, megtartás, forgatás, eldobás.
    A felhasználó-modell egy kicsi, a valódi hívás-alakot tükröző pótlék (findById().lean(),
    updateOne $set, updateMany $unset): más alakra hibát dob. */
 const test = require("node:test");
@@ -39,7 +39,7 @@ test.beforeEach(() => {
     users.set("u2", {_id: "u2"});
 });
 
-test("az első kérdésre megszületik — 22 base64url-karakter —, és utána ugyanaz marad", async () => {
+test("az első kérdésre megszületik - 22 base64url-karakter -, és utána ugyanaz marad", async () => {
     const first = await generationOf("u1", "quotes");
     assert.match(first, GENERATION_PATTERN);
     assert.strictEqual(await generationOf("u1", "quotes"), first);
@@ -51,14 +51,14 @@ test("szekciónként és felhasználónként külön generáció", async () => {
     assert.notStrictEqual(await generationOf("u2", "quotes"), quotes);
 });
 
-test("a forgatás új értéket ad — a régi kurzorok érvénytelenek", async () => {
+test("a forgatás új értéket ad - a régi kurzorok érvénytelenek", async () => {
     const before = await generationOf("u1", "quotes");
     const rotated = await rotateGeneration("u1", "quotes");
     assert.notStrictEqual(rotated, before);
     assert.strictEqual(await generationOf("u1", "quotes"), rotated);
 });
 
-test("a sérült (nem a várt alakú) tárolt generáció helyett új születik — a biztonságos irány", async () => {
+test("a sérült (nem a várt alakú) tárolt generáció helyett új születik - a biztonságos irány", async () => {
     users.get("u1").syncGenerations = {quotes: "rövid"};
     const generation = await generationOf("u1", "quotes");
     assert.match(generation, GENERATION_PATTERN);

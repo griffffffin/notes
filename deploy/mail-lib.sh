@@ -1,22 +1,22 @@
 #!/bin/bash
-# KÖZÖS LEVÉLKÜLDŐ — a health-check.sh ÉS az error-digest.sh is EZT sourceolja.
+# KÖZÖS LEVÉLKÜLDŐ - a health-check.sh ÉS az error-digest.sh is EZT sourceolja.
 #
 # MIÉRT KÜLÖN FÁJL. A curl-alapú SMTP-küldés két helyen kellene (életjel-riasztás
 # ÉS heti digest); két külön példány NÉMÁN elcsúszna (a "kézzel szinkronizált
-# másolat" csapdája, CLAUDE.md). Egy forrás — mindkettő ezt sourceolja.
+# másolat" csapdája, CLAUDE.md). Egy forrás - mindkettő ezt sourceolja.
 #
 # A hívó FELELŐSSÉGE, hogy előbb betöltse az SMTP-adatokat (health.env: SMTP_SERVER,
 # SMTP_PORT, SENDER_EMAIL, SENDER_PASSWORD, RECIPIENT_EMAIL). Ez a fájl csak a
 # send_mail függvényt adja, futtatva semmit nem csinál.
 #
-# Telepítés (root tulajdon, mert root-ként futó szkriptek sourceolják — l.
+# Telepítés (root tulajdon, mert root-ként futó szkriptek sourceolják - l.
 # notes-health.service indoklása a nem-root által írható szkriptről):
 #   sudo install -o root -g root -m 644 deploy/mail-lib.sh /usr/local/sbin/mail-lib.sh
 
 # A send_mail diagnosztikája a hívó log() függvényét használja, ha van; különben echo.
 type log >/dev/null 2>&1 || log() { echo "$@"; }
 
-# Egy levél. A hívó dolga eldönteni, KELL-e — ez a függvény csak küld.
+# Egy levél. A hívó dolga eldönteni, KELL-e - ez a függvény csak küld.
 send_mail() {
     local subject="$1" body="$2"
 
@@ -35,7 +35,7 @@ send_mail() {
     fi
 
     # A Subject fejléc csak ASCII-t vihet nyersen, ezért az ékezetes tárgyat
-    # RFC 2047 szerint base64-be csomagoljuk — enélkül a levelezők összetörnék.
+    # RFC 2047 szerint base64-be csomagoljuk - enélkül a levelezők összetörnék.
     local encoded_subject
     encoded_subject="=?UTF-8?B?$(printf '%s' "$subject" | base64 -w0)?="
 

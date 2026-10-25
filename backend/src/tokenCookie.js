@@ -1,4 +1,4 @@
-/* A TOKEN SÜTIJE — a neve, a beállításai és a kiolvasása EGY helyen.
+/* A TOKEN SÜTIJE - a neve, a beállításai és a kiolvasása EGY helyen.
 
    MIÉRT KÖLTÖZIK SÜTIBE A TOKEN. Eddig a bejelentkezés válaszának TÖRZSE adta a
    JWT-t, a böngészőben pedig JavaScript tette el (frontend/src/contexts/auth.tsx)
@@ -8,12 +8,12 @@
    nem zárja ki, csak a szerkezet.
 
    A `httpOnly` süti erre a válasz: a böngésző tárolja és küldi, a lapon futó
-   JavaScript viszont HOZZÁ SEM FÉR — `document.cookie`-ban meg sem jelenik. Az
+   JavaScript viszont HOZZÁ SEM FÉR - `document.cookie`-ban meg sem jelenik. Az
    XSS ettől még kárt tud okozni (a nevünkben kérhet), de a tokent nem tudja
    elvinni egy másik gépre.
 
    AMI EZZEL BELÉP: a CSRF kérdése. A `Authorization` fejlécet a böngésző soha nem
-   teszi hozzá magától, a sütit viszont IGEN — tehát egy idegen oldalról indított
+   teszi hozzá magától, a sütit viszont IGEN - tehát egy idegen oldalról indított
    kérés eddig hitelesítetlen volt, ezután pedig hitelesített lenne. Ez ellen a
    `sameSite: "strict"` véd: a böngésző MÁSIK oldalról indult kéréshez ezt a sütit
    egyáltalán nem csatolja. A szigorúbb formát választjuk, mert nincs olyan
@@ -21,7 +21,7 @@
    a "lax" engedménye ingyen kockázat volna.
 
    A `secure` A KÉRÉS PROTOKOLLJÁHOZ IGAZODIK, nem egy env-változóhoz. Ha egyszer
-   HTTPS-en szolgálunk ki, a süti magától `Secure` lesz — nem kell egy kapcsolót
+   HTTPS-en szolgálunk ki, a süti magától `Secure` lesz - nem kell egy kapcsolót
    sem átállítani, tehát nem is lehet elfelejteni. Fordítva pedig: ma, sima HTTP-n
    a `secure: true` azt jelentené, hogy a böngésző a sütit KI SEM ÍRJA, és a
    bejelentkezés némán működésképtelen volna. (A HTTPS-váltáskor a HTTP→HTTPS
@@ -29,13 +29,13 @@
    kapna. L. a HTTPS-csomag tervét.)
 
    NINCS RAJTA LEJÁRAT, tehát munkamenet-süti: a böngésző bezárásakor eltűnik.
-   Ugyanaz a döntés, ami eddig a kliens oldalán élt — a token amúgy is 15 perc
+   Ugyanaz a döntés, ami eddig a kliens oldalán élt - a token amúgy is 15 perc
    alatt érvénytelen (token.js), a lemezen felejtett munkamenet viszont valódi
    kockázat egy közös gépen. */
 const TOKEN_COOKIE = "token";
 
 /* A beállítások egyetlen forrása. A kiadás és a törlés UGYANEZT kapja, mert a
-   böngésző csak akkor törli a sütit, ha a `path` (és a többi jelző) egyezik — egy
+   böngésző csak akkor törli a sütit, ha a `path` (és a többi jelző) egyezik - egy
    eltérő path-szal küldött törlés NÉMÁN nem csinál semmit: a régi süti a helyén
    marad, a felhasználó pedig "kijelentkezve" is bejelentkezett. */
 const cookieOptions = (request) => ({
@@ -54,12 +54,12 @@ const clearTokenCookie = (request, response) =>
 /* A SÜTI KIOLVASÁSA. Az Express 5 nem parse-olja a Cookie fejlécet (a `res.cookie`
    írás-oldala beépített, az olvasás nem), és nem is veszünk fel rá külön
    könyvtárat: EGYETLEN sütit keresünk, aminek az alakját ráadásul utána a
-   `jwt.verify` dönti el — egy teljes RFC 6265 parse itt nem védene meg semmitől.
+   `jwt.verify` dönti el - egy teljes RFC 6265 parse itt nem védene meg semmitől.
 
    AMI VISZONT FONTOS, és amiért ez nem egy `includes("token=")`: a nevet PONTOSAN
    kell illeszteni. A `theme_token`, a `token_backup` vagy egy `x=token=y` értékű
    másik süti mind tartalmazza a "token=" szöveget, és egy laza illesztés ezek
-   valamelyikének a tartalmát adná vissza tokenként — a szerver ilyenkor nem
+   valamelyikének a tartalmát adná vissza tokenként - a szerver ilyenkor nem
    hibázna, csak 401-gyel elutasítana valakit, aki érvényesen be van jelentkezve.
    Ezért vágunk a `;` mentén, trimmelünk, és a NÉV egyezését nézzük.
 

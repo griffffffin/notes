@@ -14,24 +14,24 @@ import {at} from "./test/at";
 
    A kettőt NEM lehet importtal összekötni: külön package.json, külön telepítés,
    a backend CommonJS, a frontend ESM. Egy közös fájl build-idejű függőséget
-   teremtene a két csomag között — az itt aránytalan ár egy hatelemű listáért.
+   teremtene a két csomag között - az itt aránytalan ár egy hatelemű listáért.
 
    Az elcsúszásuk viszont valódi hiba, csak nem néma: egy új szín felvétele a
    frontenden ELÉRHETŐVÉ tenné a felületen, a szerver viszont 400-zal utasítaná
-   el a mentést — a felhasználó egy nem működő gombot kapna. Fordítva (a backend
+   el a mentést - a felhasználó egy nem működő gombot kapna. Fordítva (a backend
    ismer olyat, amit a frontend nem) csak holt engedély marad.
 
    Ezért a teszt a backend forrásából olvassa ki a listát. A regex szűk
    szándékosan: ha a COLORS deklarációja formát vált, a teszt inkább HIBÁT jelez
    (nem talál listát), mint hogy csendben üres halmazt hasonlítson össze. */
 /* A KITERJESZTÉST nem drótozzuk be. A backend ma még JavaScript, de a TS-átállás
-   után ugyanez a fájl `.ts` lesz — egy bedrótozott ".js" azon a napon állítaná
+   után ugyanez a fájl `.ts` lesz - egy bedrótozott ".js" azon a napon állítaná
    meg ezt a szerződés-tesztet, és a hibaüzenete ("nincs ilyen fájl") nem arról
    szólna, ami valójában történt. A projekt szabálya is ez: fájlra hivatkozó
    tesztek kiterjesztés nélkül oldják fel a nevet (l. CLAUDE.md, 4. néma minta).
 
    A keresés HANGOS: ha egyik alakot sem találja, megnevezi a könyvtárat és a
-   keresett neveket — nem üres listával hasonlít csendben. */
+   keresett neveket - nem üres listával hasonlít csendben. */
 const BACKEND_MIDDLEWARE = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)), "../../backend/src/middleware");
 

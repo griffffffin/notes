@@ -1,8 +1,8 @@
-/* A HETI DIGEST — a KIMENET BIZTONSÁGA az első.
+/* A HETI DIGEST - a KIMENET BIZTONSÁGA az első.
 
    A digest a Gmailen (3. fél) megy át, ezért a legfontosabb teszt nem a
    darabszámok pontossága, hanem hogy a hiba ÜZENETE, VERME és bármely felhasználói
-   tartalom SOHA nem szivárog a kimenetbe — csak számok, saját context-címkék és
+   tartalom SOHA nem szivárog a kimenetbe - csak számok, saját context-címkék és
    útvonalak. A titok-próba (lentebb) ezt méri: mérgezett bemenetre a titok NEM
    jelenhet meg a digestben. */
 const test = require("node:test");
@@ -56,7 +56,7 @@ test("a nem a mi formátumunk (systemd err) csak SZÁMÍT, tartalom nélkül", (
     assert.strictEqual(summary.clientTotal, 0);
 });
 
-/* A LEGFONTOSABB TESZT: mérgezett bemenet — a hiba üzenetében titok, a
+/* A LEGFONTOSABB TESZT: mérgezett bemenet - a hiba üzenetében titok, a
    contextben/végpontban tiltott karakter, a systemd-sorban belső részlet. A
    digest kimenetében EGYIK sem jelenhet meg. */
 test("BIZTONSÁG: sem titok, sem üzenet/verem, sem tiltott címke nem szivárog a kimenetbe", () => {
@@ -110,7 +110,7 @@ test("a formátum kiírja a notice/info számokat és az időszakot", () => {
 test("messagesFromJsonLines: kibontja a MESSAGE-t, a bájt-tömböt is, a rossz sort átugorja", () => {
     const jsonLines = [
         JSON.stringify({MESSAGE: `${TS} Todos.update: bumm`, PRIORITY: "3"}),
-        "ez nem json — átugorjuk",
+        "ez nem json - átugorjuk",
         JSON.stringify({MESSAGE: [104, 105], PRIORITY: "3"}),   // "hi" bájtokban
         "",
     ].join("\n");

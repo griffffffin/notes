@@ -1,9 +1,9 @@
-/* VÉGREHAJTÓ FELHASZNÁLÓ-TÁR a tesztekhez — a valódi Users modell helyett, PONTOSAN azokkal a
+/* VÉGREHAJTÓ FELHASZNÁLÓ-TÁR a tesztekhez - a valódi Users modell helyett, PONTOSAN azokkal a
    műveletekkel, amiket az eszköz-titok (deviceSecrets.js) és az auth middleware (a vetítésével együtt)
    használ.
 
    A VALÓSÁGOT TÜKRÖZI, nem a kódunk elvárásait. A lekérdezés- és írás-operátoroknak csak azt a
-   részhalmazát ismeri, amit a kód használ — és úgy, ahogy a FerretDB (MÉRVE, 2026-10-22, a Mongoose-on
+   részhalmazát ismeri, amit a kód használ - és úgy, ahogy a FerretDB (MÉRVE, 2026-10-22, a Mongoose-on
    át, eldobható adatbázisban):
      - a hiányzó mező NEM egyenlő 0-val (a mező nélküli régi fiók tokenVersion-je);
      - a `$not: {$type: "string"}` a hiányzó, a fél- és a nem szöveges titokra is illeszkedik;
@@ -12,7 +12,7 @@
    Ismeretlen operátorra HIBÁT dob: egy új lekérdezés-alak ne csússzon át egy túl engedékeny pótlékon.
 
    PÁRHUZAMOSSÁG, mint a draftKey.test.js-ben: minden művelet előtt enged futni másokat (`setImmediate`),
-   utána oszthatatlanul fut — így a párhuzamos kérések tényleg egymásba lapolnak, ahogy a hálózaton.
+   utána oszthatatlanul fut - így a párhuzamos kérések tényleg egymásba lapolnak, ahogy a hálózaton.
    A `hooks` a „valaki más épp most írt" helyzetet állítja elő determinisztikusan: a függvény KÖZVETLENÜL
    a következő olvasás vagy írás előtt fut.
 
@@ -24,7 +24,7 @@ const isPlainObject = (value) => typeof value === "object" && value !== null && 
 const clone = (value) => (value === undefined ? undefined : structuredClone(value));
 const yieldToOthers = () => new Promise((resolve) => setImmediate(resolve));
 
-// Egy pontozott útvonal értéke — ahol a lánc megszakad (hiányzik, vagy nem objektum), ott `undefined`.
+// Egy pontozott útvonal értéke - ahol a lánc megszakad (hiányzik, vagy nem objektum), ott `undefined`.
 const valueAt = (document, path) =>
     path.split(".").reduce((current, segment) => (isPlainObject(current) ? current[segment] : undefined), document);
 
@@ -46,7 +46,7 @@ function satisfies(value, condition) {
             return OPERATORS[operator](value, argument);
         });
     }
-    // Sima érték: egyenlőség — a hiányzó mező semmivel nem egyenlő (a `null`-szűrőt a kód nem használja).
+    // Sima érték: egyenlőség - a hiányzó mező semmivel nem egyenlő (a `null`-szűrőt a kód nem használja).
     return value !== undefined && isDeepStrictEqual(value, condition);
 }
 
@@ -91,8 +91,8 @@ function applyUpdate(document, update) {
     for (const [path, amount] of Object.entries(update.$inc ?? {})) setAt(document, path, (valueAt(document, path) ?? 0) + amount);
 }
 
-/* A vetítés a Mongo szabálya szerint: BEENGEDŐ (minden érték 1) — a felsorolt mezők, és az `_id` mindig;
-   KIZÁRÓ (minden érték 0) — minden, kivéve a felsoroltakat. A kettő keverése a Mongóban hiba, itt is. */
+/* A vetítés a Mongo szabálya szerint: BEENGEDŐ (minden érték 1) - a felsorolt mezők, és az `_id` mindig;
+   KIZÁRÓ (minden érték 0) - minden, kivéve a felsoroltakat. A kettő keverése a Mongóban hiba, itt is. */
 function inclusive(projection) {
     const values = Object.values(projection);
     if (values.every((value) => value === 1)) return true;
@@ -119,7 +119,7 @@ function userStore() {
     const hooks = {beforeFindOne: null, beforeUpdate: null};
 
     const Users = {
-        /* Az auth így olvas: `await Users.findById(id, AUTH_FIELDS)` — a HIDRATÁLT dokumentum, VETÍTVE. A
+        /* Az auth így olvas: `await Users.findById(id, AUTH_FIELDS)` - a HIDRATÁLT dokumentum, VETÍTVE. A
            Mongoose a KIVÁLASZTOTT mezőkre alkalmazza a séma alapértékét, tehát a mező nélküli régi fiók
            tokenVersion-je is 0; a nem kiválasztott mező hiányzik (MÉRVE, l. middleware/auth.js). */
         findById: async (id, projection) => {
@@ -150,7 +150,7 @@ function userStore() {
             applyUpdate(document, update);
             return {matchedCount: 1, modifiedCount: JSON.stringify(document) === before ? 0 : 1};
         },
-        /* A söprés így olvas: `for await (… of Users.find(filter, projection).lean())` — a valódi
+        /* A söprés így olvas: `for await (… of Users.find(filter, projection).lean())` - a valódi
            lekérdezés kurzoron át, dokumentumonként ad. */
         find: (filter, projection) => ({
             lean: () => ({

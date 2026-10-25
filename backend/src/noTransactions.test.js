@@ -1,11 +1,11 @@
-/* A TRANZAKCIÓS API TILOS — forrás-szken őr a backend termelő kódjára.
+/* A TRANZAKCIÓS API TILOS - forrás-szken őr a backend termelő kódjára.
 
    MIÉRT. A FerretDB v2.7-ben a több-dokumentumos tranzakció nem létezik, de az API-ja nem is
-   hibázik időben — MÉRVE (2026-10-05, eldobható adatbázisban): a „tranzakcióba" írt adat AZONNAL,
+   hibázik időben - MÉRVE (2026-10-05, eldobható adatbázisban): a „tranzakcióba" írt adat AZONNAL,
    tranzakció nélkül beíródik (kívülről a commit előtt is látszik), az abort NEM veszi vissza, és
-   csak a `commitTransaction` bukik (`CommandNotFound`) — amikor az írások már megtörténtek. A
+   csak a `commitTransaction` bukik (`CommandNotFound`) - amikor az írások már megtörténtek. A
    `withTransaction` hibát dob, DE az írásai megmaradnak. Aki tehát atomitást várva használná, egy
-   hibaüzenetet kapna, és újrapróbálna — miközben az első kísérlet minden írása már bent van.
+   hibaüzenetet kapna, és újrapróbálna - miközben az első kísérlet minden írása már bent van.
 
    A több lépéses írásaink ezért tranzakció nélkül épülnek: sorrend-megtartó írási sorrend
    (ordering.js), a változás-számláló két léptetése (changes.js), a törlés szándék-naplója
@@ -13,7 +13,7 @@
    választhassa.
 
    A felismerő TISZTA (fs-mentes) függvény, kontrollal: a minta a tiltott alakokat felismeri, a
-   bejárás pedig talál fájlokat — különben az őr üresen zöldülne (source-scanning-guards-two-shapes). */
+   bejárás pedig talál fájlokat - különben az őr üresen zöldülne (source-scanning-guards-two-shapes). */
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
@@ -42,10 +42,10 @@ test("a felismerő a tranzakciós hívásokat felismeri, a hasonló neveket nem 
 test("a backend termelő kódja nem használ tranzakciós API-t", () => {
     const backend = path.join(__dirname, "..");
     const files = [...productionFiles(path.join(backend, "src")), ...productionFiles(path.join(backend, "scripts"))];
-    assert.ok(files.length > 50, `csak ${files.length} fájlt találtam — elromlott a bejárás?`);
+    assert.ok(files.length > 50, `csak ${files.length} fájlt találtam - elromlott a bejárás?`);
     const offenders = files.filter((file) => TRANSACTION_API.test(fs.readFileSync(file, "utf8")))
         .map((file) => path.relative(backend, file));
     assert.deepStrictEqual(offenders, [],
-        "Tranzakciós API a kódban: a FerretDB-n ez csendben tranzakció NÉLKÜL ír, és csak a commit bukik — " +
+        "Tranzakciós API a kódban: a FerretDB-n ez csendben tranzakció NÉLKÜL ír, és csak a commit bukik - " +
         "l. ennek a fájlnak a fejlécét, és a több lépéses írásokat a sorrenddel / a szándék-naplóval védd.");
 });

@@ -17,7 +17,7 @@ import {at} from "../../test/at";
 /* A Context-mock ÁLLANDÓ objektumot adjon vissza: a komponens effektje a
    handleAxios azonosságára van felfüggesztve, így egy rendernként újra gyártott
    függvény végtelen újratöltő ciklust okozna. A pótlék a közös segédből jön
-   (test/mockAuth.ts), tehát a TELJES Auth alakot adja — a korábbi kézzel írt
+   (test/mockAuth.ts), tehát a TELJES Auth alakot adja - a korábbi kézzel írt
    `{isLoggedIn, handleAxios}`-ból hiányzott a token, a login és a logout. */
 const {auth, handleAxios} = await vi.hoisted(async () => {
     const {mockAuth} = await import("../../test/mockAuth");
@@ -29,14 +29,14 @@ vi.mock(import("../../contexts/auth-context"), () => ({useAuth: () => auth}));
 
 /* Valódi húzást jsdom-ban nem tudunk lejátszani: nincs benne elrendezés, tehát
    a dnd-kit nem tudja kiszámolni, mi fölött járunk. A húzás VÉGE viszont egy
-   sima függvényhívás (onDragEnd), amit a könyvtár ad át — ezt kapjuk el, és
+   sima függvényhívás (onDragEnd), amit a könyvtár ad át - ezt kapjuk el, és
    hívjuk közvetlenül. A DndContext többi részét nem bántjuk.
 
    A pótlék `memo`-val készül (a valódi DndContext `NamedExoticComponent`, egy
    nyers függvénykomponens nem áll a helyére), a `vi.mock` pedig import()-tal veszi
-   át a modult — enélkül az `importOriginal()` `unknown`-t adna, és a `...actual`
+   át a modult - enélkül az `importOriginal()` `unknown`-t adna, és a `...actual`
    szórás sem fordulna. */
-/* A kém alakja KIMONDVA, a gyár VISSZATÉRÉSI TÍPUSAKÉNT — nem `null as (…) | null`
+/* A kém alakja KIMONDVA, a gyár VISSZATÉRÉSI TÍPUSAKÉNT - nem `null as (…) | null`
    alakban. Az `as` csak állítaná, hogy a `null` ilyen típusú; az annotáció
    ellenőrzi, hogy a visszaadott objektum tényleg az. A `null` kezdőérték típusát
    így is ki kell mondani (l. CLAUDE.md, "Kezdőérték ≠ típus"), csak ellenőrzött
@@ -62,7 +62,7 @@ vi.mock(import("@dnd-kit/core"), async (importOriginal) => {
 
 /* A kérés TÖRZSE a kém felől `unknown` (bármit küldhet a hívó), a szűrt
    lekérésnél viszont a szűrő nevére van szükségünk. Ezt VALÓDI vizsgálattal
-   olvassuk ki — `as`-szal csak állítanánk, hogy ott van. Ha a szűrt lekérés
+   olvassuk ki - `as`-szal csak állítanánk, hogy ott van. Ha a szűrt lekérés
    egyszer más alakú törzset küldene, ez azonnal, beszédesen bukik. */
 const filterOf = (data: unknown): string => {
     if (typeof data === "object" && data !== null && "category" in data
@@ -71,7 +71,7 @@ const filterOf = (data: unknown): string => {
 };
 
 /* A sorszámok SZÁNDÉKOSAN hézagosak és nem 1,2,3: a ritka sorszámozásnál ilyenek, és a
-   kliens semmit nem számol belőlük — a húzás a CÉLKÁRTYÁT küldi, nem számot (l.
+   kliens semmit nem számol belőlük - a húzás a CÉLKÁRTYÁT küldi, nem számot (l.
    CardList/placement.ts). */
 /* A közös mezők, amiket a szerver MINDEN to-dóval küld. A `user` és az időbélyegek
    SZÁNDÉKOSAN nincsenek itt: a lista-válasz whitelistje (backend models/todos.js
@@ -84,8 +84,8 @@ const TODOS = [
     {...TODO_BASE, _id: "a", title: "Alma", color: "warning", category: "x", order: 2},
     {...TODO_BASE, _id: "b", title: "Banán", color: "warning", category: "x", order: 5},
     {...TODO_BASE, _id: "c", title: "Cékla", color: "warning", category: "x", order: 9},
-    /* A `satisfies` a szerződéshez méri a fixtúrát — egy hiányzó vagy elgépelt
-       mező innentől fordítási hiba —, de megtartja a literál típusokat, így a
+    /* A `satisfies` a szerződéshez méri a fixtúrát - egy hiányzó vagy elgépelt
+       mező innentől fordítási hiba -, de megtartja a literál típusokat, így a
        "warning" a szűk TodoColor unióhoz illeszkedik, nem sima string-gé szürkül. */
 ] satisfies Todo[];
 
@@ -133,15 +133,15 @@ describe("Read", () => {
         act(() => endDrag(dragEndEvent(activeId, overId)));
     };
 
-    /* A HÚZÁS a célkártyát küldi: lefelé „utána", felfelé „elé" — a szerver keresi meg
+    /* A HÚZÁS a célkártyát küldi: lefelé „utána", felfelé „elé" - a szerver keresi meg
        a másik szomszédot (backend ordering.js). Sorszámot a kliens nem küld. */
-    it("LEFELÉ húzva a célkártya UTÁN kéri — az utolsóra húzva így a lista VÉGÉRE", async () => {
+    it("LEFELÉ húzva a célkártya UTÁN kéri - az utolsóra húzva így a lista VÉGÉRE", async () => {
         await dropOn("a", "c");
         expect(handleAxios).toHaveBeenCalledWith("/to-dos/reorder", {id: "a", after: "c", before: null},
             expect.any(Function), expect.any(Function));
     });
 
-    it("FELFELÉ húzva a célkártya ELÉ kéri — az elsőre húzva így a lista ELEJÉRE", async () => {
+    it("FELFELÉ húzva a célkártya ELÉ kéri - az elsőre húzva így a lista ELEJÉRE", async () => {
         await dropOn("c", "a");
         expect(handleAxios).toHaveBeenCalledWith("/to-dos/reorder", {id: "c", after: null, before: "a"},
             expect.any(Function), expect.any(Function));
@@ -170,7 +170,7 @@ describe("Read", () => {
        ő navigál), tehát mindig igaz. Ezért a link KEZELŐJÉT figyeljük: ha az nem
        fut, a react-router nem navigál. A natív oldalbetöltés elleni védelmet
        (preventDefault) csak ott állítjuk, ahol már tudjuk, hogy a Link kezelője
-       nem futott — ott a hívás csak a mienk lehetett. */
+       nem futott - ott a hívás csak a mienk lehetett. */
     const clickOn = (text: string) => {
         const event = new MouseEvent("click", {bubbles: true, cancelable: true});
         const link = screen.getByText(text).closest("a");
@@ -226,7 +226,7 @@ describe("Read", () => {
 describe("Szűrő az URL-ből", () => {
     /* A szűrt nézetek a :name URL-szegmensből tudják, mire szűrjenek. A csupasz
        /category vagy /color (name nélkül) nem illeszkedik a /category/:name
-       mintára, ezért a "*" ág főoldali listája jön — nem a szűrt nézet, és
+       mintára, ezért a "*" ág főoldali listája jön - nem a szűrt nézet, és
        főleg nem egy örökké pörgő betöltő (a régi, navigációs state-re épülő kód
        F5-nél üres szűrőt küldött, amit a szerver elutasított, a spinner meg
        örökre pörgött). */
@@ -236,7 +236,7 @@ describe("Szűrő az URL-ből", () => {
             return Promise.resolve();
         });
         /* A %20 a szóköz, a %C5%91 az "ő" kódja: a Link encodeURIComponenttel
-           kódol, a React Router dekódolva adja a :name-et — így a szóközös/ékezetes
+           kódol, a React Router dekódolva adja a :name-et - így a szóközös/ékezetes
            kategórianév is épen ér a szűrőbe. */
         renderRoutes("/to-dos/category/otthoni%20teend%C5%91k");
         await waitFor(() => {
@@ -245,8 +245,8 @@ describe("Szűrő az URL-ből", () => {
         });
     });
 
-    it("SZŰRT nézetben is csak a célkártyát küldi — a GLOBÁLIS szomszédot a szerver keresi", async () => {
-        /* A szűrt lista részhalmaz: [Alma, Cékla] — a Banán nem látszik, pedig globálisan
+    it("SZŰRT nézetben is csak a célkártyát küldi - a GLOBÁLIS szomszédot a szerver keresi", async () => {
+        /* A szűrt lista részhalmaz: [Alma, Cékla] - a Banán nem látszik, pedig globálisan
            közöttük áll. Ha a kliens a nézetbeli szomszédot küldené („Alma után"), az elem
            a Banán ELÉ kerülne; a célkártya („Cékla előtt") viszont a globális helyét adja. */
         handleAxios.mockImplementation((url, data, then) => {
@@ -292,7 +292,7 @@ describe("Szűrő az URL-ből", () => {
     });
 
     it("ÜRES FŐlista nem irányít át, marad a /to-dos-n (legitim üres állapot)", async () => {
-        // Egyetlen to-do sincs — ez legitim "nincs teendő", nem zsákutca.
+        // Egyetlen to-do sincs - ez legitim "nincs teendő", nem zsákutca.
         handleAxios.mockImplementation((url, data, then) => {
             then(axiosResponse([]));
             return Promise.resolve();
@@ -310,7 +310,7 @@ describe("Szűrő az URL-ből", () => {
         });
         renderRoutes("/");
 
-        /* A pörgő karika azt ígéri, mindjárt jön az adat — hiba után ez hazugság.
+        /* A pörgő karika azt ígéri, mindjárt jön az adat - hiba után ez hazugság.
            A helyére viszont NEM üres lista kerül (az meg azt állítaná, hogy nincs
            egyetlen to-dód sem), hanem a hiány kimondása. A `.spinner-border` a
            Bootstrap karikája; a magasság-osztályt (`min-vh-75`) a hibajelzés is
@@ -320,21 +320,21 @@ describe("Szűrő az URL-ből", () => {
     });
 });
 
-/* VERSENYHELYZET a lista betöltésében — a useSortableCards.ts `active` zászlójának
+/* VERSENYHELYZET a lista betöltésében - a useSortableCards.ts `active` zászlójának
    őre. Ez a hook szolgálja ki MIND A HÁROM lista-nézetet (to-do, idézet, keresési
    találat), és ez az az őr, amelynek a hiánya már ÉLESBEN is kárt okozott: a
    törlés utáni két lekérés fordított sorrendben ért vissza, és a régi válasz
    ragasztotta vissza a törölt to-do "szellemét". A kiváltó okra van teszt
-   (Todos/modal.test.tsx: a modál gombjai type="button"-ok), magára az őrre — a
-   MÁSODIK védvonalra — eddig nem volt.
+   (Todos/modal.test.tsx: a modál gombjai type="button"-ok), magára az őrre - a
+   MÁSODIK védvonalra - eddig nem volt.
 
    A szűrő-váltás (/category/otthon → /category/munka) ugyanazt a route-elemet
    használja, csak a :name paraméter más, tehát a komponens NEM mountol újra: a
    `filter` memo változik, és a betöltő effekt fut le megint. */
-describe("Read — versenyhelyzet a lista betöltésében", () => {
+describe("Read - versenyhelyzet a lista betöltésében", () => {
     /* A fixtúra első elemét EGYSZER vesszük ki, hangos hibával, ha nincs: a
        `TODOS[0]` szétterítése `undefined` esetén CSENDBEN üres objektumot adna,
-       és a "válasz" egy csupa-hiányzó-mezős to-do lenne — a teszt pedig nem azt
+       és a "válasz" egy csupa-hiányzó-mezős to-do lenne - a teszt pedig nem azt
        mérné, amit hisz róla. */
     const BASE = at(TODOS, 0, "fixtúra to-do");
     const HOME = [{...BASE, _id: "h", title: "Otthoni teendő", category: "otthon"}];
@@ -394,7 +394,7 @@ describe("Read — versenyhelyzet a lista betöltésében", () => {
 
         act(() => at(pending, 1).then(axiosResponse(WORK)));
         expect(await screen.findByText("Munkahelyi teendő")).toBeVisible();
-        /* A hiba-ág üres listát tesz ki (hogy a betöltő ne pörögjön örökké) — egy
+        /* A hiba-ág üres listát tesz ki (hogy a betöltő ne pörögjön örökké) - egy
            SZŰRT nézetben viszont az üres lista átirányítást jelent a főlistára.
            Őr nélkül tehát egy lejárt kérés hibája kirántana a friss nézetből. */
         act(() => staleError({response: {status: 500}}));

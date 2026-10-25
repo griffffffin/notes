@@ -1,12 +1,12 @@
 /* Az idézet-bemenet ellenőrzésének tesztjei. A böngészőnk sosem küldene rossz
-   adatot — de az írás-végpontok bárkinek nyitva állnak, aki tokent szerzett,
+   adatot - de az írás-végpontok bárkinek nyitva állnak, aki tokent szerzett,
    ezért a szerver nem bízhat a kliens jólneveltségében.
 
    VÉGPONTOK KÖZÖTTI TITKOSÍTÁS (E2EE) UTÁN a validátor csak a titkosított boríték
    ALAKJÁT nézi: pontosan a kliens `e2ee1` formátumát (a közös értelmezővel, e2ee/envelope.js
-   — az alak-szabályok részletes tesztje az envelope.test.js-ben), józan felső korláttal. A
+   - az alak-szabályok részletes tesztje az envelope.test.js-ben), józan felső korláttal. A
    tartalom valódi szabályai (kötelező-e a szöveg, milyen hosszú a szerző) a kliensé, a
-   titkosítás előtt — a szerver azokat nem is látja. */
+   titkosítás előtt - a szerver azokat nem is látja. */
 const test = require("node:test");
 const assert = require("node:assert");
 const express = require("express");
@@ -16,14 +16,14 @@ const {validateQuoteBody} = require("./validateQuote");
 const GOLDEN = require("../test/goldenVector.fixture");
 
 const app = express();
-// A törzs-méretkorlát TÜKRÖZZE az éles app.js-ét (1mb) — különben a nagy boríték a
+// A törzs-méretkorlát TÜKRÖZZE az éles app.js-ét (1mb) - különben a nagy boríték a
 // parse-nál (413) esne el, nem a validátornál (400), és a hossz-tesztet nem a
 // validátor döntené el (l. app.js express.json({limit: "1mb"})).
 app.use(express.json({limit: "1mb"}));
 app.post("/quote", validateQuoteBody, (request_, response) => response.json(request_.body));
 
 /* Érvényes alap, amiből a tesztek egy-egy mezőt rontanak el: a VALÓDI frontend-kóddal
-   gyártott boríték (arany-vektor) — a validátor a TARTALMÁT nem nyitja ki, csak az alakját
+   gyártott boríték (arany-vektor) - a validátor a TARTALMÁT nem nyitja ki, csak az alakját
    nézi, de az alakot a valódi kimeneten kell elfogadnia, nem egy kitalált mintán. */
 const VALID = {ciphertext: GOLDEN.ciphertext};
 const post = (body) => request(app).post("/quote").send(body);
@@ -38,7 +38,7 @@ test("üres vagy hiányzó borítékot elutasít (400)", async () => {
 });
 
 test("nem a kliens formátumú borítékot elutasít, ÁLTALÁNOS üzenettel (400)", async () => {
-    /* Egy-egy jellemző eset az alak minden szabályára — a teljes esetkör az envelope.test.js-
+    /* Egy-egy jellemző eset az alak minden szabályára - a teljes esetkör az envelope.test.js-
        ben. A válasz mindre UGYANAZ: nem árulja el, melyik része nem stimmelt. */
     const [format, iv, blob] = GOLDEN.ciphertext.split(".");
     const invalid = {
@@ -63,15 +63,15 @@ test("túl hosszú borítékot elutasít (400)", async () => {
     assert.strictEqual((await post({...VALID, ciphertext: "a".repeat(1000001)})).status, 400);
 });
 
-test("objektumot string helyett elutasít — NoSQL-injekció ellen (400)", async () => {
+test("objektumot string helyett elutasít - NoSQL-injekció ellen (400)", async () => {
     /* Ha ez átmenne, a {$ne: null} nem ÉRTÉKKÉNT, hanem lekérdezés-OPERÁTORKÉNT
        jutna le a mentésbe, és megváltoztatná a jelentését. A titkosított boríték
-       mindig szöveg — bármi más gyanús. */
+       mindig szöveg - bármi más gyanús. */
     assert.strictEqual((await post({...VALID, ciphertext: {$ne: null}})).status, 400);
 });
 
 /* A SORSZÁM nem része a törzsnek: a kliens a helyet szomszédokkal kéri (közös
-   hely-validátor, validators.test.js), a sorszámot a szerver számolja — a mégis küldött
+   hely-validátor, validators.test.js), a sorszámot a szerver számolja - a mégis küldött
    `order` mezőt figyelmen kívül hagyja (controllers/placement.test.js). */
 
-// Az azonosító ellenőrzése minden szekcióban közös — a tesztje a validators.test.js-ben.
+// Az azonosító ellenőrzése minden szekcióban közös - a tesztje a validators.test.js-ben.

@@ -1,15 +1,15 @@
-/* HOGYAN KAP ÉS VESZÍT MUNKAMENETET A KLIENS — a süti-szerződés egy helyen.
+/* HOGYAN KAP ÉS VESZÍT MUNKAMENETET A KLIENS - a süti-szerződés egy helyen.
 
    Ezek a tesztek egy MÉRT rést zárnak be. A bejelentkezés válaszának alakját
    (token a törzsben → név a törzsben, token a sütiben) át lehetett írni úgy, hogy
    a teljes backend-csomag zöld maradt: a login tesztjei a jelszó-áthashelésről
    szólnak, és a válasz TÖRZSÉRE egyetlen állítás sem vonatkozott. Márpedig ez a
-   csomaghatár — a frontend ebből tudja meg, hogy be van lépve.
+   csomaghatár - a frontend ebből tudja meg, hogy be van lépve.
 
    A LEGFONTOSABB ÁLLÍTÁS AZ, AMI NINCS: a tokennek NEM szabad a válasz törzsében
    lennie. Ha egyszer visszakerülne (egy "kényelmi" mezőként, hibakereséshez, vagy
    mert valaki a régi klienst akarja kiszolgálni), a JavaScript megint hozzáférne,
-   és a HttpOnly süti egész haszna elveszne — némán, hiszen minden működne
+   és a HttpOnly süti egész haszna elveszne - némán, hiszen minden működne
    tovább. */
 const test = require("node:test");
 const assert = require("node:assert");
@@ -56,12 +56,12 @@ app.use("/logout", logout);
 
 test.before(async () => {
     /* MAI (argon2id) hash: így a belépés nem indít háttér-áthashelést, ami itt
-       csak zajt adna — ez a teszt a süti-szerződésről szól, nem a migrációról. */
+       csak zajt adna - ez a teszt a süti-szerződésről szól, nem a migrációról. */
     storedUser = {_id: USER_ID, name: NAME, password: await hashPassword(PASSWORD), tokenVersion: 0};
 });
 
 /* A Set-Cookie fejléc EGY sütijére bontva. A supertest tömböt ad (több süti is
-   jöhet), ezért nevet keresünk benne — nem az első elemet vesszük. */
+   jöhet), ezért nevet keresünk benne - nem az első elemet vesszük. */
 const tokenCookie = (response) =>
     (response.headers["set-cookie"] ?? []).find((cookie) => cookie.startsWith("token="));
 
@@ -72,14 +72,14 @@ test("a belépés SÜTIBEN adja a tokent, a törzsben csak a nevet", async () =>
 
     assert.strictEqual(response.status, 200);
     assert.deepStrictEqual(response.body, {name: NAME},
-        "a törzs pontosan a nevet adja — se többet, se mást");
+        "a törzs pontosan a nevet adja - se többet, se mást");
     assert.ok(tokenCookie(response), "a tokennek sütiben kell megérkeznie");
 });
 
 test("a válasz TÖRZSE nem tartalmaz JWT-t sehol", async () => {
     /* Nem a mezőnevet nézzük, hanem az ALAKOT: egy három részből álló, pontokkal
        tagolt base64url szöveg. Így egy "token", "jwt", "accessToken" vagy bármi
-       máshogy nevezett mező is elbukna — a lényeg nem a név, hanem hogy a
+       máshogy nevezett mező is elbukna - a lényeg nem a név, hanem hogy a
        JavaScript kezébe kerül-e a munkamenet. */
     const response = await signIn();
 
@@ -99,10 +99,10 @@ test("a süti httpOnly, SameSite=Strict, az egész appra szól, és lejárat né
         "munkamenet-süti: a böngésző bezárásakor tűnjön el");
 });
 
-test("HTTP-n NINCS Secure jelző — különben a süti ki sem íródna", async () => {
+test("HTTP-n NINCS Secure jelző - különben a süti ki sem íródna", async () => {
     /* Ma sima HTTP-n szolgálunk ki (a VPN titkosít, de a böngésző nem tud róla).
        A `secure` a kérés protokolljához igazodik, tehát HTTPS-re váltva magától
-       bekapcsol — ez a teszt a MAI állapotot rögzíti, és a HTTPS-menetben
+       bekapcsol - ez a teszt a MAI állapotot rögzíti, és a HTTPS-menetben
        szándékosan meg fog bukni, jelezve, hogy át kell írni. */
     const response = await signIn();
 
@@ -118,7 +118,7 @@ test("a /me a sütiből ismeri fel a felhasználót", async () => {
     assert.deepStrictEqual(response.body, {name: NAME});
 });
 
-test("a /me süti NÉLKÜL 401 — ebből tudja a felület, hogy nincs munkamenet", async () => {
+test("a /me süti NÉLKÜL 401 - ebből tudja a felület, hogy nincs munkamenet", async () => {
     const response = await request(app).post("/me").send({});
 
     assert.strictEqual(response.status, 401);
@@ -135,7 +135,7 @@ test("a megújítás FRISS sütit ad, szintén httpOnly-t", async () => {
 
 test("a kijelentkezés TÖRLI a sütit", async () => {
     /* A verzió növelése önmagában érvényteleníti a tokent, de ha a süti a
-       böngészőben maradna, minden további kérés vinné magával — és 401-et kapna.
+       böngészőben maradna, minden további kérés vinné magával - és 401-et kapna.
        A törlés ugyanazokkal a jelzőkkel megy, mint a kiadás; eltérő path-szal a
        böngésző NÉMÁN nem törölne semmit. */
     const cookie = tokenCookie(await signIn());

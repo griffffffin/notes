@@ -14,7 +14,7 @@ describe("bold segédfüggvények", () => {
     });
 
     it("toggleBold: ismételt nyomás LEVESZI (a körülvevő ** felismerése), nem halmoz", () => {
-        // A "**szép**"-ben a "szép" (2..6) kijelölve — a csillagok kívül vannak.
+        // A "**szép**"-ben a "szép" (2..6) kijelölve - a csillagok kívül vannak.
         expect(toggleBold("**szép**", 2, 6)).toEqual({text: "szép", selStart: 0, selEnd: 4});
     });
 
@@ -48,7 +48,7 @@ describe("bold segédfüggvények", () => {
     });
 
     it("normalizeBold: teljes `**…**` párt (részleges szó-bold) VÁLTOZATLANUL hagy", () => {
-        // A felhasználó egyértelműen kijelölte a boldot — nem olvasztjuk össze.
+        // A felhasználó egyértelműen kijelölte a boldot - nem olvasztjuk össze.
         expect(normalizeBold("21 21  1**212** 2112")).toBe("21 21  1**212** 2112");
         expect(normalizeBold("fél**szó**boldolása")).toBe("fél**szó**boldolása");
     });
@@ -67,7 +67,7 @@ describe("bold segédfüggvények", () => {
         expect(normalizeBold("**a **b **c d")).toBe("**a** b **c** d");
     });
 
-    it("normalizeBold: két nyitó, egy záró sincs — az elsőt zárónak érzi", () => {
+    it("normalizeBold: két nyitó, egy záró sincs - az elsőt zárónak érzi", () => {
         expect(normalizeBold("**a **b")).toBe("**a** b");
     });
 });
