@@ -15,12 +15,12 @@ import {describe, expect, it} from "vitest";
    ellenőrzéssel szűkíti; a `<T>` típusparaméter NEM ellenőrzés, csak állítás.
 
    MI ELLEN VÉD. Két néma visszacsúszás ellen, amit semmi más nem fogna meg
-   (l. CLAUDE.md silent-failure lista, [[silent-failure-test-backlog]]):
+   (l. CLAUDE.md, "A NÉMÁN ELROMLÓ MINTÁK"):
 
      1) valaki visszatesz egy `<T>` GENERIKUST a `HandleAxios`-ra, amitől a
         hívók újra `handleAxios<Quote[]>(…)`-tal tipizálhatnák a választ - pont
-        az az üres ígéret, amit 2026-08-15-én kigyomláltunk (a felismerés:
-        [[handleaxios-unchecked-generic]]);
+        az az üres ígéret, amit 2026-08-15-én kigyomláltunk (l. CLAUDE.md,
+        "A GENERIKUS HÍVÁS UGYANEZ");
      2) a `then` válaszának `.data`-ja némán `unknown`-ról KONKRÉT típusra csúszik
         (`AxiosResponse<Session>` stb.), amivel megint ellenőrzés nélkül lehetne
         olvasni a mezőket.
@@ -44,8 +44,7 @@ import {describe, expect, it} from "vitest";
 
 /* A definíciós fájl a teszt mellett van (ugyanaz a könyvtár). A `fileURLToPath`
    kényszere: a Vite átírja a `new URL(import.meta.url)`-t, ezért fájlolvasáshoz a
-   `dirname(fileURLToPath(...))` a helyes, nem a `new URL(...)` (l. CLAUDE.md /
-   [[vite-rewrites-new-url]]). */
+   `dirname(fileURLToPath(...))` a helyes, nem a `new URL(...)`. */
 const AUTH_CONTEXT = join(dirname(fileURLToPath(import.meta.url)), "auth-context.ts");
 const source = readFileSync(AUTH_CONTEXT, "utf8");
 

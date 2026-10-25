@@ -16,10 +16,9 @@ const {countOwned, existsOwned} = require("../ownership");
    adna (l. serverError.js kommentje).
 
    AZ IDEMPOTENS ISMÉTLÉS a határon ÁTMEHET: ha a kliens-adott `id` már a MI
-   elemünk, a create nem hoz létre újat (l. createOnce.js egyedi-index kapuja,
-   [[create-duplicate-idempotency]]). Enélkül egy elveszett-válaszú create
-   újrapróbája a kvóta-határon tévesen elbukna. Ez a második lekérdezés CSAK a
-   határon fut, a gyakorlatban soha.
+   elemünk, a create nem hoz létre újat (l. createOnce.js egyedi-index kapuja).
+   Enélkül egy elveszett-válaszú create újrapróbája a kvóta-határon tévesen
+   elbukna. Ez a második lekérdezés CSAK a határon fut, a gyakorlatban soha.
 
    A SZÁMLÁLÁS a per-user zár (serializePerUser) ELŐTT fut, mert az őr a
    validateObjectId után, a zár előtt áll. Ez azt jelenti, hogy két PÁRHUZAMOS,

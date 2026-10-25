@@ -102,9 +102,9 @@ function retainSection(section, exportDir) {
 }
 
 /* A BEIRATKOZÁS EXPORTJA - a mentés ÖNMAGÁBAN visszafejthetőségéhez (l. exportEnrollment.js
-   és [[offline-restorable-backups]]). Külön a szekció-exporttól: a beiratkozás nem szekció
-   (nincs napi módosítás-ablaka, nem idősor, hanem jelenállapot), ezért stabil néven,
-   retenció nélkül írjuk, és csak ha nem üres - üres/félkész fájl ne írja felül a jót.
+   és E2EE.md 7.). Külön a szekció-exporttól: a beiratkozás nem szekció (nincs napi
+   módosítás-ablaka, nem idősor, hanem jelenállapot), ezért stabil néven, retenció
+   nélkül írjuk, és csak ha nem üres - üres/félkész fájl ne írja felül a jót.
 
    ELTÉRÉS a szekció-exporttól (daily-export.js szekció-ága): EXPORT_USER_ID NÉLKÜL a szekció-
    export „mindenki"-re esik, a beiratkozás-export viszont KIHAGYJA magát. Indok: a beiratkozás

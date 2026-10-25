@@ -1,8 +1,8 @@
 /* MENTÉS-VISSZAFEJTŐ - a titkosított napi export nyílt JSON-ná fejtése, APP/BÖNGÉSZŐ/
-   SZERVER NÉLKÜL, nyers Node-dal. Ez az [[offline-restorable-backups]] kemény
-   követelménye: a mentést az app elérhetetlensége (épp az a fenyegetés, ami ellen a
-   mentés van) esetén is vissza lehessen olvasni. A kör-teszt (decrypt-export.test.js)
-   bizonyítja, hogy ez TÉNY, nem hit (E2EE.md 7.).
+   SZERVER NÉLKÜL, nyers Node-dal. Ez a mentés kemény követelménye: a mentést az app
+   elérhetetlensége (épp az a fenyegetés, ami ellen a mentés van) esetén is vissza
+   lehessen olvasni. A kör-teszt (decrypt-export.test.js) bizonyítja, hogy ez TÉNY, nem
+   hit (E2EE.md 7.).
 
    A VISSZAFEJTŐ LÁNC (l. E2EE.md 3-4.). Két titok kell: a jelszó és - ha a wrappedMk
    borsozott - a bors (E2EE_PEPPER):

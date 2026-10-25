@@ -18,7 +18,7 @@
          nyers findByIdAndDelete-tel kerülné meg a segédet (és vele a számlálót),
          AUTOMATIKUSAN megbukik.
 
-   A forrás-szken önmaga is némán elromolhat (l. [[source-scanning-guards-two-shapes]]):
+   A forrás-szken önmaga is némán elromolhat (üres sweep = hamis zöld):
    ezért az osztályozó TISZTA függvény, mutáció-próbával, és külön kontroll követeli
    meg, hogy az allowlistelt írásokat TÉNYLEG megtalálja - ha a regex elromlik, az
    bukik, nem a sweep zöldül üresen. */

@@ -26,11 +26,10 @@
    már csak a saját elemre fut. Itt a másik osztályt fogjuk: a collection-szintű
    OLVASÁST, ahol a hiányzó szűrő nem egy, hanem az összes fiók adatát adná.
 
-   A KAPU ÖNMAGA IS NÉMÁN ELROMOLHAT (l. [[source-scanning-guards-two-shapes]]): ha
-   a felismerő regex elromlik, üresen futna és zölden hazudna. Ezért az osztályozó
-   TISZTA függvény (fs-mentes), és mutáció-próbával, kontrollokkal állítjuk, hogy
-   tényleg diszkriminál; a valós sweep mellett külön kontroll követeli meg, hogy
-   legyen mit vizsgálnia. */
+   A KAPU ÖNMAGA IS NÉMÁN ELROMOLHAT: ha a felismerő regex elromlik, üresen futna és
+   zölden hazudna. Ezért az osztályozó TISZTA függvény (fs-mentes), és mutáció-próbával,
+   kontrollokkal állítjuk, hogy tényleg diszkriminál; a valós sweep mellett külön
+   kontroll követeli meg, hogy legyen mit vizsgálnia. */
 const {describe, it} = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");

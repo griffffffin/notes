@@ -1,6 +1,6 @@
 /* A BEIRATKOZÁS KIVÉTELE A NAPI MENTÉSHEZ - hogy a mentés ÖNMAGÁBAN visszafejthető legyen
-   (a decrypt-export.js bemenete). Ez az [[offline-restorable-backups]] „app nélkül is
-   visszaállítható" ígéretének a kulcs-fele: a szekció-fájlokban a `ciphertext` van, a
+   (a decrypt-export.js bemenete). Ez a mentés „app nélkül is visszaállítható"
+   ígéretének a kulcs-fele: a szekció-fájlokban a `ciphertext` van, a
    feloldáshoz kellő beiratkozás (wrappedMk + kdfSalt + kdf) viszont a `users` táblában ül,
    amit a napi export SZÁNDÉKOSAN kihagy (a jelszó-hash ÉS a draftKey miatt, l. models/users.js).
 

@@ -13,7 +13,7 @@
 
    MA TISZTA, DE NEM VÉDETT. A `.lean()` egyedül a napi exportban él (scripts/, a
    controllereken KÍVÜL - a mentésnek a teljes doksi KELL, feltétel nélkül, l.
-   [[backup-unconditional-and-export-word]]); a controllerekben sehol. De semmi nem
+   CLAUDE.md, 7. néma minta); a controllerekben sehol. De semmi nem
    AKADÁLYOZZA, hogy egy jövőbeli lista-végpont - például a ~10k elemű szekciók
    lapozásához, teljesítményért - bevezesse, és akkor a whitelist némán megkerülhető
    lesz. Ez a kapu ezt teszi elfelejthetetlenné: a controllers/ egyetlen fájlja sem
@@ -28,11 +28,11 @@
    konstrukcióból ad ki mezőket. A kaput a lean egyértelmű esetére szabjuk; ha
    valaha az aggregate is vektorrá válik, az a saját, külön kapuja.
 
-   A KAPU ÖNMAGA IS NÉMÁN ELROMOLHAT (üres sweep = hamis zöld, l.
-   [[source-scanning-guards-two-shapes]]): ha a felismerő regex vagy a bejárás
-   elromlik, üresen futna és zölden hazudna. Ezért az osztályozó TISZTA függvény
-   (fs-mentes), és mutáció-próbával, kontrollal állítjuk, hogy tényleg diszkriminál;
-   külön kontroll követeli meg, hogy a bejárás egyáltalán találjon fájlokat. */
+   A KAPU ÖNMAGA IS NÉMÁN ELROMOLHAT (üres sweep = hamis zöld): ha a felismerő regex
+   vagy a bejárás elromlik, üresen futna és zölden hazudna. Ezért az osztályozó TISZTA
+   függvény (fs-mentes), és mutáció-próbával, kontrollal állítjuk, hogy tényleg
+   diszkriminál; külön kontroll követeli meg, hogy a bejárás egyáltalán találjon
+   fájlokat. */
 const {describe, it} = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");

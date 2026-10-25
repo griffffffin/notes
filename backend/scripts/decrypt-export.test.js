@@ -1,5 +1,5 @@
 /* A MENTÉS-VISSZAFEJTŐ (decrypt-export.js) HÁLÓJA - a kör-teszt, ami a „vissza lehet
-   állítani"-t TÉNNYÉ teszi (E2EE.md 7., [[offline-restorable-backups]]).
+   állítani"-t TÉNNYÉ teszi (E2EE.md 7.).
 
    A teszt szíve a GOLDEN-VEKTOR: egy VALÓDI frontend e2ee-kóddal (deriveKek + wrapMasterKey
    + encryptContent) legyártott, befagyasztott minta. Azért így, mert a szkript és a frontend
@@ -134,7 +134,7 @@ test("TÖBB dokumentum: mind visszafejtődik, a névtelen idézet is", async () 
     const masterKey = Buffer.from(GOLDEN.mkBase64, "base64");
     const id2 = "5eb7cf5a86d9755df3a6c593";
     // Névtelen idézet (nincs author) - a mentésből SEMMI nem zárhat ki elemet
-    // ([[backup-unconditional-and-export-word]]); a visszafejtésnek is át kell engednie.
+    // (l. CLAUDE.md, 7. néma minta); a visszafejtésnek is át kell engednie.
     const content2 = {quote: "Második idézet.", fontSize: 20, createdAt: "2026-01-01T00:00:00.000Z"};
     const doc2 = {
         _id: id2, user: "u1",
