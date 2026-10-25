@@ -37,13 +37,22 @@ Források: [Chromium `ImeUtils.java`](https://chromium.googlesource.com/chromium
 ## 2. Képernyőkép, feladatváltó-pillanatkép, lap-bélyegkép
 
 **A korlát.** Az Android a háttérbe tett app utolsó képéről pillanatképet ment a feladatváltóhoz,
-és a Chrome a lapváltóhoz is tárolhat bélyegképet a lapokról (ezt nem mértük). Mindkettő a
-megjelenített tartalom képe, a lemezen.
+és a Chromium a lapváltóhoz is bélyegképet tárol a lapokról: a saját tervdokumentuma szerint a
+memória mellett lemezen is, közösségi jelentések szerint privát módban is (a lemezen nem mértük,
+root nélkül nem is mérhető). Mindkettő a megjelenített, visszafejtett tartalom képe.
 
-**Amit a weblap NEM tud.** Ezeket egy lap nem tilthatja.
+**Amit a weblap tud.** Elrejtéskor azonnal kitakarja a tartalmat (`E2EE.md` 6.3),
+így a később készülő kép már a takarót mutatja. A korábban készülő képet nem éri el, ezért ez
+csökkentés, nem tiltás. Szemmel ellenőrizhető: amit az app-váltó és a Chrome lapráccsa mutat, az
+a pillanatkép.
 
-**Amit a natív app tud.** A `FLAG_SECURE` ablak-jelzővel a rendszer nem készít róla
-képernyőképet, és a feladatváltóban sem mutatja a tartalmát.
+**Amit a natív app tud.** Androidon a `FLAG_SECURE` ablak-jelzővel a rendszer nem készít róla
+képernyőképet, és a feladatváltóban sem mutatja a tartalmát. iOS-en a háttérbe lépéskor egy
+takaró nézet kerül a tartalom fölé, mert a rendszer ekkor készíti a feladatváltó képét.
+
+Források: [a Chromium ThumbnailCache tervezése](https://codereview.chromium.org/262543002/),
+[Tor Browser: Android website snapshots](https://gitlab.torproject.org/tpo/applications/tor-browser/-/issues/43038)
+(ellenőrizve 2026-10-25).
 
 ## 3. A böngésző saját tárolói és szolgáltatásai
 
@@ -53,7 +62,23 @@ bélyegképei - ezek a böngésző funkciói, nem a lapmotoré. **Nem mérve:** 
 egy WebView-s próbaappon ugyanazzal a maradvány-méréssel kell ellenőrizni, mint a Chrome-ot
 (`E2EE.md` 1.: a munkamenet-fájl mérése).
 
-## 4. Amiben a natív app sem segít: a swap
+## 4. A képernyőzár és az alvás
+
+**A korlát.** A kulcsot csak addig lehet eldobni, amíg a kód fut. Alvás alatt (lecsukott laptop)
+semmi nem fut, és nem minden platform jelzi a lapnak a képernyőzárat: ahol nem, ott a kulcs az
+alvás alatt a memóriában marad (`E2EE.md` 1.).
+
+**Amit a weblap tud.** A lap elrejtésekor dob, és ahol a böngésző engedi, a
+képernyőzárra is: az Idle Detection API (`IdleDetector`, Chromium, engedéllyel) jelzi a zárolást
+(`E2EE.md` 6.3).
+
+**Amit a natív app tud.** Megkapja az operációs rendszer zárolás- és alvás-eseményét, és a
+kulcsot ELŐTTE eldobja: Androidon a képernyő kikapcsolásakor (`ACTION_SCREEN_OFF`), iOS-en a
+védett adatok elérhetetlenné válásakor (`protectedDataWillBecomeUnavailable`); egy asztali
+burokban az OS alvás- és zárolás-értesítésére (Electronban például a `powerMonitor` `suspend` és
+`lock-screen` eseményére). Így dolgoznak az asztali jelszókezelők is.
+
+## 5. Amiben a natív app sem segít: a swap
 
 A kilapozott memória (swap, hibernálás) ellen a natív app sem véd teljesen: a `mlock` csak kis,
 a saját folyamatában lévő puffereket rögzíthet (például egy kulcsot), a WebView-ban megjelenített

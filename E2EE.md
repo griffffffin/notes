@@ -62,8 +62,22 @@ VPS-szolgáltató memória-hozzáférése) ellen véd. Ezután a szerver csak **
     tárba, és tétlenségnél zár (6.5);
   - **a billentyűzet tanulása** (személyes szótár, akár felhős szinkronnal): lapból nem
     tiltható; natív burokban a `IME_FLAG_NO_PERSONALIZED_LEARNING` igen (NATIV-APP.md);
-  - **képernyőkép, feladatváltó-pillanatkép, lap-bélyegkép** (Android): csak natív app
-    tilthatja (`FLAG_SECURE`, NATIV-APP.md);
+  - **képernyőkép, feladatváltó-pillanatkép, lap-bélyegkép**: az Android az app-váltó képét,
+    a Chromium a saját tervdokumentuma és közösségi jelentések szerint a lapváltó bélyegképét is
+    lemezre írhatja, privát módban is - a megjelenített, visszafejtett tartalom KÉPÉT. Tiltani csak
+    natív app tudja (`FLAG_SECURE`, NATIV-APP.md); a weblap annyit tehet, hogy elrejtéskor azonnal
+    kitakarja a tartalmat (6.3), így a később készülő kép már a takarót mutatja. Root nélkül is
+    ellenőrizhető, szemmel: amit az app-váltó és a Chrome lapráccsa mutat, az a pillanatkép.
+    Asztalon a Windows Recall képernyőképeiből a felhasználó zárhatja ki az oldalt (a
+    szűrőlistájával); weblap tudomásunk szerint nem kérheti ki magát;
+  - **az alvó gép memóriája**: alvás alatt semmilyen kód nem fut, a kulcsot tehát csak ELŐTTE
+    lehet eldobni (6.3: a lap elrejtésekor és - ahol a böngésző jelzi - a képernyőzárkor); ahol
+    egyik jelzés sem jön, a kulcs az alvás alatt a memóriában marad. A végső védelem az operációs
+    rendszeré (hibernálás titkosított lemezre, memóriatitkosítás), natív appban az OS
+    alvás-eseménye (NATIV-APP.md);
+  - **a vágólap**: ami az appból kimásolódik, a rendszer vágólapjára (és a billentyűzet vagy az
+    operációs rendszer vágólap-előzményébe, akár felhős szinkronjába) kerül, a titkosításunkon
+    kívül;
   - a Chrome **AI-alapú előzmény-keresése**, ha a felhasználó bekapcsolja, a látott oldalak
     szövegéből részleteket tárol a profilban; lap-szintű tiltását nem találtuk, és titkosítani
     sem lehet előle, mert a végpont maga a böngésző: amit a felhasználó olvas, azt a böngésző
@@ -660,14 +674,42 @@ automatikus zárolás, a KIJELENTKEZÉSI IDŐHÖZ kötve** (a user javaslata): n
 EGY óra marad - a 15 perces tétlenségi kijelentkezés (`IDLE_LOGOUT_MS`, ami a token
 élettartamával egyezik). A tétlenségi ág - az F3b-0 óta böngésző-szintű, és csak helyben zár
 (6.6) - a függő mentések lefutása után eldobja az MK-t; a helyi tár és az eszköz-titok ilyenkor
-MARAD (életciklus: 6.5, O6). A rés a REJTETT lap: a háttérbe tett lapon a
-böngésző az időzítőket ritkítja, telefonon a lapot le is fagyaszthatja (dokumentált
-viselkedés) - a 15 perces ellenőrzés így nem fut le időben, az MK addig a memóriában ül.
-Ezért: (1) a lap visszatérésekor (`visibilitychange`/`resume`) a tartalom ELŐTT fut le
-ugyanaz a 15 perces szabály; (2) ⬜ a lefagyasztás pillanatában (Chrome `freeze` esemény) az
-MK eldobása - hogy ez telefonon elfogadható-e (milyen hamar fagyaszt az Android egy háttérbe
-tett lapot), az F4 előtt mérendő. A lopott, feloldott állapotú telefon memóriájában így nem
-marad kulcs (a 6.5 fenyegetésmodelljének egyetlen nyitott rése a helyi tárnál).
+MARAD (életciklus: 6.5, O6). Rejtett lapon a 15 perces ellenőrzésre nem lehet építeni: a
+háttérbe tett lapon a böngésző az időzítőket ritkítja, telefonon a lapot le is fagyaszthatja
+(dokumentált viselkedés), egy alvó gépen pedig semmi nem fut.
+
+**A döntés (a user, 2026-10-25): SZIGORÚ zárolás.** Az elv: a kulcsot nem a lejáratkor dobjuk
+el (akkor a lap már nem futhat), hanem az utolsó pillanatban, amikor még biztosan fut:
+1. **A lap elrejtésekor** (`visibilitychange: hidden`) azonnal, türelmi idő nélkül, minden
+   böngészőben ugyanúgy: a függő mentés és a titkosított piszkozat elkészül (a lap ekkor még
+   teljesen él), a kulcsbájtok nullázódnak, a megjelenített tartalom kitakarva (az app-váltó
+   pillanatképe miatt, 1.), majd újratöltés - az az egyetlen eszköz, amivel egy lap a teljes
+   JS-memóriáját eldobja, a visszafejtett tartalmat is.
+2. **A képernyőzárra is**, ahol a böngésző jelzi: Idle Detection API (`IdleDetector`,
+   `screenState: "locked"`; Chromium, egyszeri engedély, a Permissions-Policy-ben
+   `idle-detection=(self)`). Nem mindenhol jön ilyen jelzés, és a lap elrejtése sem minden
+   platformon követi a képernyőzárat: ahol egyik sem jön, a kulcs az alvás alatt a memóriában
+   marad (1.); natív appban az OS eseménye fedi (NATIV-APP.md).
+3. **`pagehide`-ra** (a vissza-előre gyorsítótárba kerülő lap) ugyanígy.
+4. **Visszatéréskor** (`pageshow`, `resume`, `visible`) a tartalom ELŐTT fut le a szabály.
+
+A LÁTHATÓ lapra a 15 perces tétlenségi szabály marad. Egy rejtett lapnak egy látható, feloldott
+lap jelszó nélkül visszaadhatja az MK-t (BroadcastChannel). Ha az appnak egyetlen látható lapja
+sincs, a munkamenet is helyben lezárul (a süti közös, ezért csak ekkor): a zárolt állapotnak
+munkamenet sem kell, a visszaút a szerver felé menő belépés (3.), és a tolvaj a sütivel törölni
+sem tud. *Az ára, kimondva:* telefonon minden app-váltás és képernyőzár után feloldás kell;
+asztalon a másik LAPRA váltás zárol, a másik ALKALMAZÁSBA váltás nem (az ablak látható marad);
+zárolás nélküli másolgatáshoz osztott képernyő vagy külön ablak. Ha a használatban túl szigorú,
+türelmi idővel lazítható - akkor alvás alatt és a jelzés nélkül felfüggesztő böngészőkben a
+kulcs a visszatérésig marad.
+
+**Biometrikus feloldás (6.5 O5) - a jelszó MELLETT, nem helyette** (a user döntése,
+2026-10-25): passkey + WebAuthn PRF, de jelszó kell, ha az utolsó HASZNÁLAT óta legalább 5 óra
+eltelt (egy éjszakát megfog, egy 2 órás letételt nem; az „utolsó jelszó óta" mérés egy hosszú
+aktív napon is kérne); közte ujjlenyomat. Mellékhaszna: a jelszót így rendszeresen beírod, nem
+felejted el - helyreállító kulcs nincs. A kulcsanyagot a szerver itt is csak a passkey-aláírás
+ellenőrzése után adja ki (3.); hogy az 5 órás szabályt a kliens vagy a szerver tartja (az
+utóbbinak időbélyeget kellene tárolnia), a megvalósításkor dől el.
 
 ### 6.4 ✅ A delta-szinkron protokollja (eldöntve; a mérés diktálta részletek is jóváhagyva 2026-10-01)
 
@@ -780,7 +822,7 @@ OS-fiók ugyanazon a gépen (rendszergazda is).
 | **O2** vödrök + manifest, HKDF(MK) | vödör-szám, összméret, írás ideje | régi vödrök, az MK-val örökké nyithatók | mint O0 | = T1 | 1,24 s |
 | **O3** = O2 + titkosított index | = O2 | = O2 | mint O0 | = T1 | 0,45 s |
 | **O4** eszközhöz kötött, nem kinyerhető `CryptoKey` az IndexedDB-ben (jelszó nélküli nyitás) | **minden** - MÉRVE: a JS-ből nem exportálható kulcs nyers bájtjai ott vannak a LevelDB-naplóban (a „nem kinyerhető" csak a JS-API-nak szól) | minden | XSS a ZÁROLT tárat is olvassa | rendszergazda mindent | jelszó nélkül nyit |
-| **O5** passkey / WebAuthn PRF (későbbi feloldás) | = O3 | = O3 | = O3 | = O3 | = O3 (biometria a jelszó helyett) |
+| **O5** passkey / WebAuthn PRF (későbbi feloldás) | = O3 | = O3 | = O3 | = O3 | = O3 (biometria a jelszó mellett: 5 óra használatlanság után jelszó, 6.3) |
 | **O6** = O3 + szerver-oldali eszköz-titok a HKDF sójában | = O3 | **kijelentkezés után kriptográfiailag halott** | = O3 | = O3 | = O3 (a titkot a feloldás után egy külön végpont hozza, 6.6 F3b-1) |
 | **O7** tároló-csere (OPFS, Cache API, localStorage) | biztonságilag azonos a választott titkosítással | azonos | azonos | azonos | - |
 
@@ -1160,22 +1202,17 @@ változik.
   nevet és egy „be van iratkozva" jelzőt ad, a zár-képernyő pedig a szerver felé lép be. Őre:
   teszt, hogy süti-alapú válasz soha nem ad kulcsanyagot.
 - ⬜ Termék előtt újranézni: helyreállító kulcs hiánya (jelszóvesztés = teljes adatvesztés).
-- ⬜ **F4-ELŐFELTÉTEL - a zárolás a háttérbe tett és a lefagyasztott lapon** (6.3; a
-  user kérése 2026-10-21: „majd megcsináljuk, ha ott tartunk"): (1) a lap visszatérésekor
-  (`visibilitychange`/`resume`) a tartalom ELŐTT fut le a 15 perces szabály; (2) a
-  lefagyasztáskor (Chrome `freeze`) az MK eldobása - az Android háttér-viselkedésének mérése
-  után; (3) **a rejtett lap zárása** (a user döntése, 2026-10-23): ha a lap 15 percig
-  (`IDLE_LOGOUT_MS`) rejtve van, akkor is zár, ha közben egy másik lapon van aktivitás -
-  jellemzően épp a háttérben álló lapot lapozza ki az operációs rendszer a swapre (1.). A
-  tétlenségi ág helyi útját futtatja (mentések → piszkozat-kulcs + MK eldobása →
-  újratöltés), a munkamenetet viszont nem zárja le, mert a többi lap él. Az újratöltés az
-  egyetlen eszköz, amivel egy lap a teljes JS-memóriáját eldobja, a visszafejtett tartalmat
-  is, amit felülírni nem lehet. Visszatéréskor egy feloldott másik lap jelszó nélkül adja
-  vissza az MK-t (BroadcastChannel), különben jelszó kell. Az F3b-0 óta a szabály a lapok KÖZÖS órájával dolgozik: egy lefagyasztott lap a többiek
-  aktivitás-jelzéseit közben nem dolgozta fel, tehát visszatéréskor a nézete elavult lehet - a
-  döntés előtt a többi lap állását meg kell várni vagy kérdezni. Hogy a böngésző a lefagyasztás
-  alatt érkezett csatorna-üzeneteket visszatéréskor kézbesíti-e, és a `resume` előtt vagy után:
-  mérendő.
+- ⬜ **F4-ELŐFELTÉTEL - a szigorú zárolás** (6.3; a user döntései 2026-10-21, -23 és -25): a lap
+  elrejtésekor azonnal (mentés + piszkozat → kulcsnullázás → kitakarás → újratöltés), a
+  képernyőzárra az Idle Detection API-val, `pagehide`-ra ugyanígy, visszatéréskor a szabály a
+  tartalom előtt, és a munkamenet helyi lezárása, ha az appnak nincs látható lapja (a süti
+  közös, ezért a lapoknak egyeztetniük kell). Ez váltja ki a 2026-10-23-i „15 perc után zár a
+  rejtett lap" szabályt és a `freeze`-re épülő változatot (a Chrome csak rejtett lapot fagyaszt,
+  azt pedig a szigorú mód már zárolta). Az F3b-0 óta a tétlenség a lapok KÖZÖS órájával dolgozik:
+  egy visszatérő lap nézete elavult lehet, a döntés előtt a többi lap állását meg kell kérdezni.
+  Mérendő: a kitakarás a telefon app-váltójában és a Chrome lapráccsában (szemmel, root
+  nélkül), és hogy a lapok közti csatorna üzenetei egy elrejtés és visszatérés körül milyen
+  sorrendben érkeznek.
 - ⏳ F3: a maradék telefonos mérés (50 000 idézet + 10 000 jegyzet, 6.7) - az F3b-5-ben. A D5
   újranézve (2026-10-05); a mobilnetes hálózati mérés opcionális (6.7).
 - ⏭ Később (a user kérése, 2026-10-21): **visszaállítás a helyi ép példányból** - ha egy elem
