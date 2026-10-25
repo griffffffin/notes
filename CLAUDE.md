@@ -174,6 +174,12 @@ elmaradt átvezetés.
 ## Stílus / munkamódszer
 
 - A kommunikáció magyarul megy.
+- **Gondolatjel: a sima kötőjel (`-`).** A user a `-`-t szereti; a hosszú gondolatjelet
+  (em dash, U+2014) és az en dasht (U+2013) nem (a user elve, 2026-10-25). Ez mindenre
+  vonatkozik: a usernek írt válaszokra, a program kiírt szövegeire, a kommentekre, a
+  tesztekre, a dokumentumokra és a commit-üzenetekre. A repóban egyik jel sem fordul elő,
+  és ezt teszt őrzi (`backend/src/noLongDashes.test.js`, minden verziózott szövegfájlon);
+  ahol magát a jelet kell leírni, ott escape-pel (`\u2014`).
 - Minden lépéshez magyarázat kell (mit miért csinálunk) - a felhasználó tanulni
   akar programozás közben, újra el akar helyezkedni webfejlesztőként
 - A magyarázatok legyenek inkább terjengősek, mint tömörek: új eszköz vagy fogalom
