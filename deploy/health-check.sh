@@ -9,10 +9,9 @@
 # használhatatlan — épp ezt a rést tömi be ez a szkript.
 #
 # ŐSZINTE KORLÁT: az újraindítás CSAK akkor gyógyít, ha a baj magában az app
-# folyamatában van. Ha a FerretDB vagy a Postgres áll, vagy a /opt nincs
-# feloldva, az újraindítás nem segít semmin. Ezért van hűtési idő: inkább
-# hangosan naplózunk, mint hogy percenként újraindítgassunk valamit, ami nem
-# attól romlott el.
+# folyamatában van. Ha a FerretDB vagy a Postgres áll, az újraindítás nem
+# segít semmin. Ezért van hűtési idő: inkább hangosan naplózunk, mint hogy
+# percenként újraindítgassunk valamit, ami nem attól romlott el.
 #
 # A kimenet a journalba megy (a systemd a service stdout-ját odairányítja):
 #   journalctl -u notes-health.service
@@ -73,9 +72,9 @@ else
     send_mail() { return 1; }
 fi
 
-# Ha a service szándékosan áll (tipikusan reboot után, feloldatlan /opt
-# mellett), nincs mit ellenőrizni: nem a mi dolgunk elindítani, amit valaki
-# vagy valami tudatosan leállított.
+# Ha a service szándékosan áll (pl. karbantartáshoz kézzel leállították),
+# nincs mit ellenőrizni: nem a mi dolgunk elindítani, amit valaki vagy valami
+# tudatosan leállított.
 if ! systemctl is-active --quiet "$SERVICE"; then
     exit 0
 fi
@@ -140,7 +139,7 @@ if [ "$elapsed" -lt "$RESTART_COOLDOWN" ]; then
     restart_note="NEM indítottam újra: az előző újraindítás ${elapsed}s-e volt (hűtési idő: ${RESTART_COOLDOWN}s).
 Ha ez ismétlődik, a hiba NEM az appban van."
     log "NEM indítom újra: az előző újraindítás ${elapsed}s-e volt (hűtési idő: ${RESTART_COOLDOWN}s)."
-    log "Ha ez ismétlődik, a hiba NEM az appban van - nézd meg: systemctl status ferretdb.service, és hogy a /opt fel van-e oldva."
+    log "Ha ez ismétlődik, a hiba NEM az appban van - nézd meg: systemctl status ferretdb.service 'postgresql@*'"
 else
     echo "$now" > "$LAST_RESTART_FILE"
     log "Újraindítom a(z) ${SERVICE}-t."
@@ -165,7 +164,7 @@ Amit érdemes megnézni:
   systemctl status notes.service
   systemctl status ferretdb.service
   journalctl -u notes-health.service -n 50
-  mount | grep /opt        (fel van-e oldva a titkosított kötet)
+  systemctl status 'postgresql@*'   (a FerretDB háttértára)
 
 Erről a hibáról ez az EGYETLEN levél; a következőt akkor kapod, ha az app
 újra válaszol."; then
