@@ -180,6 +180,11 @@ elmaradt átvezetés.
   tesztekre, a dokumentumokra és a commit-üzenetekre. A repóban egyik jel sem fordul elő,
   és ezt teszt őrzi (`backend/src/noLongDashes.test.js`, minden verziózott szövegfájlon);
   ahol magát a jelet kell leírni, ott escape-pel (`\u2014`).
+- **Csak repón belüli forrásra hivatkozunk.** Egy kommentben vagy dokumentumban a repón kívüli
+  forrásra mutató hivatkozás - a dupla szögletes zárójelbe írt (wiki-stílusú) név, vagy az
+  `l. <név> memória` alak - a repó olvasójának sehova nem vezet. A helyére repón belüli forrás
+  (CLAUDE.md, E2EE.md, egy fájl) vagy maga a magyarázat kerül. Teszt őrzi
+  (`backend/src/noDanglingReferences.test.js`).
 - Minden lépéshez magyarázat kell (mit miért csinálunk) - a felhasználó tanulni
   akar programozás közben, újra el akar helyezkedni webfejlesztőként
 - A magyarázatok legyenek inkább terjengősek, mint tömörek: új eszköz vagy fogalom
