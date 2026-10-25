@@ -100,9 +100,9 @@ test("üres bemenet: minden nulla, a levél akkor is elmegy", () => {
 });
 
 test("a formátum kiírja a notice/info számokat és az időszakot", () => {
-    const digest = digestOf([], {period: "2026-09-14 – 2026-09-21", infoCount: 141, noticeCount: 1});
+    const digest = digestOf([], {period: "2026-09-14 - 2026-09-21", infoCount: 141, noticeCount: 1});
 
-    assert.match(digest, /Időszak: 2026-09-14 – 2026-09-21/);
+    assert.match(digest, /Időszak: 2026-09-14 - 2026-09-21/);
     assert.match(digest, /notice \(5\): 1/);
     assert.match(digest, /info \(6\): 141/);
 });

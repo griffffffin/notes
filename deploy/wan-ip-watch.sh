@@ -65,7 +65,7 @@ current="$(dig +short +time=5 +tries=2 myip.opendns.com "@$RESOLVER" 2>/dev/null
 # üres sort, timeoutnál hibaszöveget is adhat — azt elmenteni és "változásnak"
 # venni hamis riasztás lenne, ami után a következő valódit már nem hisszük el.
 if ! printf '%s' "$current" | grep -qE '^([0-9]{1,3}\.){3}[0-9]{1,3}$'; then
-    log "A publikus cím most nem volt lekérdezhető (válasz: '${current:-üres}') — nem hiba, csak kihagyjuk."
+    log "A publikus cím most nem volt lekérdezhető (válasz: '${current:-üres}') - nem hiba, csak kihagyjuk."
     exit 0
 fi
 
@@ -92,7 +92,7 @@ send_mail "Notes: MEGVÁLTOZOTT a publikus IP-cím" \
   Régi:  $previous
   Új:    $current
 
-Amíg ezt nem vezeted át, a VPN KÍVÜLRŐL NEM ÉPÜL FEL — a kliens némán
+Amíg ezt nem vezeted át, a VPN KÍVÜLRŐL NEM ÉPÜL FEL - a kliens némán
 próbálkozik tovább a régi címen.
 
 Teendő a WireGuard-klienseken (laptop, telefon), az Endpoint sorban:

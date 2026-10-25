@@ -123,13 +123,13 @@ async function runSpread({sections, write, log = console.log, warn = console.err
             const bad = unrankable(userItems);
             if (bad.length > 0) {
                 skipped++;
-                warn(`${section.name}: a(z) ${user} listája KIHAGYVA — ${bad.length} elemnek nincs ` +
+                warn(`${section.name}: a(z) ${user} listája KIHAGYVA - ${bad.length} elemnek nincs ` +
                     `rangsorolható sorszáma (${bad.slice(0, 10).join(", ")}${bad.length > 10 ? ", …" : ""}).`);
                 continue;
             }
             const spread = spreadPlan(userItems);
             const plan = [...spread, ...restampPlan(userItems, spread)];
-            log(`${section.name}: a(z) ${user} — ${userItems.length} elem, ${plan.length} írás` +
+            log(`${section.name}: a(z) ${user} - ${userItems.length} elem, ${plan.length} írás` +
                 (write ? "" : " (száraz futás, nem írt)"));
             if (write && plan.length > 0) {
                 await countChanges(section.model, user, ({reserve}) => applyPlan(section.model, user, plan, reserve));
@@ -149,7 +149,7 @@ async function main() {
     await mongoose.connect(process.env.DATABASE);
     const {writes, skipped} = await runSpread({sections, write});
     await mongoose.disconnect();
-    console.log(write ? `\nKész: ${writes} írás.` : "\nSzáraz futás — írni a --write kapcsolóval lehet.");
+    console.log(write ? `\nKész: ${writes} írás.` : "\nSzáraz futás - írni a --write kapcsolóval lehet.");
     if (errors.length > 0 || skipped > 0) process.exit(1);
 }
 

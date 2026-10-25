@@ -37,13 +37,13 @@ if [ -r "$MAIL_LIB" ]; then
     # shellcheck disable=SC1090
     . "$MAIL_LIB"
 else
-    echo "Nincs mail-lib.sh ($MAIL_LIB) — nem tudok levelet küldeni."
+    echo "Nincs mail-lib.sh ($MAIL_LIB) - nem tudok levelet küldeni."
     send_mail() { return 1; }
 fi
 
 # Az időszak felirata + a NEM-hiba szintek darabszáma (ezek CSAK SZÁMOK, nem
 # tartalom): notice (5) és info (6) — a user kérte, hogy ezek is menjenek ki.
-period="$(date -d "$SINCE" '+%Y-%m-%d') – $(date '+%Y-%m-%d')"
+period="$(date -d "$SINCE" '+%Y-%m-%d') - $(date '+%Y-%m-%d')"
 info_count="$(journalctl -u "$UNIT" --since "$SINCE" -p 6..6 -o cat 2>/dev/null | wc -l | tr -d '[:space:]')"
 notice_count="$(journalctl -u "$UNIT" --since "$SINCE" -p 5..5 -o cat 2>/dev/null | wc -l | tr -d '[:space:]')"
 

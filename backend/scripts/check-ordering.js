@@ -107,7 +107,7 @@ async function main() {
             }
             if (ties.length > 0) {
                 console.log(`${section.name}: a(z) ${user} felhasználónál HOLTVERSENY ${ties.length} sorszámon ` +
-                    "(nem hiba — az azonosító dönt —, de a szerver maga nem hoz létre ilyet).");
+                    "(nem hiba - az azonosító dönt -, de a szerver maga nem hoz létre ilyet).");
             }
             const counter = counters.get(user)?.[section.name] ?? 0;
             const {missing, duplicates, beyondCounter, legacyUpdatedAt} = seqProblemsFor(userItems, counter);
@@ -115,30 +115,30 @@ async function main() {
             if (duplicates.length > 0) {
                 broken++;
                 console.error(`${section.name}: a(z) ${user} felhasználónál ISMÉTLŐDŐ változás-jel ${duplicates.length} értéken ` +
-                    `(${duplicates.slice(0, 10).join(", ")}) — a szinkron kurzora átugorhatna egy írást.`);
+                    `(${duplicates.slice(0, 10).join(", ")}) - a szinkron kurzora átugorhatna egy írást.`);
             }
             if (beyondCounter.length > 0) {
                 broken++;
                 console.error(`${section.name}: a(z) ${user} felhasználónál ${beyondCounter.length} elem változás-jele ` +
-                    `NAGYOBB a számlálónál (${counter}): ${list(beyondCounter)} — a szinkron ezeket sosem éri el.`);
+                    `NAGYOBB a számlálónál (${counter}): ${list(beyondCounter)} - a szinkron ezeket sosem éri el.`);
             }
             for (const [ids, what] of [[missing, "változás-jel (seq) nélkül"], [legacyUpdatedAt, "régi updatedAt-tel"]]) {
                 if (ids.length === 0) continue;
                 const line = `${section.name}: a(z) ${user} felhasználónál ${ids.length} elem ${what}: ${list(ids)}`;
-                if (migrated) { broken++; console.error(line + " — az átállás után ilyen nem maradhat."); }
-                else console.log(line + " (az átállás előtt várható — a spread-ordering pótolja).");
+                if (migrated) { broken++; console.error(line + " - az átállás után ilyen nem maradhat."); }
+                else console.log(line + " (az átállás előtt várható - a spread-ordering pótolja).");
             }
         }
-        console.log(`${section.name}: ${items.length} elem, ${byUser.size} felhasználó — megnézve`);
+        console.log(`${section.name}: ${items.length} elem, ${byUser.size} felhasználó - megnézve`);
     }
 
     await mongoose.disconnect();
     if (errors.length > 0) {
-        console.error("\nVolt nyilatkozat nélküli modell — azt a szekciót NEM néztem meg.");
+        console.error("\nVolt nyilatkozat nélküli modell - azt a szekciót NEM néztem meg.");
         process.exit(1);
     }
     if (broken > 0) {
-        console.error(`\n${broken} sérült lista. A javítás EMBERI döntés — a szkript szándékosan nem nyúl hozzá.`);
+        console.error(`\n${broken} sérült lista. A javítás EMBERI döntés - a szkript szándékosan nem nyúl hozzá.`);
         process.exit(1);
     }
     console.log("\nMinden lista sorszámozása ép: minden sorszám érvényes, a sorrend (order, _id) szerint szigorú" +

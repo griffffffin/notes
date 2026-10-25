@@ -91,7 +91,7 @@ function retainSection(section, exportDir) {
     } catch { newestHasData = false; }
 
     if (!newestHasData) {
-        console.log(`[${section.name}] A legfrissebb export üres vagy hibás — retenciós törlés kihagyva.`);
+        console.log(`[${section.name}] A legfrissebb export üres vagy hibás - retenciós törlés kihagyva.`);
         return;
     }
     // A RETENTION_COUNT legfrissebbet megtartjuk (a lista elején), a többit töröljük.
@@ -113,13 +113,13 @@ function retainSection(section, exportDir) {
    dumpolása se nem kell, se nem kívánatos. */
 async function exportEnrollment({Users, exportDir, exportUserId}) {
     if (!exportUserId) {
-        console.log("Nincs EXPORT_USER_ID — a beiratkozás-export kihagyva (nem dumpolunk minden fiók kulcsanyagát).");
+        console.log("Nincs EXPORT_USER_ID - a beiratkozás-export kihagyva (nem dumpolunk minden fiók kulcsanyagát).");
         return;
     }
     const user = await Users.findById(exportUserId).lean();
     const record = enrollmentRecord(user);
     if (!record) {
-        console.log("A fiók nincs E2EE-beiratkozva — nincs beiratkozás-export (a régi mentések nyíltak).");
+        console.log("A fiók nincs E2EE-beiratkozva - nincs beiratkozás-export (a régi mentések nyíltak).");
         return;
     }
     const file = path.join(exportDir, "enrollment.json");
@@ -142,8 +142,8 @@ async function runExport({sections, Users, exportDir, exportUserId, labelDate}) 
     const scope = exportUserId ? {user: exportUserId} : {};
 
     const {state: recorded, status} = readState(exportDir);
-    if (status === "missing") console.log("Nincs mentés-állapot (első futás) — minden szekció mentődik.");
-    if (status === "corrupt") console.error("A mentés-állapot olvashatatlan — minden szekció mentődik.");
+    if (status === "missing") console.log("Nincs mentés-állapot (első futás) - minden szekció mentődik.");
+    if (status === "corrupt") console.error("A mentés-állapot olvashatatlan - minden szekció mentődik.");
     let state = recorded;
 
     /* A SZÁMLÁLÓK A LEMENTÉS ELŐTT olvasódnak — és ez a sorrend a protokoll lényege.
@@ -157,7 +157,7 @@ async function runExport({sections, Users, exportDir, exportUserId, labelDate}) 
     for (const section of sections) {
         const counts = countsOf(users, sectionKey(section.model));
         if (!sectionChanged(state, section.name, counts)) {
-            console.log(`[${section.name}] A legutóbbi mentés óta nem változott — nincs export.`);
+            console.log(`[${section.name}] A legutóbbi mentés óta nem változott - nincs export.`);
         } else {
             await exportSection({section, scope, exportDir, labelDate});
             /* Szekciónként, AZONNAL rögzítjük: ha egy későbbi szekció elszáll, az

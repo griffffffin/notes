@@ -21,7 +21,7 @@ const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[a-zA-Z\d]{8,}$/;
    (entryError.ts), és a két oldal egyezését a frontendContract.test.js őrzi. */
 const WEAK_PASSWORD_STATUS = 422;
 const WEAK_PASSWORD_MESSAGE =
-    "Ez a jelszó túl gyakori vagy megegyezik a felhasználónévvel — válassz másikat.";
+    "Ez a jelszó túl gyakori vagy megegyezik a felhasználónévvel - válassz másikat.";
 
 /* A névütközés válasza 409 (Conflict), nem 400: a kérés önmagában rendben van,
    csak a szerver JELENLEGI állapotával ütközik. Nevesítve, mert a frontend EBBŐL

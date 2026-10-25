@@ -34,7 +34,7 @@ const FORMAT = "pepper1";
 function pepperKey() {
     const base64 = process.env.E2EE_PEPPER;
     if (typeof base64 !== "string" || base64 === "")
-        throw new Error("Hiányzó E2EE_PEPPER — a szerver a wrappedMk borsozásához titkot vár.");
+        throw new Error("Hiányzó E2EE_PEPPER - a szerver a wrappedMk borsozásához titkot vár.");
     /* Szigorúan, kanonikus base64-ként: egy elgépelt vagy szeméttel kevert érték ne
        dekódolódjon „véletlenül" 32 bájtra (a laza dekódolás csapdája, l. envelope.js). */
     const key = canonicalBase64(base64);

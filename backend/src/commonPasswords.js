@@ -51,7 +51,7 @@ function loadCommonPasswords(listPath = LIST_PATH) {
     if (passwords.size < MIN_EXPECTED)
         throw new Error(
             `A gyakori-jelszó-lista (${listPath}) csak ${passwords.size} bejegyzést adott ` +
-            `(elvárt legalább ${MIN_EXPECTED}). A védelem így némán kikapcsolna — a betöltés leáll.`,
+            `(elvárt legalább ${MIN_EXPECTED}). A védelem így némán kikapcsolna - a betöltés leáll.`,
         );
     return passwords;
 }

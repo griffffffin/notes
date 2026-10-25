@@ -139,7 +139,7 @@ async function buildPage(Model, userId, cursor) {
     const {from, reset, regressed} = resolveCursor(cursor, {generation, counter, floor});
     if (regressed) {
         generation = await rotateGeneration(userId, section);
-        logProblem(`Szinkron: egy kliens kurzora a számláló fölött áll (${section}: ${cursor.seq} > ${counter}) — ` +
+        logProblem(`Szinkron: egy kliens kurzora a számláló fölött áll (${section}: ${cursor.seq} > ${counter}) - ` +
             "visszaesett adatbázis; a szinkron-generáció forgott.");
     }
 

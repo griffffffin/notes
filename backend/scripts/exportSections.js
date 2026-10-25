@@ -36,7 +36,7 @@ const MODELS_DIR = path.join(__dirname, "../src/models");
    src/changes.js és daily-export.js —, az export tehát az updatedAt-et nem olvassa.) */
 const REQUIRED_PATHS = {
     user: "erre szűkít az EXPORT_USER_ID (enélkül idegen adat is a fájlba kerülne)",
-    order: "erre rendez a sort(\"user order _id\") — enélkül a napi fájlok sorrendje esetleges, és nem diffelhetők",
+    order: "erre rendez a sort(\"user order _id\") - enélkül a napi fájlok sorrendje esetleges, és nem diffelhetők",
 };
 
 /* Egy modell nyilatkozatának értelmezése: szekció-leíró objektum, vagy `null`,
@@ -61,7 +61,7 @@ function declaredSection(file, model) {
        kilépést jelentene az EXPORT_DIR-ből — az ilyen név nem elgépelés, hanem
        csendben máshová (vagy sehová) mentés. */
     if (name !== path.basename(name)) {
-        throw new Error(`${file}: az exportName fájlnév-előtag, nem útvonal — nem tartalmazhat "/"-t vagy ".."-ot. ` +
+        throw new Error(`${file}: az exportName fájlnév-előtag, nem útvonal - nem tartalmazhat "/"-t vagy ".."-ot. ` +
             `Kaptam: ${JSON.stringify(name)}`);
     }
 
@@ -121,7 +121,7 @@ function sectionsFrom(entries) {
        mappa, elmaradt telepítés): a szkript némán, sikeresen lefutna, és soha nem
        születne mentés. Csak akkor mondjuk ki, ha más hiba nem magyarázza már. */
     if (sections.length === 0 && errors.length === 0) {
-        errors.push("Egyetlen mentendő szekciót sem találtam — minden modell null-t mond magáról?");
+        errors.push("Egyetlen mentendő szekciót sem találtam - minden modell null-t mond magáról?");
     }
     return {sections, errors};
 }

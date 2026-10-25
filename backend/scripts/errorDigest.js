@@ -94,7 +94,7 @@ function formatDigest(summary, {period, infoCount, noticeCount}) {
     const {serverTotal, clientTotal, otherTotal, serverByContext, clientByEndpoint} = summary;
     const errTotal = serverTotal + clientTotal + otherTotal;
     const lines = [];
-    lines.push("Notes — heti napló-összefoglaló");
+    lines.push("Notes - heti napló-összefoglaló");
     lines.push(`Időszak: ${period}`);
     lines.push("");
     lines.push(`Hibák (err) összesen: ${errTotal}`);

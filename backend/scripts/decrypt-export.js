@@ -100,7 +100,7 @@ async function recoverMasterKey(enrollment, password) {
     let wrapped;
     if (isPeppered(enrollment.wrappedMk)) {
         try { wrapped = openWithPepper(enrollment.wrappedMk); }
-        catch { throw new Error("A bors (E2EE_PEPPER) nem oldja fel a tárolt wrappedMk-t — hiányzó vagy rossz bors-titok?"); }
+        catch { throw new Error("A bors (E2EE_PEPPER) nem oldja fel a tárolt wrappedMk-t - hiányzó vagy rossz bors-titok?"); }
     } else {
         wrapped = enrollment.wrappedMk;
     }
@@ -115,11 +115,11 @@ async function recoverMasterKey(enrollment, password) {
     /* Rossz jelszó → a KEK rossz → a GCM-címke bukik. Érthető okot adunk (l. fent). */
     let masterKey;
     try { masterKey = openEnvelope(kek, wrapped); }
-    catch { throw new Error("A mesterkulcs kicsomagolása nem sikerült — rossz jelszó, vagy sérült/rossz borsú beiratkozás?"); }
+    catch { throw new Error("A mesterkulcs kicsomagolása nem sikerült - rossz jelszó, vagy sérült/rossz borsú beiratkozás?"); }
     /* Másodlagos védvonal: egy elrontott, de véletlenül átmenő boríték se adjon rossz
        hosszú kulcsot a tartalom-visszafejtésnek (mint a frontend unwrapMasterKey). */
     if (masterKey.length !== MK_BYTES)
-        throw new Error("A kicsomagolt mesterkulcs hossza hibás — rossz jelszó vagy bors?");
+        throw new Error("A kicsomagolt mesterkulcs hossza hibás - rossz jelszó vagy bors?");
     return masterKey;
 }
 
@@ -157,7 +157,7 @@ async function decryptExport({documents, enrollment, password, section}) {
 function deriveSection(filename) {
     const match = /^(.+)-\d{4}-\d{2}-\d{2}\.json$/.exec(filename);
     if (!match)
-        throw new Error(`A "${filename}" névből nem tudom kitalálni a szekciót — add meg a --section kapcsolóval.`);
+        throw new Error(`A "${filename}" névből nem tudom kitalálni a szekciót - add meg a --section kapcsolóval.`);
     return match[1];
 }
 

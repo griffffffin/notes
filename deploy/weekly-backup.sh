@@ -27,6 +27,6 @@ if gzip -t "$FILE" && [ "$(stat -c%s "$FILE")" -gt 1024 ]; then
     find "$BACKUP_DIR" -name "*.sql.gz" -mtime +"$RETENTION_DAYS" -delete
     echo "Heti mentés kész: $FILE"
 else
-    echo "FIGYELEM: a friss mentés üres vagy sérült — retenciós törlés kihagyva." >&2
+    echo "FIGYELEM: a friss mentés üres vagy sérült - retenciós törlés kihagyva." >&2
     exit 1
 fi

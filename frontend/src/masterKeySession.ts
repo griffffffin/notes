@@ -61,7 +61,7 @@ export const hasMasterKey = (): boolean => masterKey !== null;
    írunk; a hívó dolga, hogy zárolt állapotban ne is jusson idáig (a kapu a felületen). */
 export function getMasterKey(): Uint8Array<ArrayBuffer> {
     if (masterKey === null)
-        throw new Error("A mesterkulcs zárolva — nincs mivel titkosítani vagy visszafejteni.");
+        throw new Error("A mesterkulcs zárolva - nincs mivel titkosítani vagy visszafejteni.");
     return masterKey;
 }
 

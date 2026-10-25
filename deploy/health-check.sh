@@ -69,7 +69,7 @@ if [ -r "$MAIL_LIB" ]; then
     # shellcheck disable=SC1090
     . "$MAIL_LIB"
 else
-    log "Nincs mail-lib.sh ($MAIL_LIB) — a levélküldést kihagyom."
+    log "Nincs mail-lib.sh ($MAIL_LIB) - a levélküldést kihagyom."
     send_mail() { return 1; }
 fi
 
@@ -99,7 +99,7 @@ service_age() {
 
 age=$(service_age)
 if [ "$age" -lt "$START_GRACE" ]; then
-    log "Az app ${age}s-e indult (türelmi idő: ${START_GRACE}s) — ezt a kört kihagyom."
+    log "Az app ${age}s-e indult (türelmi idő: ${START_GRACE}s) - ezt a kört kihagyom."
     exit 0
 fi
 
@@ -112,7 +112,7 @@ if [ "$code" = "200" ]; then
     if [ -e "$NOTIFIED_FILE" ]; then
         log "Az app újra válaszol."
         if send_mail "Notes: az app újra rendben van" \
-"$(date '+%Y-%m-%d %H:%M:%S') — a Notes app újra válaszol az életjelre.
+"$(date '+%Y-%m-%d %H:%M:%S') - a Notes app újra válaszol az életjelre.
 
 Gép: $(hostname)
 Végpont: $HEALTH_URL"; then
@@ -126,7 +126,7 @@ fi
 
 # ------------------------------------------------------------------- baj van
 if [ "$code" = "000" ] || [ -z "$code" ]; then
-    reason="az életjel ${CURL_TIMEOUT}s alatt NEM válaszolt — a folyamat fut, de nem felel"
+    reason="az életjel ${CURL_TIMEOUT}s alatt NEM válaszolt - a folyamat fut, de nem felel"
 else
     reason="az életjel HTTP ${code}-t adott 200 helyett (az app fut, de valami nem stimmel)"
 fi
@@ -140,7 +140,7 @@ if [ "$elapsed" -lt "$RESTART_COOLDOWN" ]; then
     restart_note="NEM indítottam újra: az előző újraindítás ${elapsed}s-e volt (hűtési idő: ${RESTART_COOLDOWN}s).
 Ha ez ismétlődik, a hiba NEM az appban van."
     log "NEM indítom újra: az előző újraindítás ${elapsed}s-e volt (hűtési idő: ${RESTART_COOLDOWN}s)."
-    log "Ha ez ismétlődik, a hiba NEM az appban van — nézd meg: systemctl status ferretdb.service, és hogy a /opt fel van-e oldva."
+    log "Ha ez ismétlődik, a hiba NEM az appban van - nézd meg: systemctl status ferretdb.service, és hogy a /opt fel van-e oldva."
 else
     echo "$now" > "$LAST_RESTART_FILE"
     log "Újraindítom a(z) ${SERVICE}-t."
@@ -154,7 +154,7 @@ if [ -e "$NOTIFIED_FILE" ]; then
 fi
 
 if send_mail "Notes: az app nem válaszol" \
-"$(date '+%Y-%m-%d %H:%M:%S') — ${reason}.
+"$(date '+%Y-%m-%d %H:%M:%S') - ${reason}.
 
 ${restart_note}
 

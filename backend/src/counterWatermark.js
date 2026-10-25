@@ -78,8 +78,8 @@ function createWatermark({stateDir, rotate, log, delayMs = FLUSH_DELAY_MS}) {
     const loaded = load(file);
     /* EGY sor a fájl állapotáról, betöltéskor — nem felhasználónként. A hiány az első induláskor
        várható (tájékoztatás); a sérült vagy olvashatatlan fájl rendellenesség (a hibakövetőbe). */
-    if (loaded.status === "missing") log.info("A vízjel-fájl még nincs (első indulás?) — minden szinkron-generáció egyszer forog.");
-    else if (loaded.status !== "ok") log.problem(`A vízjel-fájl ${loaded.status === "corrupt" ? "sérült" : "olvashatatlan"} — minden szinkron-generáció egyszer forog.`);
+    if (loaded.status === "missing") log.info("A vízjel-fájl még nincs (első indulás?) - minden szinkron-generáció egyszer forog.");
+    else if (loaded.status !== "ok") log.problem(`A vízjel-fájl ${loaded.status === "corrupt" ? "sérült" : "olvashatatlan"} - minden szinkron-generáció egyszer forog.`);
     const marks = loaded.marks;
     const firstSeen = new Set();
     let timer = null;
@@ -125,7 +125,7 @@ function createWatermark({stateDir, rotate, log, delayMs = FLUSH_DELAY_MS}) {
         firstSeen.add(key);
         if (regressed || unknownPast) await rotate(user, section);
         /* A visszaesés az esemény: egy adatbázis-visszaállítás jele, amiről tudni kell. */
-        if (regressed) log.problem(`Visszaesett változás-számláló (${section}: ${value}, a valaha látott ${recorded}) — a szinkron-generáció forgott.`);
+        if (regressed) log.problem(`Visszaesett változás-számláló (${section}: ${value}, a valaha látott ${recorded}) - a szinkron-generáció forgott.`);
         if (recorded === undefined || value > recorded || regressed) {
             marks[user] = {...marks[user], [section]: value};
             schedule();

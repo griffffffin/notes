@@ -66,7 +66,7 @@ head -n "$KEEP_COUNT" "$tmp_filtered" > "$tmp_output"
 
 kept="$(wc -l < "$tmp_output")"
 if [ "$kept" -lt "$KEEP_COUNT" ]; then
-    echo "FIGYELEM: csak $kept sor jött ki (elvárt $KEEP_COUNT) — a forrás vagy a szűrő változott?" >&2
+    echo "FIGYELEM: csak $kept sor jött ki (elvárt $KEEP_COUNT) - a forrás vagy a szűrő változott?" >&2
 fi
 
 mv "$tmp_output" "$OUTPUT"

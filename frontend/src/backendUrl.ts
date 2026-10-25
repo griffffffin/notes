@@ -27,7 +27,7 @@ const url: unknown = import.meta.env.VITE_BACKEND;
 
 if (typeof url !== "string") {
     throw new Error(
-        "Hiányzik a VITE_BACKEND környezeti változó — enélkül minden kérés az " +
+        "Hiányzik a VITE_BACKEND környezeti változó - enélkül minden kérés az " +
         "\"undefined/…\" címre menne. Fejlesztéskor a frontend/.env fájlba kell " +
         "(minta: .env.example), éles buildhez a .env.production adja (üres = relatív URL).");
 }
