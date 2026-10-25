@@ -113,7 +113,6 @@ function formatDigest(summary, {period, infoCount, noticeCount}) {
     lines.push(`  notice (5): ${noticeCount}`);
     lines.push(`  info (6): ${infoCount}`);
     lines.push("");
-    lines.push("A hibák ÜZENETE és VERME szándékosan nincs ebben a levélben (a Gmailen megy át).");
     lines.push("Teljes napló a gépen:  journalctl -u notes -p err --since \"1 week ago\"");
     return lines.join("\n") + "\n";
 }
