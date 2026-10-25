@@ -100,26 +100,48 @@ teszi olcsóvá a hitelesítés-cserét.
 | Szint | Mi ez | Hol él | Ki látja |
 |------|-------|--------|----------|
 | **MK** (master key) | 32 bájt véletlen; ezzel titkosul MINDEN tartalom | csak a kliens memóriájában, feloldás után | soha senki más |
-| **KEK** (key-encryption key) | `Argon2id(jelszó, salt)` | pillanatnyilag a kliensen | senki |
-| **wrapped-MK** | `AES-256-GCM(KEK, MK)` | a szerveren, a user-rekordban | a szerver - de csak a *becsomagolt* alakot |
+| **KEK** (key-encryption key) | `HKDF(S, "kek")`, ahol `S = Argon2id(jelszó, salt)` | pillanatnyilag a kliensen | senki |
+| **hitelesítő kulcs** | `HKDF(S, "auth")` - a KEK-től független HKDF-cél | a kliens számolja, belépéskor küldi | a szerver: ezt és a lassú hash-ét, a jelszót és a KEK-et soha |
+| **wrapped-MK** | `AES-256-GCM(KEK, MK)` | a szerveren, a user-rekordban | a szerver - de csak a *becsomagolt* alakot, és csak friss hitelesítés után adja ki |
+
+A KEK és a hitelesítő kulcs szétválasztása F4-ELŐFELTÉTEL (11.).
 
 **Fogalmak:**
 - **KDF** - jelszóból (kitalálható) csinál kulcsot úgy, hogy lassú és memória-igényes
   legyen. Ez az **Argon2id** (a KLIENSEN, WASM-mel - `hash-wasm`). Ez más, mint a
-  szerveroldali argon2id jelszó-hash: az hitelesít, ez kulcsot származtat.
+  szerveroldali argon2id-hash: az a hitelesítő kulcsot ellenőrzi, ez kulcsot származtat.
+- **HKDF** - egy erős titokból több, egymástól független kulcsot csinál (a „cél" címkéje
+  szerint). Itt az Argon2id-kimenetből a KEK-et és a hitelesítő kulcsot: az egyikből a másik nem
+  számolható, ezért a szerver, amelyik a hitelesítő kulcsot látja, a KEK-hez nem jut hozzá.
 - **AEAD** - titkosítás, ami hitelesít is (a `decrypt` hibát dob, ha a ciphertexthez
   nyúltak). Ez az **AES-256-GCM**, a `@noble/ciphers`-ből - MÁR a bundle-ben a
   piszkozat-menetből, tehát a tartalom-titkosítás nem hoz új függőséget, csak a KDF.
 
-**Regisztráció:** a kliens generál egy véletlen MK-t, a jelszóból Argon2id-vel KEK-et
-számol, és a szervernek CSAK a `wrapped-MK`-t + a saltot + az Argon2-paramétereket küldi.
-A szerver az MK-t és a jelszót soha nem látja.
+**Regisztráció:** a kliens generál egy véletlen MK-t és egy saltot, a jelszóból Argon2id-vel
+`S`-t, abból HKDF-fel a KEK-et és a hitelesítő kulcsot számolja, és a szervernek a
+`wrapped-MK`-t, a saltot, az Argon2-paramétereket és a hitelesítő kulcsot küldi. A szerver az
+MK-t, a jelszót és a KEK-et soha nem látja. A jelszó erősségét (hossz, kis- és nagybetű, szám,
+a névvel való egyezés, a 10 000 soros gyakori-jelszó-lista) ezért a KLIENS ellenőrzi: a szerver
+nem látja a jelszót, tehát kikényszeríteni sem tudja - egy módosított kliens csak a saját fiókját
+gyengítheti. A lista 94 KB, csak a regisztrációs oldal tölti be.
 
-**Belépés (feloldás):** a szerver visszaadja a `wrapped-MK`-t + saltot; a kliens a beírt
-jelszóból újra KEK-et számol, kicsomagolja az MK-t, és **memóriában tartja** (modul-szintű
-változó, mint ma a piszkozat-kulcs). Rossz jelszó → a GCM-kicsomagolás hibát dob →
-„hibás jelszó" (a szervernek nem kell tudnia; a szerveroldali argon2id-hash a hitelesítés,
-az MK-kicsomagolás ettől független).
+**Belépés (feloldás):** a kliens előbb elkéri a név saltját és Argon2-paramétereit
+(előbelépés). Ismeretlen névre is STABIL álsót kap (a név HMAC-je egy szerver-titokkal),
+azonos alakú válasszal és időzítéssel, különben a válasz elárulná, létezik-e a fiók; a végpont
+publikus, tehát korlátozott. A só és a paraméterek önmagukban nem adnak próbálgatási
+lehetőséget: nincs mihez mérni a tippet. A kliens `S`-t, a KEK-et és a hitelesítő kulcsot
+számolja, a hitelesítő kulcsot elküldi; a szerver ellenőrzi (IP- és fiók-korláttal), és CSAK
+EKKOR adja vissza a `wrapped-MK`-t. A kliens kicsomagolja az MK-t, és **memóriában tartja**
+(modul-szintű változó, mint ma a piszkozat-kulcs).
+
+**Kulcsanyag csak friss hitelesítés után.** A `wrapped-MK`-t és a saltot a szerver csak egy
+MOST ellenőrzött hitelesítés válaszaként adja ki (hitelesítő kulcs, később passkey-aláírás), egy
+puszta sütire soha: a „ki van belépve" válasz (`/me`) csak a nevet és egy „be van iratkozva"
+jelzőt ad. Különben aki egy élő munkamenetű gépet megszerez, a becsomagolt MK-t egyetlen
+kéréssel hazavihetné, és a saját gépén, korlát nélkül próbálgathatna jelszót (offline
+kitalálás); így csak a szerveren át, korlátozva próbálkozhat. A zár-képernyő ezért a szerver felé
+menő belépés (a nevet a munkamenetből tudja, csak a jelszót kéri), nem helyi kicsomagolás. Őre
+egy teszt: süti-alapú válasz soha nem ad kulcsanyagot.
 
 **Miért old ez fel mindent:**
 - **Passkey** (később, `session-revocation-plan` 5.): egy MÁSODIK `wrapped-MK`, a WebAuthn
@@ -207,7 +229,8 @@ kell egy **lock-képernyő**. Ez az E2EE inherens ára a jelenlegi modellben.
 tabs`): reloadkor **re-prompt** a lock-képernyőn, DE ha egy másik lap már fel van oldva, az új
 lap a `BroadcastChannel`-en jelszó nélkül átveszi a kulcsot - a kulcs végig csak memóriában
 utazik, és minden lap bezárása után újra jelszó kell. A `sessionStorage`-ba tett MK elvetve
-(laponként külön él, és a tartós tárolás elvét is lazítaná).
+(laponként külön él, és a tartós tárolás elvét is lazítaná). Az F4-től a lock-képernyő a szerver
+felé lép be (3., 11.).
 
 ## 6. Keresés, szűrés és szinkron a kliensen (F3 - az élesítés előfeltétele)
 
@@ -1107,7 +1130,8 @@ változik.
   állít E2EE-t, amikor minden szekciója titkosítva áll. Ára: az élesítés később jön.
 - **HTTPS** - ingyenes aldomain + Let's Encrypt DNS-01 (eldöntve, 2.; bármikor,
   párhuzamosan).
-- **F4 - élesítés:** F1 + F3 + a to-do E2EE + HTTPS + az **automatikus zárolás** TELJES alakja
+- **F4 - élesítés:** F1 + F3 + a to-do E2EE + HTTPS + a **hitelesítő kulcs és a kulcsanyag-kapu**
+  (3.) + az **automatikus zárolás** TELJES alakja
   (6.3 - a háttérbe tett és a lefagyasztott lapra is, l. 11.) megléte után;
   globális kiléptetés + a saját (kicsi) adat migrációja: tiszta újraregisztráció VAGY egyszeri
   kliens-oldali migráció.
@@ -1128,6 +1152,13 @@ változik.
   leggyengébb kliens-eszközön (régi telefon) is elviselhető kell legyen; MÉRENDŐ.
 - ⬜ Bundle-hatás: `hash-wasm` mérete (a valibot/@noble mérés-mintája szerint).
 - ⬜ Migráció F4-nél: újraregisztráció vs. kliens-oldali migráció.
+- ⬜ **F4-ELŐFELTÉTEL - a hitelesítő kulcs** (3.; a user döntése, 2026-10-25): a KEK és a
+  hitelesítő kulcs szétválasztása HKDF-fel, az előbelépés álsóval és korláttal, a jelszó-erősség
+  ellenőrzése a kliensen. A KEK új levezetése a `decrypt-export.js`-t és a golden-vektort is
+  érinti (új arany vektor kell). A fenti migrációs kérdés ezzel együtt dől el.
+- ⬜ **F4-ELŐFELTÉTEL - a kulcsanyag-kapu** (3.; a user döntése, 2026-10-25): a `/me` csak a
+  nevet és egy „be van iratkozva" jelzőt ad, a zár-képernyő pedig a szerver felé lép be. Őre:
+  teszt, hogy süti-alapú válasz soha nem ad kulcsanyagot.
 - ⬜ Termék előtt újranézni: helyreállító kulcs hiánya (jelszóvesztés = teljes adatvesztés).
 - ⬜ **F4-ELŐFELTÉTEL - a zárolás a háttérbe tett és a lefagyasztott lapon** (6.3; a
   user kérése 2026-10-21: „majd megcsináljuk, ha ott tartunk"): (1) a lap visszatérésekor
