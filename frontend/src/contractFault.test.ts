@@ -152,3 +152,37 @@ describe("reportContractFault", () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
     });
 });
+
+/* A VÁRATLAN STÁTUSZ - a szerződés-hiba második forrása a séma bukása mellett. Hogy egy
+   státusz váratlan-e, azt a hívó dönti el (l. deviceSecret.ts); itt az számít, hogy a
+   megjelölt hiba UGYANAZON a csatornán, ugyanazokkal a szabályokkal menjen el. */
+describe("unexpectedStatusFault", () => {
+    it("a megjelölt státusz-hibát jelenti: a /client-error címre, CSAK a végpont kulcsával", async () => {
+        const {unexpectedStatusFault, reportContractFault, post} = await loadModule();
+        const serverError = {response: axiosResponse("Érvénytelen eszköz-azonosító.", 400)};
+
+        reportContractFault(unexpectedStatusFault(ENDPOINTS.quotes, 400, serverError));
+
+        expect(post).toHaveBeenCalledTimes(1);
+        const [url, body] = at(post.mock.calls, 0, "jelentés-kérés");
+        expect(url).toBe(BACKEND_URL + ENDPOINTS.clientError);
+        /* Se a státusz, se a szerver szövege nem megy át: a naplóba a végpont kulcsa kerül,
+           a többi a fejlesztői naplóé (a hiba `cause`-a). */
+        expect(body).toEqual({endpoint: ENDPOINTS.quotes});
+    });
+
+    it("ugyanarról a végpontról a séma- és a státusz-hiba EGYÜTT is egyszer jelent", async () => {
+        const {parseResponse, unexpectedStatusFault, reportContractFault, post} = await loadModule();
+
+        try {
+            parseResponse(quoteSchema, {quote: 42}, ENDPOINTS.quotes);
+        } catch (error) {
+            reportContractFault(error);
+        }
+        reportContractFault(unexpectedStatusFault(ENDPOINTS.quotes, 404, {response: {status: 404}}));
+
+        /* A jelentés csak a végpont kulcsát viszi, tehát a két fajta hiba a naplóban
+           ugyanaz a bejegyzés volna - a második nem mondana újat. */
+        expect(post).toHaveBeenCalledTimes(1);
+    });
+});

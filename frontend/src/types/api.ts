@@ -64,6 +64,11 @@ import * as v from "valibot";
    névlistát ÉRTÉKKÉNT importáljuk (nem `import type`-pal), mert most már nem
    csak a típus kell belőle, hanem maga az ellenőrzés is (l. picklist lentebb). */
 import {TODO_COLOR_NAMES} from "../todoColors";
+/* Az eszköz-titok sémája a választ BÁJTOKIG alakítja (l. lentebb). Ehhez a közös
+   base64-dekódoló kell, és ugyanaz a hossz-konstans, amire a kulcs-levezetés is épít -
+   így a séma és a levezetés nem csúszhat el egymástól. */
+import {base64ToBytes} from "../e2ee/base64";
+import {DEVICE_SECRET_BYTES} from "../e2ee/localKeys";
 
 /* "BÁRMILYEN SÉMA, AMI T-T AD" - ez a típus utaztatja a sémákat oda, ahol a
    fogadó nem tudja, milyen alakot ellenőriz (l. CardList/useSortableCards.ts: a
@@ -145,6 +150,30 @@ export type Session = v.InferOutput<typeof sessionSchema>;
    Pi naplójából megtudjuk. Kulcs nélkül nincs piszkozat, de az legalább nem
    NÉMÁN következik be. */
 export const draftKeySchema = v.pipe(v.string(), v.nonEmpty());
+
+/* AZ ESZKÖZ-TITOK (POST /devices/secret) - 32 véletlen bájt base64-ben, a helyi tár
+   kulcsainak szerver-oldali fele (deviceSecret.ts, e2ee/localKeys.ts). A séma a BÁJTOKAT
+   adja ki, nem a szöveget: a hívónak, a kulcs-levezetésnek azok kellenek.
+
+   A LÉPÉSEK: szöveg → szabványos base64, kitöltéssel (a szerver `toString("base64")`-e;
+   egy base64url- vagy kitöltés nélküli alakra váltás itt bukik) → bájtok → PONTOSAN
+   DEVICE_SECRET_BYTES (a szerver SECRET_BYTES-ával a frontendContract.test.js köti). A
+   hossz nem formaság: egy hexa szöveg base64-ként is olvasható, csak 48 bájtot ad. A
+   valibot egy bukott ellenőrzés után a további lépéseket már nem futtatja, tehát a
+   dekódoló csak érvényes base64-et kap.
+
+   ELTÉRÉS a piszkozat-kulcs sémájától (`draftKeySchema` fentebb; a hosszát a
+   draftCrypto.ts `setDraftKey`-e nézi): ott a séma csak a szöveget ellenőrzi, itt a
+   bájthosszt is. Az ok a jelentés: a `reportContractFault` csak a szerződés-hibát
+   (ContractError) jelenti, egy a felhasználás helyén dobott hossz-hiba nem jut el a Pi
+   naplójáig. Az eszköz-titoknál a hossz a két csomag közti szerződés része, tehát a
+   bukása jelentést érdemel. */
+export const deviceSecretSchema = v.pipe(
+    v.string(),
+    v.base64(),
+    v.transform(base64ToBytes),
+    v.length(DEVICE_SECRET_BYTES),
+);
 
 /* A SAJÁT ELEMEK AZONOSÍTÓI, a lista sorrendjében (/to-dos/order, /quotes/order) -
    csupasz tömb. A szerkesztő ebből számolja a sorszám-léptető pozícióját és a mentéskori

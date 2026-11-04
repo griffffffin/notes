@@ -66,6 +66,12 @@ export const ENDPOINTS = {
        kaphatja meg, ezért a backendben az auth-határ mögött ül. */
     draftKey: "/drafts/key",
 
+    /* AZ ESZKÖZ-TITOK (l. deviceSecret.ts): a helyi, titkosított tár kulcsának
+       szerver-oldali fele, eszközönként (pontosabban böngészőnként és fiókonként).
+       Szekciótól független, mint a piszkozat-kulcs,
+       és ugyanúgy az auth-határ mögött ül: a titkot csak a fiók tulajdonosa kaphatja meg. */
+    deviceSecret: "/devices/secret",
+
     /* A to-do szekció. A `todos` maga a lista (a névtér gyökere), a többi a
        szűrt nézetek, a szerkesztő lekérdezései és az írás-műveletek. */
     todos: "/to-dos",

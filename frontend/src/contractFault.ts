@@ -1,5 +1,6 @@
 /* A SZERZŐDÉS-HIBA: amikor a szerver válasza nem olyan alakú, mint amire a
-   frontend számít.
+   frontend számít - vagy olyan státusszal érkezik, amit a végpont szerződése nem
+   ismer.
 
    MI EZ, ÉS MIÉRT KÜLÖN FOGALOM. Minden szerver-választ sémával ellenőrzünk
    (types/api.ts), tehát az elcsúszott alak nem jut be az alkalmazásba - eddig jó.
@@ -18,7 +19,8 @@
    KÉT DOLGOT CSINÁL EZ A MODUL:
 
      1. MEGJELÖLI. A `parseResponse` a séma bukását `ContractError`-rá alakítja,
-        amiben benne van, MELYIK végpont válasza volt rossz.
+        amiben benne van, MELYIK végpont válasza volt rossz. Ugyanígy jelöl az
+        `unexpectedStatusFault` a VÁRATLAN STÁTUSZRA (l. ott).
      2. JELENTI. Elküldi a backendnek a végpont kulcsát (/client-error), ahonnan a
         Pi naplójába kerül. Ez az egyetlen módja, hogy éles hibáról tudomást
         szerezzünk - a felhasználó böngésző-konzoljába senki nem néz bele, és oda
@@ -42,19 +44,19 @@ import {ENDPOINTS, type Endpoint} from "./endpoints";
    tartott kapcsolat épp akkor terhelne, amikor amúgy is baj van. */
 const REPORT_TIMEOUT_MS = 5000;
 
-/* A séma bukásának SAJÁT hibatípusa. Azért osztály (és nem egy `{contract: true}`
-   mezős objektum), mert az `instanceof` VALÓDI futásidejű vizsgálat: nem hisszük
-   el egy értékről, hogy szerződés-hiba, hanem megnézzük (l. CLAUDE.md, "az `as`
-   nem ellenőrzés").
+/* A szerződés-hiba SAJÁT hibatípusa - a séma bukásáé és a váratlan státuszé is.
+   Azért osztály (és nem egy `{contract: true}` mezős objektum), mert az
+   `instanceof` VALÓDI futásidejű vizsgálat: nem hisszük el egy értékről, hogy
+   szerződés-hiba, hanem megnézzük (l. CLAUDE.md, "az `as` nem ellenőrzés").
 
-   Az eredeti hiba a `cause`-ba kerül - a valibot üzenete a fejlesztőnek szól, a
-   naplóban ott a helye; a szerverhez SEMMI nem megy belőle, csak a végpont
-   kulcsa. */
+   Az eredeti hiba a `cause`-ba kerül - a valibot üzenete vagy a szerver válasza a
+   fejlesztőnek szól, a naplóban ott a helye; a szerverhez SEMMI nem megy belőle,
+   csak a végpont kulcsa. */
 class ContractError extends Error {
     readonly endpoint: Endpoint;
 
-    constructor(endpoint: Endpoint, cause: unknown) {
-        super(`A(z) ${endpoint} válasza nem felel meg a sémának.`, {cause});
+    constructor(endpoint: Endpoint, message: string, cause: unknown) {
+        super(message, {cause});
         this.name = "ContractError";
         this.endpoint = endpoint;
     }
@@ -77,8 +79,30 @@ export function parseResponse<TSchema extends v.GenericSchema>(
     try {
         return v.parse(schema, data);
     } catch (error) {
-        throw new ContractError(endpoint, error);
+        throw new ContractError(endpoint, `A(z) ${endpoint} válasza nem felel meg a sémának.`, error);
     }
+}
+
+/* A VÁRATLAN STÁTUSZ IS SZERZŐDÉS-HIBA. Egy végpont szerződése nem csak a válasz
+   ALAKJÁT mondja meg, hanem azt is, milyen státuszokkal felelhet. Ami ezen kívül
+   esik, az ugyanúgy a mi hibánk, mint egy elcsúszott mezőnév: a 400 azt jelenti,
+   hogy a saját kódunk rossz kérést küldött, a 404 azt, hogy a végpont elköltözött,
+   a 413 azt, hogy túl nagyot küldtünk. Újrapróbálásra egyik sem múlik el.
+
+   ÉS A SZERVER EZEKET NEM NAPLÓZZA. A 404-et a notFound.js, a bemenet 400-át a
+   validátorok (pl. validateDevice.js) szűkszavúan, napló nélkül adják - a
+   minimális felfedés elve miatt a kliensnek sem mondanak részletet. A jelentés
+   nélkül tehát soha nem tudnánk róla. Az 5xx más eset: azt a szerver maga naplózza
+   (serverError.js), és múló is lehet - ezért az nem ide tartozik.
+
+   KI DÖNTI EL, MI VÁRATLAN? A HÍVÓ, mert csak ő ismeri a saját végpontja
+   szerződését: az eszköz-titoknál például a 401 (a munkamenet vége) és a 429 (a
+   korlát) VÁRHATÓ válasz, nem hiba (l. deviceSecret.ts). Ez a függvény csak
+   megjelöli a hibát; a jelentést ugyanaz a `reportContractFault` küldi, mint a séma
+   bukásáét - ugyanazzal a végpontonkénti egyszeri szabállyal, és ugyanúgy CSAK a
+   végpont kulcsával. */
+export function unexpectedStatusFault(endpoint: Endpoint, status: number, cause: unknown): Error {
+    return new ContractError(endpoint, `A(z) ${endpoint} váratlan státusszal válaszolt: ${status}.`, cause);
 }
 
 /* MÁR JELENTETT végpontok - oldalbetöltésenként egyszer jelentünk mindegyikről.

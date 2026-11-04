@@ -1,8 +1,9 @@
 /* A HÁTTÉRBEN FUTÓ KÉRÉSEK ÚJRAPRÓBÁLÁSA.
 
-   (A neve a mentésekről szól, mert értük készült - de a piszkozat-kulcs lekérése
-   is ezt használja, ugyanezzel az indoklással: az is a háttérben fut, és az is
-   csak a MÚLÓ hibákon segít, l. draftKeySession.ts.)
+   (A neve a mentésekről szól, mert értük készült - de a piszkozat-kulcs és az
+   eszköz-titok lekérése is ezt használja, ugyanezzel az indoklással: azok is a
+   háttérben futnak, és rajtuk is csak a MÚLÓ hibáknál segít, l. draftKeySession.ts,
+   deviceSecret.ts.)
 
    Két mentési út fut a felhasználó tudta nélkül: a tétlenségi autosave és a
    LEVÁLÁSKORI mentés (kijelentkezéskor, amikor a szerkesztő eltűnik). Ezeknek
@@ -44,7 +45,9 @@ type SaveAttempt = (onSuccess: () => void, onFailure: (error: unknown) => void) 
  *
  * @param attempt      egy próbálkozás; a két visszahívást ő hívja meg
  * @param onGiveUp     az utolsó próba is elbukott (ide jön a piszkozat mentése)
- * @param schedule     időzítő - a tesztek adják át, hogy ne kelljen valódi időt várni
+ * @param schedule     a próbák közti várakozás; alapból `setTimeout`. A tesztek a saját
+ *                     órájukat adják át, a deviceSecret.ts pedig egy LEMONDHATÓ
+ *                     várakozást, ami lemondáskor azonnal továbblép (l. ott).
  */
 export function saveWithRetry(
     attempt: SaveAttempt,
