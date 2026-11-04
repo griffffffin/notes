@@ -63,12 +63,8 @@ import {ENDPOINTS} from "./endpoints";
 import {logRequestError} from "./log";
 import {parseResponse, reportContractFault} from "./contractFault";
 import {saveWithRetry} from "./saveRetry";
+import {withSession} from "./sessionRequest";
 import {draftKeySchema} from "./types/api";
-
-/* Ugyanaz az időkorlát, mint a többi kérésé (contexts/auth.tsx): egy néma
-   szerver mellett a kérés különben örökké függne, és sosem derülne ki, hogy
-   nincs kulcs. */
-const REQUEST_TIMEOUT_MS = 15 * 1000;
 
 /* Amíg a szerkesztő kapuja ZÁRVA áll, ennyinként próbálkozunk újra. Csak addig,
    amíg a kapu zárva - vagyis amíg valaki tényleg írni akar, és nem tud. Tíz
@@ -272,12 +268,11 @@ export function useDraftKeySession(userName: string | null): void {
                    volna át. Enélkül egy elavult munkamenet lánca még percekig
                    kérdezgetne. */
                 if (!active) return onSuccess();
-                /* A HITELESÍTÉS A SÜTIBŐL megy (withCredentials), tokent nem
-                   adunk át - nem is tudnánk: a JavaScript nem látja. */
-                axios.post<unknown>(BACKEND_URL + ENDPOINTS.draftKey, {}, {
-                    timeout: REQUEST_TIMEOUT_MS,
-                    withCredentials: true,
-                })
+                /* A HITELESÍTÉS A SÜTIBŐL megy (withSession), tokent nem adunk
+                   át - nem is tudnánk: a JavaScript nem látja. Az időkorlát itt
+                   azért is kell, mert nélküle egy néma szerver mellett sosem
+                   derülne ki, hogy nincs kulcs (sessionRequest.ts). */
+                axios.post<unknown>(BACKEND_URL + ENDPOINTS.draftKey, {}, withSession)
                     .then((response) => {
                         if (!active) return onSuccess();
                         acceptDraftKey(parseResponse(draftKeySchema, response.data, ENDPOINTS.draftKey));

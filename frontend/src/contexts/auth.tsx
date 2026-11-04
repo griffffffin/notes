@@ -19,6 +19,8 @@ import {broadcastLogout, subscribeRemoteLogout} from "../sessionBroadcast";
 import {parseResponse, reportContractFault} from "../contractFault";
 import {flushPendingSaves} from "../pendingSave";
 import {reloadToRoot} from "../reload";
+// Időkorlát + süti minden kéréshez - a miértje a modulban.
+import {withSession} from "../sessionRequest";
 
 /* Bejelentkezés és szerverhívás egy helyen.
 
@@ -56,20 +58,6 @@ const REFRESH_EVERY_MS = 5 * 60 * 1000;
 // Ilyen sűrűn nézzük, tétlen vagy-e. Egy perc pontosság bőven elég egy negyed
 // órás határhoz, és észrevehetetlen terhelés.
 const IDLE_CHECK_MS = 60 * 1000;
-
-/* Egy szerverhívás legfeljebb ennyi ideig várhat válaszra. Timeout NÉLKÜL egy
-   néma szerver vagy megszakadt hálózat esetén a kérés örökké függne - sem a
-   siker-, sem a hiba-ág nem futna le -, és a betöltő-jelző a végtelenségig
-   pörögne. 15 s bőven elég a leglassabb valós válasznak is, de véges. */
-const REQUEST_TIMEOUT_MS = 15 * 1000;
-
-/* MINDEN KÉRÉS VIGYE A SÜTIT. Az axios alapból NEM küld sütit cross-origin
-   kérésnél, és fejlesztéskor épp ilyen a felállás: a Vite dev szervere az
-   5173-on, az API a 3001-en - más origin, hiába ugyanaz a gép. Enélkül a
-   fejlesztői mód némán hitelesítetlen volna (minden kérés 401), miközben a süti
-   ott van a böngészőben. Élesben azonos originről megy, ott ez a beállítás nem
-   változtat semmin - de kimondva nem tud elcsúszni. */
-const withSession = {timeout: REQUEST_TIMEOUT_MS, withCredentials: true} as const;
 
 export function AuthProvider({children}: {children: ReactNode}) {
     /* A MUNKAMENET HÁROM ÁLLAPOTA. `undefined` = még nem tudjuk (úton a válasz),
