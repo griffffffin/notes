@@ -44,6 +44,8 @@
      a) HÁROM PRÓBA egy lekérésen belül, 1 és 3 másodperc szünettel
         (saveRetry.ts). Ez fedi a leggyakoribb esetet: az élesítés alatt a szerver
         MÉRT 2 553 ms-ig nem válaszol - a második-harmadik próba már beér.
+        De csak MÚLÓ hibára (requestFailure.ts): a végleges hiba (401, 429,
+        szerződés-hiba) azonnal zárja a kaput - ott a második próba sem segítene.
      b) A HÁLÓZAT VISSZATÉRÉSE (`online` esemény): a böngésző szól, amikor megint
         van kapcsolat. Ez a pontos jel egy wifi-váltásra vagy alagút-kijáratra.
      c) A SZERKESZTŐ MEGNYITÁSA (useDraftKeyGate): ha a felhasználó ÉPP ÍRNI
@@ -61,7 +63,8 @@ import {BACKEND_URL} from "./backendUrl";
 import {clearDraftKey, hasDraftKey, setDraftKey} from "./draftCrypto";
 import {ENDPOINTS} from "./endpoints";
 import {logRequestError} from "./log";
-import {parseResponse, reportContractFault} from "./contractFault";
+import {parseResponse, reportContractFault, unexpectedStatusFault} from "./contractFault";
+import {classifyFailure} from "./requestFailure";
 import {saveWithRetry} from "./saveRetry";
 import {withSession} from "./sessionRequest";
 import {draftKeySchema} from "./types/api";
@@ -117,8 +120,8 @@ const draftKeyStatus = (): DraftKeyStatus =>
    buktatott, mert a jelzőt a kulcs eldobása (`dropDraftKey`) úgyis lezárja, és
    amíg kulcs van, senki nem nézi. Két mechanizmus ugyanarra annyit ér, hogy
    egyiket sem tudja teszt őrizni - ezért maradt egy. */
-export function acceptDraftKey(base64Key: string): void {
-    setDraftKey(base64Key);
+export function acceptDraftKey(key: Uint8Array): void {
+    setDraftKey(key);
     emit();
 }
 
@@ -220,6 +223,64 @@ export function useDraftKeyGate(): DraftKeyStatus {
     return status;
 }
 
+/* EGY PRÓBA EREDMÉNYE: újrapróbálandó MÚLÓ hiba (a hibával együtt, hogy a feladáskor
+   naplózható legyen), vagy végleges kimenet - a kulcs, vagy `null`, ha ebből a lekérésből
+   nem lesz. A kapunak mindegy, MIÉRT nincs kulcs: zárva marad, és a saját rétegei (online
+   esemény, a szerkesztő órája, a gomb) próbálkoznak tovább. */
+type KeyAttempt =
+    | {readonly retry: true; readonly error: unknown}
+    | {readonly retry: false; readonly key: Uint8Array<ArrayBuffer> | null};
+
+const NO_KEY: KeyAttempt = {retry: false, key: null};
+
+/* SZERZŐDÉS-HIBA: a MI hibánk, és tartós. Jelentés a Pi naplójába (oldalbetöltésenként
+   egyszer, csak a végpont kulcsával - contractFault.ts), a részlet a fejlesztői naplóba, és
+   nincs újrapróbálás: a saját hibánk attól nem múlik el. */
+function contractFault(fault: unknown): KeyAttempt {
+    reportContractFault(fault);
+    logRequestError(fault);
+    return NO_KEY;
+}
+
+/* A HIBAÁG: hogy mi múló és mi végleges, azt a közös osztályozás mondja meg
+   (requestFailure.ts), mint az eszköz-titoknál (deviceSecret.ts); itt csak az dől el, mit
+   lépünk rá. A 401-et nem naplózzuk: az nem hiba, hanem a munkamenet vége - és a kiléptetés
+   nem ennek a modulnak a dolga. */
+function afterFailure(error: unknown): KeyAttempt {
+    const failure = classifyFailure(error);
+    switch (failure.kind) {
+        case "transient":
+            return {retry: true, error};
+        case "sessionEnded":
+            return NO_KEY;
+        case "rateLimited":
+            logRequestError(error);
+            return NO_KEY;
+        case "unexpectedStatus":
+            return contractFault(unexpectedStatusFault(ENDPOINTS.draftKey, failure.status, error));
+    }
+}
+
+/* EGY PRÓBA: a kérés, majd a válasz ellenőrzése. A rossz alakú vagy rossz hosszú válasz
+   SZERZŐDÉS-HIBA (a séma dönti el, types/api.ts) - nem múló hiba, tehát nem is próbáljuk újra. */
+async function requestDraftKey(): Promise<KeyAttempt> {
+    let data: unknown;
+    try {
+        /* A HITELESÍTÉS A SÜTIBŐL megy (withSession), tokent nem adunk át - nem is tudnánk: a
+           JavaScript nem látja. Az időkorlát itt azért is kell, mert nélküle egy néma szerver
+           mellett sosem derülne ki, hogy nincs kulcs (sessionRequest.ts). */
+        const response = await axios.post<unknown>(BACKEND_URL + ENDPOINTS.draftKey, {}, withSession);
+        data = response.data;
+    } catch (error) {
+        return afterFailure(error);
+    }
+    try {
+        return {retry: false, key: parseResponse(draftKeySchema, data, ENDPOINTS.draftKey)};
+    } catch (fault) {
+        return contractFault(fault);
+    }
+}
+
 /* A MUNKAMENET AZONOSÍTÓJA, nem a token. A token HttpOnly sütiben él, ez a kód
    nem látja (l. contexts/auth.tsx) - a hooknak viszont csak arra van szüksége,
    hogy ÉSZREVEGYE a munkamenet-váltást. Erre a felhasználónév alkalmas, és jobb
@@ -261,33 +322,27 @@ export function useDraftKeySession(userName: string | null): void {
         let active = true;
 
         void saveWithRetry(
-            (onSuccess, onFailure) => {
-                /* A LEMONDOTT LÁNC LEÁLLÍTÁSA. Az `onSuccess` itt nem sikert
-                   jelent, hanem azt, hogy a sorozatnak vége - nincs több próba,
-                   és mellékhatás sem történik, mert a kulcsot a `then`-ben vettük
-                   volna át. Enélkül egy elavult munkamenet lánca még percekig
-                   kérdezgetne. */
-                if (!active) return onSuccess();
-                /* A HITELESÍTÉS A SÜTIBŐL megy (withSession), tokent nem adunk
-                   át - nem is tudnánk: a JavaScript nem látja. Az időkorlát itt
-                   azért is kell, mert nélküle egy néma szerver mellett sosem
-                   derülne ki, hogy nincs kulcs (sessionRequest.ts). */
-                axios.post<unknown>(BACKEND_URL + ENDPOINTS.draftKey, {}, withSession)
-                    .then((response) => {
-                        if (!active) return onSuccess();
-                        acceptDraftKey(parseResponse(draftKeySchema, response.data, ENDPOINTS.draftKey));
-                        onSuccess();
-                    })
-                    .catch(onFailure);
+            (onSettled, onTransientFailure) => {
+                /* A LEMONDOTT LÁNC LEÁLLÍTÁSA, két ponton: a próba ELŐTT és a válasz
+                   UTÁN. Az `onSettled` azt jelenti, hogy a sorozatnak vége - nincs több
+                   próba, és mellékhatás sem történik. Enélkül egy elavult munkamenet
+                   lánca a régi munkamenet nevében kérdezgetne tovább, a késve érkező
+                   válasza pedig felülírná a friss kulcsot. */
+                if (!active) return onSettled();
+                void requestDraftKey().then((attempt) => {
+                    if (!active) return onSettled();
+                    if (attempt.retry) return onTransientFailure(attempt.error);
+                    if (attempt.key === null) markDraftKeyUnavailable();
+                    else acceptDraftKey(attempt.key);
+                    onSettled();
+                });
             },
             (error) => {
-                /* MIND A HÁROM PRÓBA ELBUKOTT. A felhasználó felé itt nem
-                   jelentünk semmit - a szerkesztő kapuja fogja megmutatni, hogy
-                   most nem nyitható meg. A SZERZŐDÉS-hiba viszont a MI hibánk és
-                   tartós, ezért éles buildben is elmegy a Pi naplójába
-                   (contractFault.ts); ide fut be a `setDraftKey` hossz-
-                   ellenőrzésének dobása is. */
-                reportContractFault(error);
+                /* MIND A HÁROM PRÓBA MÚLÓ HIBÁVAL BUKOTT. A felhasználó felé itt nem
+                   jelentünk semmit - a szerkesztő kapuja fogja megmutatni, hogy most
+                   nem nyitható meg. Jelentés sincs: a múló hiba nem a mi hibánk (az
+                   5xx-et a szerver maga naplózza), a részlet csak a fejlesztői naplóba
+                   megy. */
                 logRequestError(error);
                 if (!active) return;
                 markDraftKeyUnavailable();

@@ -142,7 +142,7 @@ test("a gyenge jelszó státusza egyezik a felület 'túl gyakori' ágával", ()
 test("a piszkozat-kulcs hossza egyezik a két oldalon", () => {
     const backend = declared("backend/src/draftKey", /KEY_BYTES\s*=\s*(\d+)/,
         "a generált kulcs hossza");
-    const frontend = declared("frontend/src/draftCrypto", /KEY_BYTES\s*=\s*(\d+)/,
+    const frontend = declared("frontend/src/draftCrypto", /DRAFT_KEY_BYTES\s*=\s*(\d+)/,
         "az elfogadott kulcs hossza");
 
     assert.strictEqual(Number(backend), Number(frontend),

@@ -12,8 +12,9 @@ import {acceptDraftKey} from "../draftKeySession";
 
    A KULCS ÉRTÉKE ÁLLANDÓ (nem véletlen): egy teszt ne lehessen hol zöld, hol
    piros. Titkot nem tartalmaz, a valódi kulcsokhoz semmi köze - csak az ALAKJA
-   valódi: 32 bájt base64-ben, pontosan úgy, ahogy a végpont adja. */
-const TEST_DRAFT_KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
+   valódi: 32 bájt, pontosan úgy, ahogy a végpont base64 válaszából a séma
+   előállítja (types/api.ts `draftKeySchema`). */
+const TEST_DRAFT_KEY = new Uint8Array(32).fill(7);
 
 /* A szerkesztő-tesztek beforeEach-éből hívva: legyen piszkozat-védelem.
 

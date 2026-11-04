@@ -64,11 +64,12 @@ import * as v from "valibot";
    névlistát ÉRTÉKKÉNT importáljuk (nem `import type`-pal), mert most már nem
    csak a típus kell belőle, hanem maga az ellenőrzés is (l. picklist lentebb). */
 import {TODO_COLOR_NAMES} from "../todoColors";
-/* Az eszköz-titok sémája a választ BÁJTOKIG alakítja (l. lentebb). Ehhez a közös
-   base64-dekódoló kell, és ugyanaz a hossz-konstans, amire a kulcs-levezetés is épít -
-   így a séma és a levezetés nem csúszhat el egymástól. */
+/* A két kulcsanyag (piszkozat-kulcs, eszköz-titok) sémája a választ BÁJTOKIG alakítja (l.
+   lentebb). Ehhez a közös base64-dekódoló kell, és ugyanazok a hossz-konstansok, amelyekre a
+   felhasználás helye is épít - így a séma és a felhasználás nem csúszhat el egymástól. */
 import {base64ToBytes} from "../e2ee/base64";
 import {DEVICE_SECRET_BYTES} from "../e2ee/localKeys";
+import {DRAFT_KEY_BYTES} from "../draftCrypto";
 
 /* "BÁRMILYEN SÉMA, AMI T-T AD" - ez a típus utaztatja a sémákat oda, ahol a
    fogadó nem tudja, milyen alakot ellenőriz (l. CardList/useSortableCards.ts: a
@@ -136,44 +137,34 @@ export const sessionSchema = v.object({
 });
 export type Session = v.InferOutput<typeof sessionSchema>;
 
-/* A PISZKOZAT-TITKOSÍTÁS KULCSA (POST /drafts/key) - 32 véletlen bájt base64-ben.
+/* KULCSANYAG A DRÓTON: véletlen bájtok, szabványos base64-ben, kitöltéssel - a szerver
+   `toString("base64")`-e. A séma a BÁJTOKAT adja ki, nem a szöveget: a hívónak azok kellenek.
 
-   A séma itt SZÁNDÉKOSAN csak annyit mond, hogy nem üres SZÖVEG, a HOSSZT nem
-   nézi. Nem lazaság: a bájthossz vizsgálata a `draftCrypto.setDraftKey`-ben van,
-   ott, ahol a kulcsot bájtokká alakítjuk - egy érték alakját egyszer érdemes
-   számon kérni, azon a helyen, ahol az alak tényleg számít. Ha ide is odaírnánk,
-   a base64-dekódolás két helyen élne, és a kettő elcsúszhatna.
+   A LÉPÉSEK: szöveg → szabványos base64 (egy base64url- vagy kitöltés nélküli alakra váltás
+   itt bukik) → bájtok → PONTOSAN `length` bájt. A hossz nem formaság: egy hexa szöveg
+   base64-ként is olvasható, csak más hosszú bájtsort ad. A valibot egy bukott ellenőrzés után
+   a további lépéseket már nem futtatja, tehát a dekódoló csak érvényes base64-et kap.
 
-   Amit viszont ITT kell megfogni: ha a végpont egyszer burkolót adna
-   (`{key: "…"}`) vagy elgépelnék az útvonalat, az nem szöveg - ez a séma
-   elutasítja, a hívó pedig SZERZŐDÉS-HIBÁT jelent (contractFault.ts), tehát a
-   Pi naplójából megtudjuk. Kulcs nélkül nincs piszkozat, de az legalább nem
-   NÉMÁN következik be. */
-export const draftKeySchema = v.pipe(v.string(), v.nonEmpty());
-
-/* AZ ESZKÖZ-TITOK (POST /devices/secret) - 32 véletlen bájt base64-ben, a helyi tár
-   kulcsainak szerver-oldali fele (deviceSecret.ts, e2ee/localKeys.ts). A séma a BÁJTOKAT
-   adja ki, nem a szöveget: a hívónak, a kulcs-levezetésnek azok kellenek.
-
-   A LÉPÉSEK: szöveg → szabványos base64, kitöltéssel (a szerver `toString("base64")`-e;
-   egy base64url- vagy kitöltés nélküli alakra váltás itt bukik) → bájtok → PONTOSAN
-   DEVICE_SECRET_BYTES (a szerver SECRET_BYTES-ával a frontendContract.test.js köti). A
-   hossz nem formaság: egy hexa szöveg base64-ként is olvasható, csak 48 bájtot ad. A
-   valibot egy bukott ellenőrzés után a további lépéseket már nem futtatja, tehát a
-   dekódoló csak érvényes base64-et kap.
-
-   ELTÉRÉS a piszkozat-kulcs sémájától (`draftKeySchema` fentebb; a hosszát a
-   draftCrypto.ts `setDraftKey`-e nézi): ott a séma csak a szöveget ellenőrzi, itt a
-   bájthosszt is. Az ok a jelentés: a `reportContractFault` csak a szerződés-hibát
-   (ContractError) jelenti, egy a felhasználás helyén dobott hossz-hiba nem jut el a Pi
-   naplójáig. Az eszköz-titoknál a hossz a két csomag közti szerződés része, tehát a
-   bukása jelentést érdemel. */
-export const deviceSecretSchema = v.pipe(
+   MIÉRT A SÉMÁBAN, és nem a felhasználás helyén: csak a séma hibája (ContractError) jut el
+   jelentésként a Pi naplójáig (contractFault.ts), és a hívó is ebből tudja, hogy a MI hibánk -
+   tehát újrapróbálni értelmetlen. (A piszkozat-kulcs hosszát korábban a draftCrypto.ts
+   `setDraftKey`-e nézte: a hibát sima kivételként dobta, a hívó múló hibának vette, háromszor
+   újrapróbálta, és a végén sem jelentette.) */
+const keyMaterialSchema = (length: number) => v.pipe(
     v.string(),
     v.base64(),
     v.transform(base64ToBytes),
-    v.length(DEVICE_SECRET_BYTES),
+    v.length(length),
 );
+
+/* A PISZKOZAT-TITKOSÍTÁS KULCSA (POST /drafts/key) - 32 véletlen bájt (draftKeySession.ts,
+   draftCrypto.ts). A hosszát a szerver KEY_BYTES-ával a frontendContract.test.js köti. */
+export const draftKeySchema = keyMaterialSchema(DRAFT_KEY_BYTES);
+
+/* AZ ESZKÖZ-TITOK (POST /devices/secret) - 32 véletlen bájt, a helyi tár kulcsainak
+   szerver-oldali fele (deviceSecret.ts, e2ee/localKeys.ts). A hosszát a szerver
+   SECRET_BYTES-ával a frontendContract.test.js köti. */
+export const deviceSecretSchema = keyMaterialSchema(DEVICE_SECRET_BYTES);
 
 /* A SAJÁT ELEMEK AZONOSÍTÓI, a lista sorrendjében (/to-dos/order, /quotes/order) -
    csupasz tömb. A szerkesztő ebből számolja a sorszám-léptető pozícióját és a mentéskori

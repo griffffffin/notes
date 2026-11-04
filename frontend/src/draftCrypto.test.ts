@@ -20,9 +20,10 @@ import {clearDraftKey, decryptDraft, encryptDraft, hasDraftKey, isEncryptedDraft
    olvashatóan az, amit beírtunk. Ez az egyetlen állítás, amit a felhasználó
    számonkérne rajtunk. */
 
-// 32 bájt (AES-256), base64-ben - ugyanabban az alakban, ahogy a szervertől jön.
-const KEY = btoa(String.fromCharCode(...new Uint8Array(32).map((_, index) => index * 7 % 256)));
-const OTHER_KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(9)));
+/* 32 bájt (AES-256) - abban az alakban, ahogy a `setDraftKey` kapja: a szerver base64
+   válaszát a séma már bájtokká alakította (types/api.ts `draftKeySchema`). */
+const KEY = new Uint8Array(32).map((_, index) => index * 7 % 256);
+const OTHER_KEY = new Uint8Array(32).fill(9);
 
 beforeEach(() => {
     clearDraftKey();
@@ -47,12 +48,28 @@ describe("a kulcs kezelése", () => {
         expect(() => encryptDraft("titok")).toThrow(/kulcs/);
     });
 
-    it("hibás hosszú kulcsot NEM vesz át", () => {
+    it("hibás hosszú kulcsot NEM vesz át - bármelyik hívótól", () => {
         /* 16 bájt: önmagában érvényes AES-kulcs volna (AES-128), de nem az, amit
            a szerver ad - ha ilyet kapunk, valami elcsúszott, és jobb hangosan
-           elhasalni, mint fél védelmet nyújtani. */
-        expect(() => setDraftKey(btoa(String.fromCharCode(...new Uint8Array(16))))).toThrow(/bájt/);
+           elhasalni, mint fél védelmet nyújtani. A végpont válaszát már a séma
+           megfogja (types/api.ts); ez az ELŐFELTÉTEL, ami minden hívótól véd. */
+        expect(() => setDraftKey(new Uint8Array(16))).toThrow(/bájt/);
         expect(hasDraftKey()).toBe(false);
+    });
+
+    it("MÁSOLATOT tart: a hívó tömbjének utólagos nullázása nem érinti a kulcsot", () => {
+        /* A kulcsanyag nullázása használat után bevett szokás (l. draftCrypto.ts).
+           Ha a modul a hívó tömbjét tartaná meg, a nullázás után csupa nulla
+           kulccsal dolgozna - minden működne, csak épp egy mindenki által ismert
+           kulccsal. A próba: a nullázás előtt titkosított szöveg utána is
+           visszafejthető, tehát a kulcs nem változott. */
+        const bytes = KEY.slice();
+        setDraftKey(bytes);
+        const envelope = encryptDraft("a nullázás előtt titkosítva");
+
+        bytes.fill(0);
+
+        expect(decryptDraft(envelope)).toBe("a nullázás előtt titkosítva");
     });
 });
 

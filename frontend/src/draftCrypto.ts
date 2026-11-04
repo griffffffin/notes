@@ -49,8 +49,9 @@ import {gcm} from "@noble/ciphers/aes.js";
 
 /* AES-256: a kulcs pontosan 32 bájt. A backend ugyanennyit generál
    (backend/src/draftKey.js KEY_BYTES) - a két oldal egyezését a
-   backend/src/frontendContract.test.js kéri számon. */
-const KEY_BYTES = 32;
+   backend/src/frontendContract.test.js kéri számon. Exportálva, mert a végpont
+   válaszának sémája is ezt a hosszt követeli (types/api.ts `draftKeySchema`). */
+export const DRAFT_KEY_BYTES = 32;
 
 /* A GCM ajánlott IV-hossza 96 bit = 12 bájt. Nem ízlés kérdése: ennél a
    hossznál használja a GCM az IV-t közvetlenül (rövidebb-hosszabb esetén előbb
@@ -92,17 +93,26 @@ function bytesToBase64(bytes: Uint8Array): string {
 const base64ToBytes = (text: string): Uint8Array =>
     Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
 
-/* A KULCS ÁTVÉTELE a szervertől. A hossz-ellenőrzés VALÓDI vizsgálat, nem
-   formaság: egy rossz alakú érték (elcsúszott végpont, burkolóba tett kulcs)
-   különben csak az első titkosításnál derülne ki, a noble hibaüzenetével, és
-   olyan helyen, ahol már nincs mit tenni. Itt viszont a hívó eldöntheti, hogy
-   akkor inkább NINCS piszkozat. */
-export function setDraftKey(base64Key: string): void {
-    const bytes = base64ToBytes(base64Key);
-    if (bytes.length !== KEY_BYTES) {
-        throw new Error(`A piszkozat-kulcs ${bytes.length} bájt, pedig ${KEY_BYTES} kellene.`);
+/* A KULCS ÁTVÉTELE - már BÁJTOKBAN. A szerver válaszát a séma alakítja át és
+   ellenőrzi (types/api.ts `draftKeySchema`): a rossz válasz ott bukik, és onnan
+   jut el jelentésként a Pi naplójáig.
+
+   A hossz itt ELŐFELTÉTEL, nem a válasz ellenőrzése: bármelyik hívótól véd. Egy
+   rossz hosszú kulcs különben csak az első titkosításnál derülne ki, a noble
+   hibaüzenetével, és olyan helyen, ahol már nincs mit tenni (a záródó lap
+   mentésében).
+
+   MÁSOLATOT tartunk, nem a hívó tömbjét. A bájttömb - a szöveggel ellentétben -
+   utólag átírható, és a kulcsanyag nullázása használat után bevett szokás a
+   kódban (az eszköz-titkot például a hívója nullázza, l. deviceSecret.ts). Ha a
+   hívó a saját tömbjét nullázná, a mi kulcsunk is csupa nulla lenne: a
+   piszkozatok egy mindenki által ismert kulccsal titkosítódnának, hibaüzenet
+   nélkül. */
+export function setDraftKey(bytes: Uint8Array): void {
+    if (bytes.length !== DRAFT_KEY_BYTES) {
+        throw new Error(`A piszkozat-kulcs ${bytes.length} bájt, pedig ${DRAFT_KEY_BYTES} kellene.`);
     }
-    key = bytes;
+    key = bytes.slice();
 }
 
 /* A KULCS ELDOBÁSA - kijelentkezéskor. Nem "takarítás": amíg a kulcs a

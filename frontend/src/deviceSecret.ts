@@ -27,24 +27,19 @@
    SOSEM DOB. Minden kimenet érték, nem kivétel: így a hívó egyiket sem felejtheti el - a
    TypeScript a `switch`-ben számon kéri -, és elkapatlan promise-hiba sem keletkezhet.
 
-   MI MÚLÓ, ÉS MI VÉGLEGES - ezen múlik az újrapróbálás:
+   MI MÚLÓ, ÉS MI VÉGLEGES - ezen múlik az újrapróbálás. A szabály KÖZÖS (requestFailure.ts, ott
+   a miértje is); itt az áll, mit lépünk rá:
 
-     - MÚLÓ: nincs válasz (hálózati hiba, időtúllépés), vagy 5xx - a szerver saját hibája, amit a
-       szerver maga naplóz (serverError.js). Ezekre jár az újrapróbálás (saveRetry.ts: 1 s, majd
-       3 s szünettel), és csak a harmadik bukás után `unavailable`. Ha egyetlen elejtett kérés
-       azonnal memória-módba vinne, egy wifi-zökkenő miatt a teljes munkamenet helyi tár nélkül
-       maradna.
-     - VÉGLEGES: a 401 (a munkamenet nem éled fel) és a 429. A 429 a fiókonkénti korlát (60 kérés
-       10 perc alatt, csúszó ablakkal, backend/src/routes.js); a `Retry-After` fejléce ennek a
-       maradékát mondja, ami perceket is jelenthet - a másodperces újrapróbálás csak tovább
-       fogyasztaná a keretet.
-     - SZERZŐDÉS-HIBA (contractFault.ts): minden más 4xx (400, 403, 404, 413…) és a rossz alakú
-       200-as válasz. Ezek a MI hibánk: a 400 azt jelenti, hogy a saját kódolónk
-       (e2ee/localKeys.ts) rossz azonosítót adott, a 404 azt, hogy a végpont elköltözött. A
-       többit ez a végpont ma nem adja; ha mégis érkezik, egy közénk ékelődött réteg adja (például
-       egy jövőbeli fordított proxy), amiről a szerver nem is tud. Jelentjük, mert a szerver a
-       400-at és a 404-et nem naplózza, és memória-módba lépünk: a felhasználó dolgozhat tovább.
-       Újrapróbálás nincs - a saját hibánk attól nem múlik el.
+     - MÚLÓ hiba (nincs válasz, vagy 5xx): újrapróbálás (saveRetry.ts: 1 s, majd 3 s szünettel),
+       és csak a harmadik bukás után `unavailable`. Ha egyetlen elejtett kérés azonnal
+       memória-módba vinne, egy wifi-zökkenő miatt a teljes munkamenet helyi tár nélkül maradna.
+     - 401: `sessionEnded`. 429: `unavailable`, újrapróbálás nélkül - ennél a végpontnál ez a
+       fiókonkénti korlát (60 kérés 10 perc alatt, csúszó ablakkal, backend/src/routes.js), és a
+       `Retry-After` fejléce perceket is mondhat.
+     - SZERZŐDÉS-HIBA (contractFault.ts): a váratlan státusz és a rossz alakú 200-as válasz. A 400
+       itt azt jelenti, hogy a saját kódolónk (e2ee/localKeys.ts) rossz azonosítót adott, a 404
+       azt, hogy a végpont elköltözött. Jelentjük, és memória-módba lépünk: a felhasználó
+       dolgozhat tovább.
 
    A LEMONDÁS (AbortSignal). A böngészők szabványos jele arra, hogy „erre már nincs szükség”: a
    hívó egy `AbortController`-t tart, annak `abort()`-jával mond le, és a jelét (`signal`) adja át
@@ -56,8 +51,8 @@ import axios from "axios";
 import {BACKEND_URL} from "./backendUrl";
 import {parseResponse, reportContractFault, unexpectedStatusFault} from "./contractFault";
 import {ENDPOINTS} from "./endpoints";
-import {responseStatus} from "./httpError";
 import {logRequestError} from "./log";
+import {classifyFailure} from "./requestFailure";
 import {saveWithRetry} from "./saveRetry";
 import {withSession} from "./sessionRequest";
 import {deviceSecretSchema} from "./types/api";
@@ -88,18 +83,21 @@ function contractFault(fault: unknown): AttemptResult {
     return final(UNAVAILABLE);
 }
 
-/* A HIBAÁG: a válasz STÁTUSZA dönt - valódi alak-ellenőrzéssel (httpError.ts), nem `as`-szal.
-   Státusz nélkül (hálózati hiba, időtúllépés, bármi más) nem jutottunk el a szerverig, tehát
-   múló a hiba. */
+/* A HIBAÁG: hogy mi múló és mi végleges, azt a közös osztályozás mondja meg (requestFailure.ts);
+   itt csak az dől el, mit lépünk rá. */
 function afterFailure(error: unknown): AttemptResult {
-    const status = responseStatus(error);
-    if (status === undefined || status >= 500) return {retry: true, error};
-    if (status === 401) return final(SESSION_ENDED);
-    if (status === 429) {
-        logRequestError(error);
-        return final(UNAVAILABLE);
+    const failure = classifyFailure(error);
+    switch (failure.kind) {
+        case "transient":
+            return {retry: true, error};
+        case "sessionEnded":
+            return final(SESSION_ENDED);
+        case "rateLimited":
+            logRequestError(error);
+            return final(UNAVAILABLE);
+        case "unexpectedStatus":
+            return contractFault(unexpectedStatusFault(ENDPOINTS.deviceSecret, failure.status, error));
     }
-    return contractFault(unexpectedStatusFault(ENDPOINTS.deviceSecret, status, error));
 }
 
 /* EGY PRÓBA. A lemondást a kérés ELŐTT és a válasz UTÁN is megnézzük: a kérés közbeni lemondást

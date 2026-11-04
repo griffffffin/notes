@@ -184,7 +184,7 @@ describe("a tárolóba írt érték", () => {
         giveDraftKey();
         localStorage.setItem(KEY, foreign ?? "");
         // Ugyanaz a kulcs - cseréljük ki egy MÁSIKRA.
-        setDraftKey(btoa(String.fromCharCode(...new Uint8Array(32).fill(8))));
+        setDraftKey(new Uint8Array(32).fill(8));
 
         expect(readDraft(KEY, schema)).toBeNull();
         expect(localStorage.getItem(KEY)).toBeNull();

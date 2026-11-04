@@ -1,6 +1,8 @@
 import {act, render, screen, waitFor} from "@testing-library/react";
 import axios from "axios";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import type {MockInstance} from "vitest";
+import {reportContractFault} from "./contractFault";
 import {acceptDraftKey, markDraftKeyUnavailable, retryDraftKeyInBackground,
     retryDraftKeyOnUserRequest, useDraftKeyGate, useDraftKeySession} from "./draftKeySession";
 import {clearDraftKey, decryptDraft, encryptDraft, hasDraftKey, setDraftKey} from "./draftCrypto";
@@ -19,11 +21,36 @@ import type {ReactElement} from "react";
    de a hook a maga valójában fut. */
 vi.mock(import("axios"));
 
+/* A SZERZŐDÉS-HIBA JELENTŐJE VALÓDI, csak kém figyeli. A jelentés oldalbetöltésenként
+   és végpontonként EGYSZER megy el (contractFault.ts), és ezt az állapotot a modul
+   tartja: ha a /client-error kéréseket számolnánk, az első jelentő teszt után a többi
+   egy „erről már jelentettünk” állapotot örökölne, és a hiányzó jelentést nem venné
+   észre. Ezért a hívásokat a kém számolja. Hogy a jelentés tényleg elmegy-e, azt a
+   contractFault.test.ts kéri számon; itt azt, hogy a hook ODAADJA-e a hibát. */
+vi.mock(import("./contractFault"), async (importOriginal) => {
+    const actual = await importOriginal();
+    return {...actual, reportContractFault: vi.fn(actual.reportContractFault)};
+});
+
+/* A VALÓDI axios-hibaosztály (mint a deviceSecret.test.ts-ben): az automock ezt is
+   üres pótlékra cserélné, a hook viszont épp a hiba alakját vizsgálja - van-e válasz,
+   és milyen státusszal. */
+const {AxiosError} = await vi.importActual<typeof import("axios")>("axios");
+
 const postSpy = () => vi.mocked(axios.post);
 
-// 32 bájtos kulcsok base64-ben - ugyanabban az alakban, ahogy a szerver adja.
-const KEY_A = btoa(String.fromCharCode(...new Uint8Array(32).fill(1)));
-const KEY_B = btoa(String.fromCharCode(...new Uint8Array(32).fill(2)));
+/* 32 bájtos kulcsok: a BÁJTOK, ahogy a hook átveszi őket, és a dróton utazó alakjuk -
+   szabványos base64, ahogy a szerver adja. */
+const KEY_A = new Uint8Array(32).fill(1);
+const KEY_B = new Uint8Array(32).fill(2);
+const wire = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes));
+
+/* A szerver nem-2xx válasza és a hálózati hiba, pontosan úgy, ahogy az axios elutasít
+   (l. deviceSecret.test.ts). */
+const httpError = (status: number) => new AxiosError(`Request failed with status code ${status}`,
+    status < 500 ? AxiosError.ERR_BAD_REQUEST : AxiosError.ERR_BAD_RESPONSE, undefined, undefined,
+    axiosResponse("A szerver szűkszavú hibaszövege.", status));
+const networkError = () => new AxiosError("Network Error", AxiosError.ERR_NETWORK);
 
 /* A MUNKAMENETET A FELHASZNÁLÓNÉV AZONOSÍTJA, nem a token: azt HttpOnly süti
    hordozza, amit a JavaScript nem lát (l. contexts/auth.tsx). A hooknak csak arra
@@ -62,18 +89,32 @@ const renderAndDrain = async (ui: ReactElement) => {
     return view;
 };
 
-// Hányszor kértünk kulcsot? (A többi végpont hívása ebben a fájlban nem fordul elő.)
+// Hányszor kértünk kulcsot? (A szerződés-hiba jelentéseit a kém számolja, l. fent.)
 const keyRequests = () =>
     postSpy().mock.calls.filter(([url]) => url.includes(ENDPOINTS.draftKey));
+
+/* A JELENTETT HIBÁK ÜZENETEI. A szerződés-hiba üzenete megnevezi a végpontot
+   (contractFault.ts): így látszik, hogy a hook a MEGFELELŐ hibát adta át - a séma vagy
+   a státusz hibáját -, nem például a nyers hálózati hibát, amit a jelentő szó nélkül
+   eldobna. */
+const reportedFaults = () => vi.mocked(reportContractFault).mock.calls
+    .map(([fault]) => (fault instanceof Error ? fault.message : String(fault)));
+
+/* A FEJLESZTŐI NAPLÓ (log.ts): fejlesztői buildben a konzolra ír. Kém figyeli, és el
+   is némítja - a hibaágak tesztjei különben teleírnák a kimenetet. */
+let developerLog: MockInstance<typeof console.log>;
 
 beforeEach(() => {
     clearDraftKey();
     postSpy().mockReset();
-    postSpy().mockResolvedValue(axiosResponse(KEY_A));
+    postSpy().mockResolvedValue(axiosResponse(wire(KEY_A)));
+    vi.mocked(reportContractFault).mockClear();
+    developerLog = vi.spyOn(console, "log").mockImplementation(() => undefined);
 });
 
 afterEach(() => {
     clearDraftKey();
+    developerLog.mockRestore();
     // Az egyik teszt előreállítja az órát (l. ott az indoklást) - ne szivárogjon tovább.
     vi.useRealTimers();
 });
@@ -153,7 +194,7 @@ describe("a kulcs eldobása", () => {
         const writtenByFirstUser = encryptDraft("az első felhasználó szövege");
 
         rerender(<Probe user={null} />);
-        postSpy().mockResolvedValue(axiosResponse(KEY_B));
+        postSpy().mockResolvedValue(axiosResponse(wire(KEY_B)));
         rerender(<Probe user={OTHER_USER} />);
 
         await waitFor(() => expect(keyRequests()).toHaveLength(2));
@@ -161,9 +202,18 @@ describe("a kulcs eldobása", () => {
     });
 });
 
+/* HA A KULCS NEM SZEREZHETŐ MEG - és MIÉRT nem. A hibákat a közös osztályozás választja
+   szét (requestFailure.ts): csak a MÚLÓ hibát próbálja újra a hook; a végleges hiba
+   azonnal zárja a kaput, és ha a MI hibánk (szerződés-hiba), jelenti is. A rossz döntés
+   mindkét irányban néma: a végleges hibát ismételgetve fölöslegesen terheljük a szervert
+   és késleltetjük a kaput, a saját hibánkat jelentés nélkül hagyva pedig soha nem tudunk
+   róla. */
 describe("ha a kulcs nem szerezhető meg", () => {
-    it("hálózati hibánál NINCS kulcs - de HÁROM próbát tesz, mielőtt feladja", async () => {
-        postSpy().mockRejectedValue(new Error("Network Error"));
+    it.each([
+        {label: "hálózati hiba", makeError: networkError},
+        {label: "5xx, a szerver saját hibája", makeError: () => httpError(503)},
+    ])("MÚLÓ hibánál ($label) HÁROM próbát tesz, mielőtt feladja - jelentés nélkül", async ({makeError}) => {
+        postSpy().mockRejectedValue(makeError());
 
         await renderAndDrain(<Probe user={USER} />);
 
@@ -172,23 +222,71 @@ describe("ha a kulcs nem szerezhető meg", () => {
            válaszol - a második-harmadik próba már beér. */
         expect(keyRequests()).toHaveLength(3);
         expect(hasDraftKey()).toBe(false);
+        expect(reportedFaults()).toEqual([]);
+        // A feladás EGYSZER kerül a fejlesztői naplóba, nem próbánként.
+        expect(developerLog).toHaveBeenCalledTimes(1);
     });
 
-    it("ROSSZ ALAKÚ válasznál sincs kulcs (a szerződés-hiba a hibaágra fut)", async () => {
-        // Burkolóba tett kulcs: pontosan az az elcsúszás, amit a séma megfog.
-        postSpy().mockResolvedValue(axiosResponse({key: KEY_A}));
+    it.each([
+        {label: "burkolóba tett kulcs", body: {key: wire(KEY_A)}},
+        {label: "16 bájt", body: wire(new Uint8Array(16))},
+        {label: "31 bájt", body: wire(new Uint8Array(31))},
+        {label: "33 bájt", body: wire(new Uint8Array(33))},
+        {label: "nem base64: egy HTML-oldal", body: "<!doctype html><title>Notes</title>"},
+        {label: "üres szöveg", body: ""},
+    ])("ROSSZ VÁLASZNÁL ($label) szerződés-hiba: EGY próba, jelentés, nincs kulcs", async ({body}) => {
+        postSpy().mockResolvedValue(axiosResponse(body));
 
         await renderAndDrain(<Probe user={USER} />);
 
+        /* A saját hibánk nem múlik el attól, hogy újra megkérdezzük - régen mégis
+           háromszor próbálkozott, a hossz-hibát pedig nem is jelentette. */
+        expect(keyRequests()).toHaveLength(1);
         expect(hasDraftKey()).toBe(false);
+        expect(reportedFaults()).toEqual([expect.stringContaining(ENDPOINTS.draftKey)]);
+        expect(developerLog).toHaveBeenCalledTimes(1);
     });
 
-    it("HIBÁS HOSSZÚ kulcsot nem vesz át", async () => {
-        postSpy().mockResolvedValue(axiosResponse(btoa(String.fromCharCode(...new Uint8Array(16)))));
+    it.each([400, 403, 404, 413])("VÁRATLAN STÁTUSZNÁL (%i) szerződés-hiba: EGY próba, jelentés", async (status) => {
+        postSpy().mockRejectedValue(httpError(status));
 
         await renderAndDrain(<Probe user={USER} />);
 
-        expect(hasDraftKey()).toBe(false);
+        expect(keyRequests()).toHaveLength(1);
+        /* A szerver a 400-at és a 404-et nem naplózza: ez a jelentés az egyetlen nyom.
+           Az üzenet a végpontot és a státuszt is megnevezi. */
+        expect(reportedFaults()).toEqual([expect.stringMatching(new RegExp(`${ENDPOINTS.draftKey}\\D+${status}`))]);
+        expect(developerLog).toHaveBeenCalledTimes(1);
+    });
+
+    it("401-nél (a munkamenet vége) EGY próba, jelentés és napló nélkül", async () => {
+        postSpy().mockRejectedValue(httpError(401));
+
+        await renderAndDrain(<Probe user={USER} />);
+
+        expect(keyRequests()).toHaveLength(1);
+        expect(reportedFaults()).toEqual([]);
+        expect(developerLog).not.toHaveBeenCalled();
+    });
+
+    it("429-nél (korlát) EGY próba - az ismételgetés csak a keretet fogyasztaná -, jelentés nélkül", async () => {
+        postSpy().mockRejectedValue(httpError(429));
+
+        await renderAndDrain(<Probe user={USER} />);
+
+        expect(keyRequests()).toHaveLength(1);
+        expect(reportedFaults()).toEqual([]);
+        expect(developerLog).toHaveBeenCalledTimes(1);
+    });
+
+    it("a VÉGLEGES hiba AZONNAL zárja a kaput - nem várja ki az újrapróbálás szüneteit", async () => {
+        postSpy().mockRejectedValue(httpError(404));
+
+        render(<><Probe user={USER} /><GateProbe /></>);
+
+        /* Valódi órán: ha a hook újrapróbálná, a kapu csak a harmadik próba után
+           (4 s múlva) zárna, a `waitFor` pedig csak egy másodpercig vár. */
+        await waitFor(() => expect(gateStatus()).toBe("failed"));
     });
 });
 
@@ -203,9 +301,9 @@ describe("ha a kulcs nem szerezhető meg", () => {
    őket, fordított sorrendben. */
 describe("versenyhelyzet a kulcs-lekérésben", () => {
     it("a KÉSVE érkező RÉGI válasz nem írja felül a friss kulcsot", async () => {
-        const resolvers: ((key: string) => void)[] = [];
+        const resolvers: ((key: Uint8Array) => void)[] = [];
         postSpy().mockImplementation(() => new Promise((resolve) => {
-            resolvers.push((key) => resolve(axiosResponse(key)));
+            resolvers.push((key) => resolve(axiosResponse(wire(key))));
         }));
 
         const {rerender} = render(<Probe user={USER} />);
@@ -233,6 +331,26 @@ describe("versenyhelyzet a kulcs-lekérésben", () => {
         const envelope = encryptDraft("az új felhasználó szövege");
         setDraftKey(KEY_B);
         expect(decryptDraft(envelope)).toBe("az új felhasználó szövege");
+    });
+
+    it("a próbák közti SZÜNETBEN érkező kijelentkezés leállítja a régi láncot", async () => {
+        /* A lánc két ponton néz az őrre: a válasz után (az előző teszt) és a következő
+           próba ELŐTT - ez itt. Az első próba múló hibával bukik, a szünetben
+           kijelentkeznek: a második próba már nem indulhat el, különben egy véget ért
+           munkamenet nevében menne ki a kérés. Az órát a render ELŐTT vesszük át (l.
+           renderAndDrain), és a szünet közepéig léptetünk: addigra a bukás feldolgozása
+           lefutott, a második próba pedig ütemezve van. */
+        postSpy().mockRejectedValue(networkError());
+        vi.useFakeTimers();
+        const {rerender} = render(<Probe user={USER} />);
+        await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+        expect(keyRequests()).toHaveLength(1);
+
+        rerender(<Probe user={null} />);
+        await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+        vi.useRealTimers();
+
+        expect(keyRequests()).toHaveLength(1);
     });
 });
 
@@ -315,7 +433,7 @@ describe("az újrapróbálás rétegei", () => {
         await renderAndDrain(<><Probe user={USER} /><GateProbe /></>);
         expect(gateStatus()).toBe("failed");
 
-        postSpy().mockResolvedValue(axiosResponse(KEY_A));
+        postSpy().mockResolvedValue(axiosResponse(wire(KEY_A)));
         act(() => { window.dispatchEvent(new Event("online")); });
 
         await waitFor(() => expect(gateStatus()).toBe("ready"));
@@ -330,7 +448,7 @@ describe("az újrapróbálás rétegei", () => {
         postSpy().mockRejectedValue(new Error("Network Error"));
         const {rerender} = await renderAndDrain(<><Probe user={USER} /><GateProbe /></>);
         expect(gateStatus()).toBe("failed");
-        postSpy().mockResolvedValue(axiosResponse(KEY_A));
+        postSpy().mockResolvedValue(axiosResponse(wire(KEY_A)));
         act(() => { window.dispatchEvent(new Event("online")); });
         await waitFor(() => expect(gateStatus()).toBe("ready"));
 

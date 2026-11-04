@@ -97,7 +97,7 @@ export function parseResponse<TSchema extends v.GenericSchema>(
 
    KI DÖNTI EL, MI VÁRATLAN? A HÍVÓ, mert csak ő ismeri a saját végpontja
    szerződését: az eszköz-titoknál például a 401 (a munkamenet vége) és a 429 (a
-   korlát) VÁRHATÓ válasz, nem hiba (l. deviceSecret.ts). Ez a függvény csak
+   korlát) VÁRHATÓ válasz, nem hiba (l. requestFailure.ts). Ez a függvény csak
    megjelöli a hibát; a jelentést ugyanaz a `reportContractFault` küldi, mint a séma
    bukásáét - ugyanazzal a végpontonkénti egyszeri szabállyal, és ugyanúgy CSAK a
    végpont kulcsával. */
