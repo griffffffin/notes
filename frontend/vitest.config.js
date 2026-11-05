@@ -72,6 +72,9 @@ export default mergeConfig(viteConfig, defineConfig({
              2 s). */
           name: 'chromium',
           include: [BROWSER_TESTS],
+          /* A közös egyenlőség-vizsgáló (a privát állapotú osztályok csapdája ellen) itt is kell; a
+             jsdom-projekt setup.tsx-e importálja, ez a projekt csak ezt az egyet tölti be. */
+          setupFiles: './src/test/equality.ts',
           browser: {
             enabled: true,
             provider: playwright(),

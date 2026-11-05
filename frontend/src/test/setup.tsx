@@ -2,6 +2,8 @@
    (pl. toBeVisible, toHaveClass) - ezek nélkül csak nyers DOM-tulajdonságokat
    tudnánk ellenőrizni. */
 import "@testing-library/jest-dom/vitest";
+// A privát állapotú osztályok összevetési csapdája ellen (l. equality.ts).
+import "./equality";
 import {cleanup} from "@testing-library/react";
 import {forwardRef} from "react";
 import {afterEach, vi} from "vitest";
