@@ -213,6 +213,17 @@ elmaradt átvezetés.
 - Commit-üzenetek angolul, Conventional Commits stílusban (`feat:`, `fix:`,
   `chore:`, `docs:` …). **NE** kerüljön beléjük `Co-Authored-By` vagy más
   AI-társszerző trailer - az AI-közreműködést ez a fájl dokumentálja.
+- **TÖRLÉST MINDIG A USER VÉGEZ.** (A user elve, 2026-11-05: „Törléseket mindig én végzem.")
+  Fájlt, könyvtárat, csomagot, felhasználót, adatbázis-tartalmat, mentést, git-ágat vagy
+  -történetet, GitHub-objektumot nem törlök: megmutatom, pontosan mit kellene törölni (lista, hely,
+  méret), és a törlő parancsot a user futtatja. Az általam írt telepítő szkriptek nem törölnek -
+  amit egy átállás feleslegessé tesz, azt a végén kiírják, a törlő paranccsal együtt; egy törlő
+  szkript alapból csak megmutat (próbafutás), és csak kimondott kapcsolóval töröl. Kimondott
+  kivételek: (1) a user által eldöntött megőrzési szabály (pl. a mentések 30 napja) - azt a rendszer
+  magától hajtja végre; (2) egy program a SAJÁT, ugyanabban a futásban létrehozott ideiglenes
+  fájlját eltakaríthatja (félkész mentés, egy visszavont telepítési lépés, az én /tmp-próbám). A kód
+  szerkesztése (sor törlése, fájl átnevezése a repóban) nem ilyen törlés: azt a git megőrzi, és a
+  commit a user szavára megy.
 - **A kódban minden azonosító (változó, függvény, konstans, teszt-segéd) ANGOL** -
   a tesztfájlokban is. A kommentek és a teszt-leírások (`test("…")`) maradnak
   magyarul: azok magyarázatok, nem kód. (Vegyes nyelvű kód olvashatatlan, és a
