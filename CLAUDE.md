@@ -143,23 +143,25 @@ elmaradt átvezetés.
   (`backend/scripts/exportSections.js`): a szkript a nyilatkozó szekciókat
   lementi, majd nem-nulla kóddal lép ki - hangos, de nem viszi magával a működő
   mentéseket. A kaput CI-teszt őrzi, így új szekció nem maradhat ki némán.
-- Heti teljes mentés vasárnap 01:00 (`notes-backup.timer` → `deploy/weekly-backup.sh`,
-  pg_dump gzippel); ~100 heti retenció (`RETENTION_DAYS=700`); cél: `/opt/backups/notes/weekly/`
+- **Napi teljes mentés** 01:00-kor (`notes-backup.timer` → `deploy/full-backup.sh`, pg_dump
+  gzippel), 30 napig (`RETENTION_DAYS=30`); cél: `/opt/backups/notes/full/`. 2026-11-05-ig heti volt,
+  ~100 hétig megőrizve. Ép csak az a
+  dump, amelyik végig lefutott (`pipefail` + a dump lezáró sora) - félkész fájl nem kerül a helyére.
 - Mindkét timer `Persistent=true`: kimaradt futást bepótol. A retenció csak akkor
   töröl régit, ha a legfrissebb mentés bizonyítottan ép/nem üres.
 - **A napi mentés CSAK a tulajdonos (`EXPORT_USER_ID`) adatát menti**, más fiókét soha (a mentés
   titkosítatlanul hagyja el a szervert). Hiányzó, rossz alakú vagy az adatbázisban nem
-  található tulajdonosnál hangosan leáll, mielőtt bármit írna; az egész adatbázis a heti dump dolga.
+  található tulajdonosnál hangosan leáll, mielőtt bármit írna; az egész adatbázis a teljes dump dolga.
 - **A frissesség jele a `.last-success`, nem a fájlok kora:** a napi mentés minden TELJES, hibátlan
   futás végén kiírja (változás nélkül is), és a frissességet ennek a kora mutatja. A fájl-kor
   változás nélküli hetek után téves riasztást adott (2026-10 végén hetekig).
 - **Elhasalt mentés → levél a Pi-ről** (`OnFailure=notes-unit-failure-mail@%N.service`; a napinál
   `RestartMode=direct`, hogy egy tartós hiba EGY levél legyen, ne próbánként egy - MÉRVE). A levél
   nem visz naplót, csak a systemd eredmény-kategóriáját és a teendő parancsokat.
-- A két mentést KÉT KÜLÖNBÖZŐ user írja (a napit az app user-e, a hetit a
+- A két mentést KÉT KÜLÖNBÖZŐ user írja (a JSON-exportot az app user-e, a teljes dumpot a
   `postgres`), ezért a könyvtárak jogát egyszer be kell állítani:
-  `sudo deploy/setup-backup-permissions.sh`. Ez adja a `weekly/` mappára a setgid
-  bitet, ami nélkül a heti dump csak a `postgres` usernek olvasható - így nem
+  `sudo deploy/setup-backup-permissions.sh`. Ez adja a `full/` mappára a setgid
+  bitet, ami nélkül a teljes dump csak a `postgres` usernek olvasható - így nem
   lehetne külső gépre lementeni. Idempotens; újra kell futtatni, ha a
   mentés-könyvtárak valaha újra létrejönnek.
 

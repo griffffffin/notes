@@ -1,6 +1,6 @@
 /* A mentés-könyvtárak EGYEZÉSE három fájl között. Ez nem a kód belső logikáját
    vizsgálja, hanem egy olyan kötést, amit semmi más nem őriz: a napi export
-   (JavaScript), a heti pg_dump (shell) és a jogosultság-beállító (shell)
+   (JavaScript), a napi teljes pg_dump (shell) és a jogosultság-beállító (shell)
    UGYANARRA a gyökérre hivatkozik - /opt/backups/<projekt> -, de három külön
    nyelven, három külön fájlban leírva. Se a fordító, se a linter nem látja,
    hogy ezek összetartoznak.
@@ -36,7 +36,7 @@ function readDeclaredPath(relativeFile, pattern) {
 
 const dailyDir = () => readDeclaredPath("backend/scripts/daily-export.js",
     /EXPORT_DIR\s*=\s*process\.env\.EXPORT_DIR\s*\|\|\s*"([^"]+)"/);
-const weeklyDir = () => readDeclaredPath("deploy/weekly-backup.sh", /^BACKUP_DIR=(\S+)$/m);
+const fullDir = () => readDeclaredPath("deploy/full-backup.sh", /^BACKUP_DIR=(\S+)$/m);
 const backupRoot = () => readDeclaredPath("deploy/setup-backup-permissions.sh", /^BACKUP_ROOT=(\S+)$/m);
 
 test("a napi export a közös mentés-gyökér alá ír", () => {
@@ -44,14 +44,14 @@ test("a napi export a közös mentés-gyökér alá ír", () => {
     assert.strictEqual(path.dirname(dailyDir()), backupRoot());
 });
 
-test("a heti mentés a közös mentés-gyökér alá ír", () => {
-    assert.strictEqual(path.dirname(weeklyDir()), backupRoot());
+test("a teljes mentés a közös mentés-gyökér alá ír", () => {
+    assert.strictEqual(path.dirname(fullDir()), backupRoot());
 });
 
 /* Az almappák neve is számít: a setup-backup-permissions.sh KÜLÖN jogot ad a
-   kettőnek (a daily 700 az app user-éé, a weekly 2750 setgiddel a postgresé),
+   kettőnek (a daily 2750 az app user-éé, a full 2750 setgiddel a postgresé),
    tehát egy elgépelt almappa-név nemcsak máshová írna, hanem rossz joggal is. */
-test("a két mentés a saját almappájába megy (daily / weekly)", () => {
+test("a két mentés a saját almappájába megy (daily / full)", () => {
     assert.strictEqual(path.basename(dailyDir()), "daily");
-    assert.strictEqual(path.basename(weeklyDir()), "weekly");
+    assert.strictEqual(path.basename(fullDir()), "full");
 });

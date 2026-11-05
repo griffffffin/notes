@@ -1,9 +1,9 @@
 # Telepítés (a szkript a repón KÍVÜLRŐL fut, root tulajdonban - l. lent az ExecStart-nál):
-#   sudo install -o root -g root -m 755 deploy/weekly-backup.sh /usr/local/sbin/notes-weekly-backup.sh
+#   sudo install -o root -g root -m 755 deploy/full-backup.sh /usr/local/sbin/notes-full-backup.sh
 #   sudo cp deploy/notes-backup.service /etc/systemd/system/ && sudo systemctl daemon-reload
 [Unit]
-Description=Notes weekly full database backup (pg_dump)
-# HIBALEVÉL, ha a heti mentés elhasalt (2026-11-05) - l. deploy/unit-failure-mail.sh. Ez a unit nem
+Description=Notes daily full database backup (pg_dump)
+# HIBALEVÉL, ha a napi teljes mentés elhasalt (2026-11-05) - l. deploy/unit-failure-mail.sh. Ez a unit nem
 # próbál újra, tehát a hiba azonnal levelet küld. A %N a unit neve a .service nélkül.
 OnFailure=notes-unit-failure-mail@%N.service
 
@@ -14,7 +14,7 @@ Type=oneshot
 # meg - az adatbázis-fürt fájljait és a peer-hitelesítést, vagyis az adatbázis teljes jogát. SZABÁLY
 # (CLAUDE.md, „A legkisebb jog a gépen"): amit egy szolgáltatás futtat, azt csak olyan írhatja,
 # akinek a szolgáltatás jogai már amúgy is megvannak.
-ExecStart=/usr/local/sbin/notes-weekly-backup.sh
+ExecStart=/usr/local/sbin/notes-full-backup.sh
 User=postgres
 # A MEGAKADT dump is hiba legyen (oneshot unitnál az indítási időkorlát alapból ki van kapcsolva - l.
 # notes-export.service). A korlát a mért futásidő sokszorosa.

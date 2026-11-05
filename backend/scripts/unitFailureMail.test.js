@@ -73,10 +73,10 @@ test("időtúllépés: az ok a jel nevével", () => {
     assert.match(outcome.body, /túllépte az időkorlátot.*jel: TERM/);
 });
 
-test("a heti mentés: más megnevezés, és nincs újrapróba-mondat (az a unit nem próbál újra)", () => {
+test("a napi teljes mentés: más megnevezés, és nincs újrapróba-mondat (az a unit nem próbál újra)", () => {
     const outcome = run(environment(), ["notes-backup"],
         {MONITOR_UNIT: "notes-backup.service", MONITOR_SERVICE_RESULT: "exit-code", MONITOR_EXIT_STATUS: "2"});
-    assert.deepStrictEqual(outcome.subjects, ["Notes: hibával leállt - a heti mentés (pg_dump)"]);
+    assert.deepStrictEqual(outcome.subjects, ["Notes: hibával leállt - a napi teljes mentés (pg_dump)"]);
     assert.doesNotMatch(outcome.body, /újrapróbálta/);
     assert.match(outcome.body, /journalctl -u notes-backup\.service -n 50 --no-pager/, "azonosító nélkül a unitra szűr");
 });

@@ -1,10 +1,12 @@
 # Telepítés: sudo cp deploy/notes-backup.* /etc/systemd/system/ &&
 #            sudo systemctl daemon-reload && sudo systemctl enable --now notes-backup.timer
 [Unit]
-Description=Weekly Notes database backup, Sunday 01:00
+Description=Daily Notes full database backup, 01:00
 
 [Timer]
-OnCalendar=Sun *-*-* 01:00:00
+# NAPONTA (2026-11-05 óta; előtte vasárnaponként - l. deploy/full-backup.sh). Az 01:00 az éjféli
+# napi JSON-export után van, hogy a kettő ne fusson egyszerre.
+OnCalendar=*-*-* 01:00:00
 Persistent=true
 
 [Install]

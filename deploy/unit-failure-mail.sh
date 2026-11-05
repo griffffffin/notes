@@ -54,7 +54,7 @@ case "$UNIT" in
         retry="A napi mentés a hibát magától újrapróbálta (l. a unit Restart= sorát); ez a levél az
 utolsó próba után jött, tehát a hiba nem múlt el magától." ;;
     notes-backup.service)
-        what="a heti mentés (pg_dump)"
+        what="a napi teljes mentés (pg_dump)"
         retry="" ;;
     *)
         what="$UNIT"
