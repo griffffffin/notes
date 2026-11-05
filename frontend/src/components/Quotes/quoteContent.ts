@@ -19,24 +19,23 @@
 import * as v from "valibot";
 import {encryptContent, decryptContent} from "../../e2ee/content";
 import {getMasterKey} from "../../masterKeySession";
-import {quoteContentSchema} from "../../types/api";
 import type {QuoteContent} from "../../types/api";
+import {quoteSection} from "./quoteSection";
 
-/* A szekció AZONOSÍTÓJA az AAD-hez (section|_id). Stabil, belső címke - NEM az
-   endpoint és NEM a navigációs út (azok külön fogalmak, l. endpoints.ts), csak
-   véletlenül egyforma a szöveg. Egy elemet MINDIG ugyanezzel a címkével titkosítunk
-   és fejtünk, különben a GCM-decrypt elhasalna. */
-const SECTION = "quotes";
+/* A szekció AAD-címkéje és a tartalom sémája a leíróból jön (quoteSection.ts) - egy forrás a
+   szinkron tükrével. Egy elemet MINDIG ugyanezzel a címkével titkosítunk és fejtünk, különben a
+   GCM-decrypt elhasalna; a szerveren lévő borítékokhoz az arany boríték köti
+   (quoteContent.test.ts). */
 
 /* TITKOSÍTÁS: a tartalmi mezőkből (createdAt-tel együtt) boríték. A hívó (a
    szerkesztő) állítja össze a `content`-et; a createdAt-et létrehozáskor ő gyártja,
    szerkesztéskor a betöltött blobból hordozza tovább (l. save.tsx). */
 export const encryptQuote = (id: string, content: QuoteContent): string =>
-    encryptContent(getMasterKey(), SECTION, id, JSON.stringify(content));
+    encryptContent(getMasterKey(), quoteSection.name, id, JSON.stringify(content));
 
 /* VISSZAFEJTÉS: a borítékból a tartalmi mezők. DOB, ha a mesterkulcs zárolt, ha a
    GCM-címke nem stimmel (megbuherált/rossz helyre tett blob), vagy ha a megfejtett
    JSON nem a várt alakú. A hívó dönti el, mit tesz vele: a listánál egy hibás elem ne
    vigye magával az egészet (l. card.tsx), a szerkesztőnél a betöltés hibaága. */
 export const decryptQuote = (id: string, ciphertext: string): QuoteContent =>
-    v.parse(quoteContentSchema, JSON.parse(decryptContent(getMasterKey(), SECTION, id, ciphertext)));
+    v.parse(quoteSection.content, JSON.parse(decryptContent(getMasterKey(), quoteSection.name, id, ciphertext)));
