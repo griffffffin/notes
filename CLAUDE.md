@@ -29,8 +29,12 @@ elmaradt átvezetés.
 
 ## Hardver / környezet
 
-- Raspberry Pi 4B, 4 mag, 7.6GB RAM, Ubuntu (kernel 6.8), `/opt/notes` alatt fut a projekt
-- Node.js v22.22.1
+- Raspberry Pi 4B, 4 mag, 7.6GB RAM, Ubuntu LTS, `/opt/notes` alatt fut a projekt
+- Node.js 22
+- A verziókat szándékosan sorozat-pontossággal írjuk: a javítás-szint gyakran változik, a
+  pontos szám itt hamar elavulna. Az operációs rendszer kiadását és a kernelt
+  szándékosan nem írjuk ide: a gép állapota, a nyilvános olvasónak nem kell. Ha a pontos szám
+  kell, a Pi-n: `lsb_release -d`, `uname -r`, `node --version`.
 - FerretDB **v2.7.0** systemd service-ként fut (`ferretdb.service`,
   `/usr/bin/ferretdb`), a `127.0.0.1:27017` címen figyel. Háttértár:
   PostgreSQL 16 a DocumentDB extensionnel (`postgres` adatbázis). A MongoDB-
