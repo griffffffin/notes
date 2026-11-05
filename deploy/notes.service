@@ -4,11 +4,28 @@
 Description=Notes app (Express API + static frontend)
 After=network.target ferretdb.service
 Wants=ferretdb.service
+# SOHA NEM ADJA FEL (2026-11-05) - a fokozatos újrapróbálkozással együtt (lent, Restart*). Az
+# alapértelmezett indítási korlát (5 indulás / 10 s) csak a GYORS hurkot állítja meg: az utána
+# `failed`-ben marad, és egy perccel később, amikor az ok (pl. az adatbázis) már rendben van, is
+# emberre vár. A ~2 s-nál lassabb hurkot viszont NEM állítja meg: 2026-09-06-án az app 6,4 perc
+# alatt 169-szer indult újra (2,1-2,8 s-onként, egy EACCES miatt), közben egy mag teljes
+# terhelésen. Korlát nélkül, de ritkítva: egy tartós hiba ~10 perc után 5 percenként egy próba
+# (~0,7% CPU), és az ok megszűnése után legfeljebb 5 percen belül magától helyreáll.
+StartLimitIntervalSec=0
 
 [Service]
 WorkingDirectory=/opt/notes/backend
 ExecStart=/usr/bin/node --env-file=.env src/app.js
 Restart=always
+# FOKOZATOS ÚJRAPRÓBÁLKOZÁS (systemd 254 óta). Az első újraindítás 1 s után, utána a várakozás
+# lépésenként nő, 8 lépésben 5 percig, és ott marad: 1, 2, 4,2, 8,5, 17, 35, 72, 147, 300 s. MÉRVE
+# a Pi-n (próba-unittal, 1 s / 4 lépés / 16 s): a közök 2,3 / 4,2 / 8,2 / 16,3 / 16,2 s.
+# A számláló magától csak kézi indításkor nullázódik - stabil működés után az életjel-szkript
+# nullázza (reset-failed, deploy/health-check.sh), hogy a következő incidens ismét 1 s-mal induljon.
+# Az új érték egy `daemon-reload` után a FUTÓ szolgáltatásra is érvényes, újraindítás nélkül (MÉRVE).
+RestartSec=1s
+RestartSteps=8
+RestartMaxDelaySec=5min
 
 # KÜLÖN SZOLGÁLTATÁS-FELHASZNÁLÓ (2026-08-22). Korábban `ubuntu` volt - az a fő
 # felhasználó, akinek JELSZÓ NÉLKÜLI sudo joga van, vagyis egy távoli kódfuttatás
