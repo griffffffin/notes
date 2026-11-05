@@ -6,6 +6,11 @@
    a közös teszt-segédek közt, mert a src/ és a scripts/ tesztjei is használják. A vektor
    gyártása, jelentése és karbantartása: a decrypt-export.test.js fejléce.
 
+   A FRONTEND IS EZT FEJTI (frontend/src/components/Quotes/quoteContent.test.ts, „arany
+   boríték"): a mai kliens-kódnak a már tárolt borítékot vissza kell adnia. Így a két oldal
+   ugyanarra a bájtsorra van kötve - ezért a mezők neve és alakja (mkBase64, id, ciphertext,
+   content) ott is szerződés: ha itt változik, ott is.
+
    A `wrappedMk` és a `ciphertext` a kliens BORSTALANÍTOTT "e2ee1…" alakja (a bors a szerver
    tárolási rétege; a borsozott utat a tesztek sealWithPepper-rel maguk állítják elő). Kis
    KDF-paraméterek (m=8 MiB, t=1) a sebességért - a helyesség független a paraméter nagyságától. */

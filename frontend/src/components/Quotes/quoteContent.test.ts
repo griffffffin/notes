@@ -1,7 +1,11 @@
-import {describe, expect, it, vi} from "vitest";
+import {createRequire} from "node:module";
+import * as v from "valibot";
+import {afterEach, describe, expect, it, vi} from "vitest";
+import {base64ToBytes} from "../../e2ee/base64";
+import {quoteContentSchema} from "../../types/api";
 
-/* LOOPBACK KÖR-MÉRÉS a VALÓDI titkosítással - a terv záró lépése (E2EE.md 10.,
-   e2ee-implementation-plan). A read.test.tsx és a save.test.tsx MOCKOLJA a
+/* LOOPBACK KÖR-MÉRÉS a VALÓDI titkosítással - a terv záró lépése (E2EE.md 10.). A
+   read.test.tsx és a save.test.tsx MOCKOLJA a
    quoteContentet (hogy a szerkesztő-/lista-tesztet ne terhelje a kriptó); ITT viszont
    a VALÓDI encryptQuote/decryptQuote fut, a valódi e2ee/content + aead réteggel. Ez
    bizonyítja a teljes kört: a szerkesztő borítéka a szerverre kerülne, onnan
@@ -9,9 +13,15 @@ import {describe, expect, it, vi} from "vitest";
 
    A MESTERKULCS FORRÁSÁT fixáljuk (getMasterKey), hogy ne kelljen a lassú Argon2id-t
    futtatni - a mérés tárgya a tartalom-titkosítás köre, nem a kulcs-származtatás (azt a
-   masterKeySession/masterKey tesztjei fedik). A titkosítás maga VALÓDI. */
+   masterKeySession/masterKey tesztjei fedik). A titkosítás maga VALÓDI. A kulcs cserélhető
+   (`masterKey.current`): az arany boríték a saját, befagyasztott kulcsával fejtődik. */
 const MASTER_KEY = new Uint8Array(32).map((_, index) => (index * 7 + 3) % 256);
-vi.mock(import("../../masterKeySession"), () => ({getMasterKey: () => MASTER_KEY}));
+const masterKey = vi.hoisted(() => ({current: new Uint8Array(32)}));
+masterKey.current = MASTER_KEY;
+vi.mock(import("../../masterKeySession"), () => ({getMasterKey: () => masterKey.current}));
+afterEach(() => {
+    masterKey.current = MASTER_KEY;
+});
 
 const {encryptQuote, decryptQuote} = await import("./quoteContent");
 
@@ -48,6 +58,29 @@ describe("quoteContent - loopback kör-mérés (valódi titkosítással)", () =>
            az AAD (section|_id) nem egyezik, a GCM-címke bukik (l. content.ts). */
         const ciphertext = encryptQuote(ID, CONTENT);
         expect(() => decryptQuote("507f1f77bcf86cd799439012", ciphertext)).toThrow();
+    });
+
+    it("ARANY BORÍTÉK: a szerveren már tárolt alakot ma is visszafejti", () => {
+        /* A fenti kör-tesztek csak azt bizonyítják, hogy a kód ÖNMAGÁVAL egyezik: ha valaki az
+           AAD-címkét (quoteSection.ts), a boríték alakját vagy a tartalom mezőneveit átírná, a
+           titkosítás és a visszafejtés EGYÜTT változna, és minden kör zöld maradna - a szerveren
+           lévő idézetek viszont olvashatatlanná válnának. Ez ellen egy BEFAGYASZTOTT boríték véd:
+           a valódi frontend-kóddal gyártották (2026-09-22), és a mentés-visszafejtő tesztjei is
+           ezt fejtik (backend/src/test/goldenVector.fixture.js) - tehát a két oldal ugyanarra a
+           bájtsorra van kötve, nem két, csendben elcsúszó másolatra.
+
+           HA EZ BUKIK, NE GYÁRTSD ÚJRA a vektort: a bukás azt jelenti, hogy a mai kód a már
+           tárolt borítékokat nem tudja olvasni. A javítás vagy a változtatás visszavonása, vagy
+           egy kimondott formátum-váltás a régi alak olvasásával (migráció) - nem a minta cseréje.
+
+           A betöltés `require` (a fixtúra CommonJS, a backend csomagjában él), a tartalma pedig
+           kívülről jön: séma szűkíti, nem hit (CLAUDE.md). */
+        const golden = v.parse(v.object({
+            mkBase64: v.string(), id: v.string(), ciphertext: v.string(), content: quoteContentSchema,
+        }), createRequire(import.meta.url)("../../../../backend/src/test/goldenVector.fixture.js"));
+        masterKey.current = base64ToBytes(golden.mkBase64);
+
+        expect(decryptQuote(golden.id, golden.ciphertext)).toEqual(golden.content);
     });
 
     it("megbuherált boríték visszafejtése DOB (a hívó ebből tud hibakártyát adni)", () => {

@@ -249,3 +249,23 @@ test("az eszköz-titok hossza egyezik a két oldalon", () => {
         `A szerver ${backend} bájtos titkot ad, a kliens ${frontend} bájtosat vár - a helyi tár ` +
         "minden eszközön memória-módba esne.");
 });
+
+/* AZ IDÉZET AAD-CÍMKÉJE = A MENTÉS SZEKCIÓ-NEVE. A kliens a tartalom-borítékot `quotes|<_id>`
+   AAD-dal titkosítja (frontend/src/components/Quotes/quoteSection.ts). A mentés-visszafejtő
+   (scripts/decrypt-export.js) ugyanezt a címkét a mentésfájl NEVÉBŐL rakja össze, a név pedig a
+   modell exportName-je (daily-export.js: "<exportName>-ÉÉÉÉ-HH-NN.json"). A két oldalt eddig semmi
+   nem kötötte össze: egy átnevezett exportName (vagy kliens-címke) mellett az élő app tovább
+   működne, a helyreállítás viszont minden borítékon GCM-hibával bukna - a legrosszabb pillanatban,
+   amikor a mentésre tényleg szükség van. A teszt a teljes láncot járja: modell → fájlnév →
+   visszafejtő. */
+test("az idézet AAD-címkéje egyezik a mentésből visszaolvasott szekció-névvel", () => {
+    const frontend = declared("frontend/src/components/Quotes/quoteSection", /\bname:\s*"([^"]+)"/,
+        "az idézet-szekció AAD-címkéje");
+    const Quotes = require("./models/quotes");
+    const {deriveSection} = require("../scripts/decrypt-export");
+
+    const restored = deriveSection(`${Quotes.exportName}-2026-01-01.json`);
+    assert.strictEqual(restored, frontend,
+        `A kliens "${frontend}|<_id>" AAD-dal titkosít, a visszafejtő a mentésből "${restored}|<_id>"-t ` +
+        "rak össze - a mentésből egyetlen idézet sem volna visszaállítható.");
+});
