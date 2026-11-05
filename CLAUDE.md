@@ -49,6 +49,8 @@ elmaradt átvezetés.
 - Titokkezelési elv: projektenként külön env-fájl (least privilege) - a to-do
   backend titkai a `backend/.env`-be (600, gitignore-olva), NEM más projektek
   közös titokfájljába.
+  A rootként vagy rendszer-felhasználóként futó szkriptek titkai systemd credentialként jönnek
+  (root 600-as forrásból) - l. „A legkisebb jog a gépen".
 
 ## Lemeztitkosítás (KÉSZ; TELJES rootfs 2026-08-29 óta)
 
@@ -327,6 +329,42 @@ elmaradt átvezetés.
     semmi.
   Új funkciónál, új mezőnél a kérdés: mit ír ki vagy küld el ebből a BÖNGÉSZŐ, a mi kódunk
   nélkül?
+- **A LEGKISEBB JOG A GÉPEN - minden szolgáltatás csak azt kapja, ami a dolgához kell.** (A user
+  elve, 2026-11-05: „A mostani jogosultság elvet vésd az MD-be, hogy később ehhez ragaszkodjunk.")
+  - **Kevés, beszédes nevű szolgáltatás-felhasználó - nem mindennek saját.** (A user pontosítása,
+    2026-11-05: „Elég minél kevesebb megfelelő jogosultságú felhasználó beszédes névvel.") A
+    szolgáltatásokat BIZALMI KÖR szerint csoportosítjuk: egy felhasználóba azok kerülnek, amik
+    hasonló kockázatú bemenetet dolgoznak fel, és ugyanazokat a jogokat kérik (pl. több hasonló
+    szkript egy közös, beszédes nevű felhasználóban). Ami egy másik kör titkát vagy
+    adatát érné el (pl. az adatbázis jelszavát), az nem kerül közösbe; ami csak számol vagy levelet
+    küld, és nincs maradandó fájlja, az `DynamicUser=` (állandó felhasználót sem hoz létre). Egy
+    közös felhasználón belül a unitok egymás könyvtárait sem látják (`InaccessiblePaths=`). Az
+    admin-fiók (`ubuntu`) és a root NEM szolgáltatás-felhasználó: root csak az lehet, aminek
+    tényleg kell, kimondott indokkal (pl. `systemctl restart`). Az `ubuntu`-ként futó szolgáltatás
+    a fiók összes kódját és titkát eléri - és ha kívülről jövő adatot dolgoz fel, a feltörése a
+    sudo-jelszót is kiadja (a támadó a fiók shelljébe hamis `sudo`-t tehet): a jelszavas sudo csak
+    addig véd, amíg magát a fiókot nem törték fel.
+  - **Amit futtat, azt ki írhatja?** Amit egy szolgáltatás futtat, betölt vagy beolvas - a szkript,
+    a sourceolt fájl, az elindított program, egy szimlink célja és a könyvtáraik -, azt csak olyan
+    írhatja, akinek a szolgáltatás jogai már amúgy is megvannak. Rootként, `postgres`-ként vagy
+    dinamikus felhasználóként futó kód ezért csak root-tulajdonú helyről jöhet (`/usr/local/sbin`);
+    a repóból (`/opt/...`, `ubuntu`-tulajdon) csak az app felhasználója vagy az `ubuntu` futtat. Ha
+    egy root-folyamatnak repó-kód kell, jogot ejtve indítja (`setpriv`, l. `deploy/error-digest.sh`).
+    Az ÁLLAPOT sem a kód mellett van: a szolgáltatás állapotfájljai (`StateDirectory=`) a kódjától
+    külön könyvtárban élnek - az atomikus írás (ideiglenes fájl + átnevezés) a könyvtárra kér írási
+    jogot, és azzal a szolgáltatás a saját kódját is lecserélhetné, vagy egy `requests.py`-jal a
+    valódi csomagot árnyékolhatná (a munkakönyvtár a Python útvonalának elején áll). Őre:
+    `backend/scripts/deployPrivileges.test.js` (a deploy/ unitjai).
+  - **A titok adat, nem kód.** A systemd-től jön (`ImportCredential=`, root 600-as
+    forrásból), és a szolgáltatás csak a saját titkát kapja; SOHA `. fájl`-lal (az végrehajtás), és
+    nem exportált környezeti változóként (azt minden gyermekfolyamat örökli). Betöltő:
+    `deploy/mail-lib.sh`.
+  - **Elszigetelés és felület.** Minden unit systemd-elszigetelést kap (`ProtectSystem=strict`,
+    `NoNewPrivileges=` stb. - az indoklás a `notes.service`-ben). A hálózaton figyelő szolgáltatás
+    csak arra a címre figyel, ahonnan tényleg használjuk; ami nem kell, az nem fut.
+  - **A jogot adó csoport: root.** `lxd`, `docker`, `disk` - ilyen csoportban nincs felhasználó.
+    Mindenki által írható fájl, amit rootként futó program olvas, nincs.
+  - **Új szolgáltatásnál** az első kérdés: ki futtatja, mit ír, olvas és futtat, és azt ki írhatja?
 - **A NÉMÁN ELROMLÓ MINTÁK - ellenőrizendők, valahányszor a kód ilyet érint.**
   Ezek nem elméleti kockázatok: mindegyik előfordult már itt, vagy egy audit
   találta meg. Közös bennük, hogy semmi nem hibázik - csak az eredmény rossz.
@@ -404,15 +442,15 @@ elmaradt átvezetés.
      a tartalmát viszont senki nem nézte - onnan a tárba és az exportba is átfolyt
      volna. Minden engedélyezett mező ÉRTÉKÉT is kösd meg (alak/hossz/típus); l.
      `backend/src/middleware/validateTodo.js` (`task.id !== key`, `TASK_ID`).
-  10. **A ROOTKÉNT FUTÓ KÓD BEMENETE IS ROOT-JOG.** Nem elég, hogy maga a szkript root-tulajdonú:
-     amit betölt (`. fájl`), amit elindít (egy `node /opt/...`), és amit egy szimlink végén olvas,
-     annak is csak root által írhatónak kell lennie - különben aki azt írhatja, rootként futtat,
-     sudo-jelszó nélkül. Semmi nem jelez hibát: a gond csak a jogokban látszik. A minta: a
-     beállítás ADATKÉNT jön (systemd `ImportCredential=`, root-tulajdonú forrás, betöltő:
-     `deploy/mail-lib.sh`), a repóból futó kód jogot ejtve indul (`setpriv`, l.
-     `deploy/error-digest.sh`), és ami csak levelet küld, az nem is root (`DynamicUser=`, l.
-     `deploy/notes-unit-failure-mail@.service`). Ugyanez a hibaosztály a jogot adó csoport-tagság
-     is (pl. az `lxd` csoport tagsága root-egyenértékű).
+  10. **A ROOTKÉNT FUTÓ KÓD BEMENETE IS ROOT-JOG** (az elv: „A legkisebb jog a gépen", fent). Nem
+     elég, hogy maga a szkript root-tulajdonú: amit betölt (`. fájl`), amit elindít (egy
+     `node /opt/...`), és amit egy szimlink végén olvas, annak is csak root által írhatónak kell
+     lennie - különben aki azt írhatja, rootként futtat, sudo-jelszó nélkül. Semmi nem jelez hibát:
+     a gond csak a jogokban látszik. A minta: a beállítás ADATKÉNT jön (systemd
+     `ImportCredential=`, root-tulajdonú forrás, betöltő: `deploy/mail-lib.sh`), a repóból futó kód
+     jogot ejtve indul (`setpriv`, l. `deploy/error-digest.sh`), és ami csak levelet küld, az nem
+     is root (`DynamicUser=`, l. `deploy/notes-unit-failure-mail@.service`). Ugyanez a hibaosztály
+     a jogot adó csoport-tagság is (pl. az `lxd` csoport tagsága root-egyenértékű).
 - **`ELTÉRÉS`-komment**: ahol egy szekció (to-do, idézet, később film…) SZÁNDÉKOSAN
   másképp működik, mint a párja, azt kommentben jelöljük, az `ELTÉRÉS` szóval
   kezdve - így `grep "ELTÉRÉS"`-sel az összes tudatos elhajlás előkereshető.
