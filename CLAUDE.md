@@ -221,6 +221,15 @@ elmaradt átvezetés.
   egyszerűség kedvéért" - egy közös rate-limit-vödröt a művelet-természethez
   szabott kettő helyett, majd egy per-account kvótát a per-section helyett; mind
   a kettőt a felhasználó javította.)
+- **Az építés egyszerűsége SOKADLAGOS szempont - az építés egyszer kerül, a működés minden nap.**
+  Két megoldás között a BIZTONSÁG és a MŰKÖDÉS dönt (teljesítmény, robusztusság, adatmegőrzés,
+  üzemeltetési teher). Hogy melyiket mennyi munka megépíteni, az csak akkor számíthat, ha a kettő
+  ezekben egyenértékű. A bonyolultság a működésre gyakorolt hatásával számít (több hibalehetőség, több
+  karbantartandó állapot, nehezebb hibakeresés) - ha a bonyolultabb megoldás ezzel együtt is jobb,
+  akkor AZ az ajánlás. Az ajánlásban ki kell mondani, melyik szempont miatt jobb. (A user elve, többször
+  kimondva: 2026-09-18 a metaadat-elrejtésnél - „ha a teljes elrejtés csak elkészítésben drága,
+  működésben nem, akkor csináljuk meg" -, 2026-11-05 a helyi tár elrendezésénél, ahol az ajánlásomat
+  részben az építés egyszerűsége billentette a gyengébb változat felé.)
 - **Az `as` NEM ellenőrzés.** A TypeScript `as` (és a `querySelector<T>`-stílusú
   típusparaméter, meg a `!` non-null jel) nem vizsgál semmit: közli a fordítóval,
   hogy higgyen nekünk. Ha az érték mégis más alakú, senki nem szól - vagyis egy
