@@ -145,6 +145,12 @@ elmaradt átvezetés.
   pg_dump gzippel); ~100 heti retenció (`RETENTION_DAYS=700`); cél: `/opt/backups/notes/weekly/`
 - Mindkét timer `Persistent=true`: kimaradt futást bepótol. A retenció csak akkor
   töröl régit, ha a legfrissebb mentés bizonyítottan ép/nem üres.
+- **A napi mentés CSAK a tulajdonos (`EXPORT_USER_ID`) adatát menti**, más fiókét soha (a mentés
+  titkosítatlanul hagyja el a szervert). Hiányzó, rossz alakú vagy az adatbázisban nem
+  található tulajdonosnál hangosan leáll, mielőtt bármit írna; az egész adatbázis a heti dump dolga.
+- **A frissesség jele a `.last-success`, nem a fájlok kora:** a napi mentés minden TELJES, hibátlan
+  futás végén kiírja (változás nélkül is), és a frissességet ennek a kora mutatja. A fájl-kor
+  változás nélküli hetek után téves riasztást adott (2026-10 végén hetekig).
 - **Elhasalt mentés → levél a Pi-ről** (`OnFailure=notes-unit-failure-mail@%N.service`; a napinál
   `RestartMode=direct`, hogy egy tartós hiba EGY levél legyen, ne próbánként egy - MÉRVE). A levél
   nem visz naplót, csak a systemd eredmény-kategóriáját és a teendő parancsokat.

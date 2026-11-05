@@ -78,7 +78,7 @@ function sectionModel(exportName, items) {
     return model;
 }
 
-const {runExport} = require("./daily-export");
+const {runExport, LAST_SUCCESS_FILE} = require("./daily-export");
 
 const freshDir = () => fs.mkdtempSync(path.join(os.tmpdir(), "daily-export-"));
 const jsonFiles = (directory) => fs.readdirSync(directory).filter((name) => name.endsWith(".json")).sort();
@@ -99,8 +99,8 @@ test.beforeEach(() => {
 });
 test.afterEach(() => { console.log = quiet.log; console.error = quiet.error; });
 
-const run = (directory, exportUserId = A) =>
-    runExport({sections, Users, exportDir: directory, exportUserId, labelDate: LABEL});
+const run = (directory, exportUserId = A, discoveryErrors = []) =>
+    runExport({sections, discoveryErrors, Users, exportDir: directory, exportUserId, labelDate: LABEL});
 
 test("első futás (nincs állapot): minden szekció új fájlt kap", async () => {
     const directory = freshDir();
@@ -151,6 +151,7 @@ test("ha egy szekció lementése elszáll, az állapot NEM rögzíti - a követk
 
     await assert.rejects(run(directory), {message: "adatbázis"});
     assert.deepStrictEqual(jsonFiles(directory), [fileFor("quotes")], "ami előtte sikerült, megvan");
+    assert.ok(!fs.existsSync(path.join(directory, LAST_SUCCESS_FILE)), "az elszállt futás nem jelez sikert");
 
     todos.failDump = false;
     for (const name of jsonFiles(directory)) fs.unlinkSync(path.join(directory, name));
@@ -225,4 +226,69 @@ test("a TÖRLÉS - a lista utolsó eleméé és egy középsőé is - új menté
         const saved = JSON.parse(fs.readFileSync(path.join(directory, fileFor("quotes")), "utf8"));
         assert.deepStrictEqual(saved.map((item) => item._id), remaining, "a mentésben már nincs benne a törölt elem");
     }
+});
+
+/* A NAPI MENTÉS CSAK A TULAJDONOSÉ (2026-11-05). A mentés titkosítatlanul hagyja el a szervert,
+   tehát egy hiányzó vagy elírt EXPORT_USER_ID nem eshet vissza „mindenki"-re (régen ez volt a
+   viselkedés): a futás hangosan leáll, és semmit nem ír. */
+test("tulajdonos nélkül (vagy rossz alakú azonosítóval) a mentés semmit nem ír, és hibával áll le", async () => {
+    for (const owner of [null, undefined, "", "nem-objectid", A.toUpperCase(), A + "0"]) {
+        const directory = freshDir();
+        // Közvetlenül, nem a `run` segéddel: annak alapértelmezett paramétere az `undefined`-ot A-ra cserélné.
+        await assert.rejects(runExport({sections, discoveryErrors: [], Users, exportDir: directory, exportUserId: owner, labelDate: LABEL}),
+            /tulajdonos fiókja kell/);
+        assert.deepStrictEqual(fs.readdirSync(directory), [], `semmi nem íródott (${String(owner)})`);
+    }
+});
+
+test("a parancssori futás EXPORT_USER_ID nélkül az adatbázis ELŐTT leáll, és nem ír semmit", () => {
+    const {spawnSync} = require("node:child_process");
+    for (const owner of [undefined, "abc"]) {
+        const directory = freshDir();
+        const env = {...process.env, EXPORT_DIR: directory, DATABASE: "mongodb://127.0.0.1:1/nincs-ilyen"};
+        delete env.EXPORT_USER_ID;
+        if (owner !== undefined) env.EXPORT_USER_ID = owner;
+        const result = spawnSync(process.execPath, [path.join(__dirname, "daily-export.js")], {env, encoding: "utf8", timeout: 20000});
+        assert.strictEqual(result.status, 1, `kilépési kód (${String(owner)}): ${result.stderr}`);
+        assert.match(result.stderr, /EXPORT_USER_ID/);
+        assert.deepStrictEqual(fs.readdirSync(directory), []);
+    }
+});
+
+/* A SIKERES FUTÁS JELE (2026-11-05). A napi mentés csak változáskor ír fájlt, ezért a frissességet
+   a jel mutatja, nem a fájlok kora (a fájl-kor változás nélküli hetek után téves riasztást adott). A
+   jel CSAK a teljes, hibátlan futás végén frissül. */
+const markerOf = (directory) => path.join(directory, LAST_SUCCESS_FILE);
+
+test("a sikeres futás változás nélkül is kiírja a sikeres-futás jelét, a futás idejével", async () => {
+    const directory = freshDir();
+    await run(directory);
+    fs.unlinkSync(markerOf(directory));
+    for (const name of jsonFiles(directory)) fs.unlinkSync(path.join(directory, name));
+
+    const before = Date.now();
+    await run(directory);   // a legutóbbi mentés óta semmi nem változott
+
+    assert.deepStrictEqual(jsonFiles(directory), [], "változás nélkül nincs új mentés-fájl");
+    const stamp = Date.parse(fs.readFileSync(markerOf(directory), "utf8").trim());
+    assert.ok(stamp >= before - 1000 && stamp <= Date.now() + 1000, "a jel a mostani futás ideje");
+});
+
+test("hibás szekció-nyilatkozatnál a többi szekció mentődik, de a sikeres-futás jele NEM frissül", async () => {
+    const directory = freshDir();
+    await run(directory, A, ["a(z) valami.js modell nem nyilatkozott"]);
+    assert.deepStrictEqual(jsonFiles(directory), [fileFor("quotes"), fileFor("to-dos")], "a nyilatkozó szekciók mentve");
+    assert.ok(!fs.existsSync(markerOf(directory)), "a hiányos mentés nem jelez sikert");
+});
+
+test("a tulajdonos fiókja nincs az adatbázisban: hiba, és semmi nem íródik", async () => {
+    const directory = freshDir();
+    await assert.rejects(run(directory, "507f1f77bcf86cd799439099"), /nincs az adatbázisban/);
+    assert.deepStrictEqual(fs.readdirSync(directory), []);
+});
+
+test("a discoveryErrors kötelező: nélküle a futás el sem indul, tehát nem jelezhet sikert", async () => {
+    const directory = freshDir();
+    await assert.rejects(runExport({sections, Users, exportDir: directory, exportUserId: A, labelDate: LABEL}), TypeError);
+    assert.deepStrictEqual(fs.readdirSync(directory), []);
 });

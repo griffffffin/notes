@@ -43,6 +43,14 @@ const RETENTION_COUNT = 30;
 
 /* Egy szekció exportja: a teljes (szűkített) tartalom egy fájlba. Hogy KELL-e, azt a
    hívó dönti el (runExport) - ez csak ír. */
+/* A SIKERES FUTÁS JELE (2026-11-05). A napi mentés CSAK változáskor ír új fájlt, tehát a legfrissebb
+   fájl kora nem mondja meg, fut-e még a mentés: változás nélküli hetek után is „régi". A napi
+   ellenőrzés ebből 7 nap után TÉVES riasztást adott (2026-10 végén hetekig), és a megszokott téves
+   riasztás mellett a valódi is elsikkadt volna. Ezért minden teljes, hibátlan futás a végén kiírja
+   ezt a jelet (a futás időpontjával) - akkor is, ha semmi nem változott; a frissességet a jel kora
+   mutatja. */
+const LAST_SUCCESS_FILE = ".last-success";
+
 async function exportSection({section, scope, exportDir, labelDate}) {
     /* A rendezés kulcsa a lista sorrendje, (order, _id) - holtversenyben is
        determinisztikus, így két egymást követő napi fájl diffelhető. */
@@ -106,16 +114,9 @@ function retainSection(section, exportDir) {
    módosítás-ablaka, nem idősor, hanem jelenállapot), ezért stabil néven, retenció
    nélkül írjuk, és csak ha nem üres - üres/félkész fájl ne írja felül a jót.
 
-   ELTÉRÉS a szekció-exporttól (daily-export.js szekció-ága): EXPORT_USER_ID NÉLKÜL a szekció-
-   export „mindenki"-re esik, a beiratkozás-export viszont KIHAGYJA magát. Indok: a beiratkozás
-   kulcsanyag (bár a jelszó nélkül haszontalan), a felesleges kitettséget minimalizáljuk, és a
-   decrypt-export úgyis EGY fiók rekordját várja - minden fiók kulcsanyagának egy fájlba
-   dumpolása se nem kell, se nem kívánatos. */
+   CSAK A TULAJDONOSÉ, mint a szekcióké (l. main): a decrypt-export úgyis EGY fiók rekordját
+   várja, és más fiók kulcsanyagának itt nincs keresnivalója. */
 async function exportEnrollment({Users, exportDir, exportUserId}) {
-    if (!exportUserId) {
-        console.log("Nincs EXPORT_USER_ID - a beiratkozás-export kihagyva (nem dumpolunk minden fiók kulcsanyagát).");
-        return;
-    }
     const user = await Users.findById(exportUserId).lean();
     const record = enrollmentRecord(user);
     if (!record) {
@@ -135,11 +136,19 @@ async function exportEnrollment({Users, exportDir, exportUserId}) {
  * @param sections      a mentendő szekciók (exportSections.js discoverSections)
  * @param Users         a felhasználó-modell (számlálók + beiratkozás)
  * @param exportDir     a mentés-könyvtár
- * @param exportUserId  a szűkítés (vagy null: minden felhasználó)
+ * @param exportUserId  a tulajdonos fiókja - KÖTELEZŐ (l. main: más fiók adatát nem mentjük)
+ * @param discoveryErrors  a szekció-felderítés hibái (tömb; üres = minden szekció ismert) - a
+ *                      sikeres-futás jele csak hibátlan felderítésnél frissül
  * @param labelDate     a fájlnevek dátuma (az előző nap)
  */
-async function runExport({sections, Users, exportDir, exportUserId, labelDate}) {
-    const scope = exportUserId ? {user: exportUserId} : {};
+async function runExport({sections, discoveryErrors, Users, exportDir, exportUserId, labelDate}) {
+    /* Kötelező, nincs alapértéke: egy elfelejtett paraméter különben „nem volt hiba"-ként frissítené
+       a sikeres-futás jelét egy hiányos mentés után. */
+    if (!Array.isArray(discoveryErrors)) throw new TypeError("A discoveryErrors kötelező (tömb).");
+    /* Második zár a main ellenőrzése mögött: ha valaha egy másik hívó szűkítés nélkül hívná, ne
+       essen vissza „mindenki"-re - az egy üres szűrő ({}) volna, ami minden fiókot kimentene. */
+    if (!isOwnerId(exportUserId)) throw new Error("A napi mentéshez a tulajdonos fiókja kell (EXPORT_USER_ID).");
+    const scope = {user: exportUserId};
 
     const {state: recorded, status} = readState(exportDir);
     if (status === "missing") console.log("Nincs mentés-állapot (első futás) - minden szekció mentődik.");
@@ -152,7 +161,14 @@ async function runExport({sections, Users, exportDir, exportUserId, labelDate}) 
        léptetése már nincs benne az itt rögzített értékben, tehát a következő futás
        újra menti a szekciót. Fordított sorrendben a lementés UTÁN olvasott számláló
        épp ezt a késői írást „nyelné le". */
-    const users = await Users.find(exportUserId ? {_id: exportUserId} : {}, {changes: 1}).lean();
+    const users = await Users.find({_id: exportUserId}, {changes: 1}).lean();
+    /* A TULAJDONOS FIÓKJA NINCS MEG (2026-11-05): elírt, de jó alakú azonosító, vagy újra létrehozott
+       fiók. Enélkül a mentés CSENDBEN üres maradna: egyik szekció sem „változott", nem születne fájl,
+       és ez kívülről pont úgy nézne ki, mint egy változás nélküli nap. Ezért hangosan leállunk, még
+       mielőtt bármit írnánk - a hibát a Pi levélben is jelzi (OnFailure=, l. deploy/notes-export.service). */
+    if (users.length === 0) {
+        throw new Error("A tulajdonos fiókja (EXPORT_USER_ID) nincs az adatbázisban - nem mentettem semmit.");
+    }
 
     for (const section of sections) {
         const counts = countsOf(users, sectionKey(section.model));
@@ -170,6 +186,12 @@ async function runExport({sections, Users, exportDir, exportUserId, labelDate}) 
     }
 
     await exportEnrollment({Users, exportDir, exportUserId});
+
+    /* A SIKERES FUTÁS JELE - CSAK a teljes, hibátlan futás végén (l. LAST_SUCCESS_FILE). Hibás
+       szekció-nyilatkozatnál a többi szekció mentődik, de a jel NEM frissül: a mentés nem teljes. */
+    if (discoveryErrors.length === 0) {
+        writeDurably(path.join(exportDir, LAST_SUCCESS_FILE), new Date().toISOString() + "\n", 0o640);
+    }
 }
 
 async function main() {
@@ -177,10 +199,6 @@ async function main() {
        ami nyilatkozott, azt lementjük, és a hibás/hiányzó nyilatkozatokkal a
        futás VÉGÉN szállunk el (l. lentebb). Egy elfelejtett nyilatkozat így nem
        viszi magával a többi szekció aznapi mentését. */
-    const {sections, errors} = discoverSections();
-    console.log(`Mentendő szekciók: ${sections.map((section) => section.name).join(", ") || "egy sem"}`);
-
-    await mongoose.connect(process.env.DATABASE);
     /* Kinek az adatait mentjük. Az azonosító a .env-ből jön, NEM a kódból:
 
        Egy ObjectId nem a program része, hanem EZ a gép EZ a telepítése - ugyanolyan
@@ -188,13 +206,24 @@ async function main() {
        egy odaírt azonosító a szemlélőnek semmit nem mond, és hazudna abban a
        pillanatban, amikor a fiókot újra kellene hozni.
 
-       Ha nincs megadva, MINDEN elem exportálódik - ez volt a régi viselkedés, és
-       így a szkript egy másik telepítésen is használható marad, ahol nincs ilyen
-       szűkítés. A szűkítés a DÖNTÉSBEN is érvényes, nem csak a fájl tartalmában:
-       enélkül egy MÁSIK fiók írása indítana exportot a mi változatlan adatunkról -
-       nap mint nap ugyanaz a fájl, más néven. */
-    const exportUserId = process.env.EXPORT_USER_ID || null;
-    console.log(exportUserId ? "Szűkítve egy felhasználóra." : "Minden felhasználó adata (nincs EXPORT_USER_ID).");
+       A NAPI MENTÉS A TULAJDONOS SAJÁT ADATA - más fiókét SOHA nem menti (a user elve,
+       2026-11-05: „mások dolgait semmiképp ne lássam"). Ez a mentés titkosítatlanul hagyja el a
+       szervert, tehát egy hiányzó vagy elírt azonosító nem eshet vissza „mindenki"-re
+       (régen ez volt a viselkedés): ilyenkor HANGOSAN leállunk, még az adatbázis ELŐTT, és
+       semmit nem írunk. Az egész adatbázis mentése a heti dump dolga. A szűkítés a DÖNTÉSBEN
+       is érvényes, nem csak a fájl tartalmában: enélkül egy MÁSIK fiók írása indítana exportot
+       a mi változatlan adatunkról - nap mint nap ugyanaz a fájl, más néven. */
+    const exportUserId = process.env.EXPORT_USER_ID;
+    if (!isOwnerId(exportUserId)) {
+        console.error("Export hiba: hiányzik vagy hibás alakú az EXPORT_USER_ID (24 hexa-jegy kell) - " +
+            "a napi mentés csak a tulajdonos adatát menti, más fiókét nem; nem mentettem semmit.");
+        process.exit(1);
+    }
+
+    const {sections, errors} = discoverSections();
+    console.log(`Mentendő szekciók: ${sections.map((section) => section.name).join(", ") || "egy sem"}`);
+
+    await mongoose.connect(process.env.DATABASE);
 
     /* A fájlnevek dátuma az ELŐZŐ nap: a futás éjfélkor indul, és az addigi napot
        zárja le. (A döntéshez az idő már nem kell - azt a számláló adja.) */
@@ -203,7 +232,7 @@ async function main() {
     labelDate.setDate(labelDate.getDate() - 1);
 
     await runExport({
-        sections, Users, exportDir: EXPORT_DIR, exportUserId, labelDate,
+        sections, discoveryErrors: errors, Users, exportDir: EXPORT_DIR, exportUserId, labelDate,
     });
 
     await mongoose.disconnect();
@@ -218,9 +247,16 @@ async function main() {
     }
 }
 
+/* A tulajdonos azonosítója: PONTOSAN egy ObjectId szöveg-alakja. A környezetből jön (kívülről),
+   tehát alakra is ellenőrizzük - egy elírt érték különben egy senkire sem illő szűrő lenne, és a
+   mentés csendben üres maradna. */
+function isOwnerId(value) {
+    return typeof value === "string" && /^[0-9a-f]{24}$/.test(value);
+}
+
 /* A futás CSAK közvetlen indításkor (`node scripts/daily-export.js`) - importáláskor
    (daily-export.test.js) nem, a teszt a runExport-ot hívja adatbázis nélkül. */
-module.exports = {runExport};
+module.exports = {runExport, LAST_SUCCESS_FILE};
 
 if (require.main === module) main().catch((error) => {
     console.error("Export hiba:", error.message);
