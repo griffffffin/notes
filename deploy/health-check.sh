@@ -66,27 +66,19 @@ NOTIFIED_FILE="$STATE_DIR/notes-health.notified"
 # ritka összeomlások után egy újabb már a ritkítás végéről (5 perc) indulna, nem 1 másodpercről.
 STABLE_AFTER=3600
 
-# Az SMTP-adatok egy gitignore-olt env-fájlból jönnek (600-as jogok, a
-# titkosított köteten) - verziókezelésbe soha nem kerülnek. A fájl a szkript
-# mellett keresendő; ha hiányzik, a szkript a levélküldésen kívül mindent
-# ugyanúgy elvégez (naplóz, újraindít), csak szól, hogy nem tud értesíteni.
-ENV_FILE="$(dirname "$(readlink -f "$0")")/health.env"
-if [ -r "$ENV_FILE" ]; then
-    # shellcheck disable=SC1090
-    set -a; . "$ENV_FILE"; set +a
-fi
-
 log() { echo "$@"; }
 
-# A levélküldő (send_mail) a KÖZÖS mail-lib.sh-ból jön - egy forrás, hogy a
-# curl-SMTP logika ne csússzon el az error-digest.sh-étól (l. mail-lib.sh).
-# Ha a lib hiányzik, NEM esünk el: a szkript fő dolga (naplózás + újraindítás)
-# e nélkül is elvégzi, csak levelet nem küld. A mail-lib a szkript mellett van
-# (/usr/local/sbin/mail-lib.sh), ugyanúgy, mint a health.env.
+# A levélküldő a KÖZÖS mail-lib.sh-ból jön (l. ott) - egy forrás, hogy a curl-SMTP logika ne
+# csússzon el a többi küldőétől. Ha a lib hiányzik, NEM esünk el: a szkript fő dolga (naplózás +
+# újraindítás) e nélkül is elvégzi, csak levelet nem küld. A mail-lib a szkript mellett van
+# (/usr/local/sbin/mail-lib.sh, root tulajdonban).
 MAIL_LIB="$(dirname "$(readlink -f "$0")")/mail-lib.sh"
 if [ -r "$MAIL_LIB" ]; then
     # shellcheck disable=SC1090
     . "$MAIL_LIB"
+    # A levelezési adatokat a systemd adja (ImportCredential=notes-mail), és ADATKÉNT töltjük be,
+    # nem kódként (l. mail-lib.sh). Ha hiányoznak, a levélküldésen kívül minden ugyanúgy megy.
+    load_mail_config || true
 else
     log "Nincs mail-lib.sh ($MAIL_LIB) - a levélküldést kihagyom."
     send_mail() { return 1; }

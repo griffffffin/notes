@@ -14,6 +14,8 @@
 # ROOTKÉNT fut: a `journalctl -u notes` más egység naplóját olvassa, ahhoz root
 # (vagy systemd-journal csoport) kell. Ezért a szkript root-tulajdonban,
 # /usr/local/sbin-ben él, nem a repo-writable /opt-ban (l. notes-health.service).
+# Az aggregáló (a repóból futó Node-szkript) viszont NEM rootként fut - l. lent,
+# a DROP_PRIVILEGES-nél.
 #
 # A kimenet a journalba megy:  journalctl -u notes-error-digest.service
 
@@ -24,18 +26,14 @@ SINCE="1 week ago"
 NODE="/usr/bin/node"
 DIGEST_JS="/opt/notes/backend/scripts/errorDigest.js"
 
-# A health.env (SMTP-adatok) + a KÖZÖS levélküldő - mindkettő a szkript mellett,
-# ugyanúgy, mint a health-check.sh-nál.
+# A KÖZÖS levélküldő a szkript mellett (root tulajdonban), a levelezési adatok a systemd-től
+# (ImportCredential=notes-mail), ADATKÉNT betöltve - l. mail-lib.sh.
 DIR="$(dirname "$(readlink -f "$0")")"
-ENV_FILE="$DIR/health.env"
-if [ -r "$ENV_FILE" ]; then
-    # shellcheck disable=SC1090
-    set -a; . "$ENV_FILE"; set +a
-fi
 MAIL_LIB="$DIR/mail-lib.sh"
 if [ -r "$MAIL_LIB" ]; then
     # shellcheck disable=SC1090
     . "$MAIL_LIB"
+    load_mail_config || true
 else
     echo "Nincs mail-lib.sh ($MAIL_LIB) - nem tudok levelet küldeni."
     send_mail() { return 1; }
@@ -50,8 +48,16 @@ notice_count="$(journalctl -u "$UNIT" --since "$SINCE" -p 5..5 -o cat 2>/dev/nul
 # Az err-sorok JSON-ban az aggregálónak (a <3> err-prefixet a journald már
 # lenyelte - l. src/log.js STDERR_PRIORITY). Az aggregáló csak biztonságos
 # címkéket/számokat ad vissza.
+#
+# AZ AGGREGÁLÓ NEM ROOTKÉNT FUT. A $DIGEST_JS a repó része: az `ubuntu` írhatja (MÉRVE 2026-11-05:
+# ubuntu:ubuntu 664). Rootként futtatva a repó írási joga hetente root-joggá válna - ugyanaz a
+# szabály, ami miatt maga ez a szkript a /usr/local/sbin-ben, root tulajdonban van. Ezért a root
+# rész csak a naplót olvassa és a levelet küldi; az aggregáló az app felhasználójaként (notes) fut,
+# kiürített környezettel (--reset-env), csoportok nélkül (--clear-groups), és jogot sem szerezhet
+# (--no-new-privs). Amit lát: a stdin-jén kapott err-sorok - a levelezési adatokat nem.
+DROP_PRIVILEGES=(setpriv --reuid=notes --regid=notes --clear-groups --no-new-privs --reset-env)
 digest="$(journalctl -u "$UNIT" --since "$SINCE" -p err -o json 2>/dev/null \
-    | "$NODE" "$DIGEST_JS" "$info_count" "$notice_count" "$period" 2>/dev/null)"
+    | "${DROP_PRIVILEGES[@]}" "$NODE" "$DIGEST_JS" "$info_count" "$notice_count" "$period" 2>/dev/null)"
 
 # Ha az aggregálás bármiért nem sikerült, akkor is küldünk - a hiányt kimondva,
 # hogy a néma elmaradás ne tűnjön "nincs hiba"-nak.
@@ -64,5 +70,5 @@ fi
 if send_mail "Notes heti napló-összefoglaló ($period)" "$digest"; then
     echo "Heti digest elküldve ($period)."
 else
-    echo "A heti digest NEM ment el (SMTP-hiba vagy hiányzó health.env)."
+    echo "A heti digest NEM ment el (SMTP-hiba vagy hiányzó levelezési beállítás)."
 fi

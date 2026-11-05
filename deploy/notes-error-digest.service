@@ -3,7 +3,7 @@
 #   sudo install -o root -g root -m 644 deploy/mail-lib.sh /usr/local/sbin/mail-lib.sh   (ha még nincs kint)
 #   sudo cp deploy/notes-error-digest.service deploy/notes-error-digest.timer /etc/systemd/system/
 #   sudo systemctl daemon-reload && sudo systemctl enable --now notes-error-digest.timer
-# (A health.env-nek is a /usr/local/sbin-ben kell lennie - a health-check.sh már oda teszi.)
+# (A levelezési adatok forrása: root:root 600 - l. mail-lib.sh.)
 [Unit]
 Description=Notes weekly log digest (emails a non-sensitive error summary)
 # Csak akkor fusson, ha az app telepítve van (a Node-aggregáló onnan jön). A
@@ -16,4 +16,10 @@ Type=oneshot
 # User= sor): a `journalctl -u notes` más egység naplóját olvassa, ahhoz root kell.
 # Ugyanaz az elv, mint a notes-health.service-nél: root-ként futó szkriptet
 # nem-root felhasználó nem írhat, ezért nem a repo-writable /opt-ból fut.
+# A repóból futó Node-aggregálót a szkript NEM rootként indítja (setpriv, l. error-digest.sh).
 ExecStart=/usr/local/sbin/notes-error-digest.sh
+# A levelezési adatok a systemd-től, ADATKÉNT (l. mail-lib.sh): a forrást csak a root olvashatja
+# (root:root 600). Az ImportCredential= a hiányzó forrást kihagyja, a unit ettől még elindul
+# (MÉRVE) - a LoadCredential= ilyenkor a unitot is elbuktatná, és a hiányzó levelezés miatt a
+# szolgáltatás fő dolga is elmaradna.
+ImportCredential=notes-mail

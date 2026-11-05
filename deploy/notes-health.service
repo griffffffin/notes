@@ -2,6 +2,7 @@
 #   sudo install -o root -g root -m 755 deploy/health-check.sh /usr/local/sbin/notes-health-check.sh
 #   sudo install -o root -g root -m 644 deploy/mail-lib.sh /usr/local/sbin/mail-lib.sh
 #   sudo cp deploy/notes-health.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#   (A levelezési adatok forrása: root:root 600 - l. mail-lib.sh.)
 [Unit]
 Description=Notes health probe (logs, and restarts the app if it stops answering)
 # A health-probe csak akkor fusson, ha az app egyáltalán telepítve van. A
@@ -25,3 +26,8 @@ Type=oneshot
 # SZABÁLY: root-ként futó szkriptet nem-root felhasználó nem írhat.
 ExecStart=/usr/local/sbin/notes-health-check.sh
 # Nincs User= sor: rootként fut, mert a systemctl restart ehhez kell.
+# A levelezési adatok a systemd-től, ADATKÉNT (l. mail-lib.sh): a forrást csak a root olvashatja
+# (root:root 600). Az ImportCredential= a hiányzó forrást kihagyja, a unit ettől még elindul
+# (MÉRVE) - a LoadCredential= ilyenkor a unitot is elbuktatná, és a hiányzó levelezés miatt a
+# szolgáltatás fő dolga is elmaradna.
+ImportCredential=notes-mail

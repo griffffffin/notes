@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 # A PUBLIKUS IP FIGYELÉSE - a VPN egyetlen mozgó alkatrésze.
 #
 # Miért kell: a szolgáltatói cím DINAMIKUS (lakossági kábel-pool), a WireGuard
@@ -23,41 +23,21 @@ set -u
 STATE_FILE="${WAN_IP_STATE:-${STATE_DIRECTORY:-$HOME/.local/state}/wan-ip}"
 RESOLVER="resolver1.opendns.com"
 
-ENV_FILE="$(dirname "$(readlink -f "$0")")/health.env"
-if [ -r "$ENV_FILE" ]; then
-    set -a; . "$ENV_FILE"; set +a
-fi
-
 log() { echo "$@"; }
 
-# Ugyanaz a levélküldő, mint a health-check.sh-ban. SZÁNDÉKOS másolat: két
-# rövid szkript, amiket külön is lehet futtatni, és a közös könyvtár csak egy
-# harmadik fájlt jelentene, amit szintén szinkronban kell tartani.
-send_mail() {
-    subject="$1"; body="$2"
-    if [ -z "${SMTP_SERVER:-}" ] || [ -z "${SENDER_EMAIL:-}" ] || \
-       [ -z "${SENDER_PASSWORD:-}" ] || [ -z "${RECIPIENT_EMAIL:-}" ]; then
-        log "Nem tudok levelet küldeni: hiányoznak az SMTP-adatok ($ENV_FILE)."
-        return 1
-    fi
-    if [ "${SMTP_PORT:-587}" = "465" ]; then
-        url="smtps://${SMTP_SERVER}:${SMTP_PORT}"
-    else
-        url="smtp://${SMTP_SERVER}:${SMTP_PORT:-587}"
-    fi
-    encoded_subject="=?UTF-8?B?$(printf '%s' "$subject" | base64 -w0)?="
-    {
-        printf 'From: %s\r\n' "$SENDER_EMAIL"
-        printf 'To: %s\r\n' "$RECIPIENT_EMAIL"
-        printf 'Subject: %s\r\n' "$encoded_subject"
-        printf 'Date: %s\r\n' "$(date -R)"
-        printf 'Content-Type: text/plain; charset=UTF-8\r\n'
-        printf '\r\n'
-        printf '%s\r\n' "$body"
-    } | curl -s --max-time 30 --url "$url" --ssl-reqd \
-            --mail-from "$SENDER_EMAIL" --mail-rcpt "$RECIPIENT_EMAIL" \
-            --user "${SENDER_EMAIL}:${SENDER_PASSWORD}" --upload-file - 2>/dev/null
-}
+# A levélküldő a KÖZÖS mail-lib.sh (a szkript mellett, a deploy/-ban), a levelezési adatok a
+# systemd-től jönnek (ImportCredential=notes-mail), ADATKÉNT betöltve - l. mail-lib.sh. (Régen itt
+# a send_mail egy SZÁNDÉKOS másolata állt, saját env-betöltéssel; a közös lib óta ez egy második
+# példány volt, ami némán elcsúszhatott volna - 2026-11-05-én megszűnt.)
+MAIL_LIB="$(dirname "$(readlink -f "$0")")/mail-lib.sh"
+if [ -r "$MAIL_LIB" ]; then
+    # shellcheck disable=SC1090
+    . "$MAIL_LIB"
+    load_mail_config || true
+else
+    log "Nincs mail-lib.sh ($MAIL_LIB) - levelet nem tudok küldeni."
+    send_mail() { return 1; }
+fi
 
 current="$(dig +short +time=5 +tries=2 myip.opendns.com "@$RESOLVER" 2>/dev/null | tail -1)"
 
@@ -84,9 +64,12 @@ if [ "$current" = "$previous" ]; then
 fi
 
 log "A publikus cím MEGVÁLTOZOTT: $previous -> $current"
-printf '%s\n' "$current" > "$STATE_FILE"
 
-send_mail "Notes: MEGVÁLTOZOTT a publikus IP-cím" \
+# AZ ÚJ CÍMET CSAK A SIKERES LEVÉL UTÁN jegyezzük meg. Fordítva (régen így volt) egy el nem ment
+# levél után a változást már „láttuk": a következő futás változatlannak találta volna a címet, és a
+# riasztás NÉMÁN elveszett volna. Így a következő óra újrapróbálja; a sikertelen futás hibával lép
+# ki, így a unit bukottként látszik.
+if send_mail "Notes: MEGVÁLTOZOTT a publikus IP-cím" \
 "A Pi publikus címe megváltozott.
 
   Régi:  $previous
@@ -103,5 +86,10 @@ Laptopon:  sudo sed -i 's/^Endpoint = .*:/Endpoint = $current:/' /etc/wireguard/
            sudo wg-quick down wg0 && sudo wg-quick up wg0
 Telefonon: a WireGuard appban az alagút szerkesztése, az Endpoint mező átírása.
 
-(Ez az üzenet a notes-wan-ip.timer óránkénti ellenőrzéséből származik.)" \
-    && log "Értesítés elküldve." || log "Az értesítés NEM ment el."
+(Ez az üzenet a notes-wan-ip.timer óránkénti ellenőrzéséből származik.)"; then
+    printf '%s\n' "$current" > "$STATE_FILE"
+    log "Értesítés elküldve."
+else
+    log "Az értesítés NEM ment el - az új címet nem jegyzem meg, a következő futás újrapróbálja."
+    exit 1
+fi

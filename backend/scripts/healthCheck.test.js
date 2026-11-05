@@ -32,7 +32,12 @@ function environment() {
     fs.copyFileSync(SCRIPT, path.join(dir, "health-check.sh"));
     fs.writeFileSync(path.join(dir, "uptime"), `${UPTIME}.00 ${UPTIME * 3}.00\n`);
     fs.writeFileSync(path.join(dir, "mail-lib.sh"),
+        `load_mail_config() { echo load-mail-config >> "${dir}/calls"; return 0; }\n` +
         `send_mail() { printf '%s\\n' "$1" >> "${dir}/mails"; printf '%s' "$2" > "${dir}/last-mail"; return "\${FAKE_MAIL_RC:-0}"; }\n`);
+    /* A RÉGI CSAPDA, élesítve: a szkript mellett egy health.env, ami BETÖLTÉSKOR (kódként futtatva)
+       egy jelzőfájlt hozna létre. A szkript régen így töltötte be a levelezési adatait - és a fájl az
+       `ubuntu` felhasználóé volt, a szkript pedig rootként fut (l. deploy/mail-lib.sh). */
+    fs.writeFileSync(path.join(dir, "health.env"), `touch "${dir}/executed-health-env"\nSMTP_SERVER=x\n`);
     fs.writeFileSync(path.join(bin, "systemctl"), [
         "#!/bin/bash",
         `echo "$*" >> "${dir}/calls"`,
@@ -209,4 +214,12 @@ test("olvashatatlan állapot (üres válasz): kihagyja a kört, nem riaszt", () 
     const outcome = run(environment(), {active: "", sub: ""});
     assert.deepStrictEqual(outcome.mails, []);
     assert.strictEqual(outcome.restarted, false);
+});
+
+test("a szkript mellől semmit nem tölt be kódként, a levelezési adatokat a közös betöltő hozza", () => {
+    const env = environment();
+    run(env, {active: "failed", sub: "failed"});
+    assert.strictEqual(fs.existsSync(path.join(env.dir, "executed-health-env")), false,
+        "a health.env lefutott - rootként ez jelszó nélküli root-jog annak, aki írhatja");
+    assert.ok(lines(read(path.join(env.dir, "calls"))).includes("load-mail-config"));
 });
