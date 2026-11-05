@@ -2,7 +2,7 @@
 
 A tartalom (jegyzet, idézet, film, to-do…) úgy tárolódjon a szerveren, hogy a
 **szerver a nyílt szöveget soha ne lássa**. Ez a `notes` „megfigyelés-mentes"
-pozicionálásának belépője (l. a `product-positioning` memória). Ez a dokumentum a
+pozicionálásának belépője. Ez a dokumentum a
 megvalósítás terve; a fázisok külön menetekben, teszttel és mutáció-próbával mennek.
 
 > **Állapot (2026-10-22):** F1 (kriptó-mag, beiratkozás/feloldás, quotes-boríték), F2 (offline
@@ -97,7 +97,6 @@ kontextus) az élesítés kemény feltétele.
 azt bizonyítja, hogy miénk a név (ideiglenes TXT-rekord), **portot nem nyit**; az `A`
 rekord a szerver WireGuard-címére mutat, tehát az elérés VPN-only marad, a böngésző
 mégis biztonságos kontextust lát. **A fizetős, márkás domain a termék legvégső lépése.**
-(Részletek: `token-cookie-hardening` memória.)
 
 **Eldöntve (2026-10-21): ingyenes aldomain + Let's Encrypt DNS-01.** A másik ingyenes
 út, egy saját tanúsítvány-kiadó IP-címre szóló tanúsítvánnyal, domain nélkül: a titkosításban
@@ -158,7 +157,7 @@ menő belépés (a nevet a munkamenetből tudja, csak a jelszót kéri), nem hel
 egy teszt: süti-alapú válasz soha nem ad kulcsanyagot.
 
 **Miért old ez fel mindent:**
-- **Passkey** (később, `session-revocation-plan` 5.): egy MÁSODIK `wrapped-MK`, a WebAuthn
+- **Passkey** (később): egy MÁSODIK `wrapped-MK`, a WebAuthn
   PRF-titokból származtatott KEK-kel. Ugyanaz az MK, párhuzamos becsomagolás - nincs
   újratitkosítás. Ezért marad az MK-indirekció akkor is, ha most nincs jelszóváltás.
 - **Jelszóváltás** (ma nincs, de ha lesz): csak az MK-t csomagoljuk újra az új KEK-kel, a
@@ -799,7 +798,9 @@ utóbbinak időbélyeget kellene tárolnia), a megvalósításkor dől el.
   hibák forrása) és **egyetlen, hosszan folyó válasz** (a hibát a folyamon belül kellene
   jelezni, mert a 200-as állapot már kiment).
 - **Elemszám-riasztó:** ha a helyi tükör a delta után más elemszámot mutat, az protokoll-hiba
-  → a helyi tár törlése, teljes újraszinkron + szerződés-hiba a naplóba (nem néma eltérés).
+  → a SZEKCIÓ teljes újraszinkronja (mark-and-sweep, 6.6 F3b-3) + szerződés-hiba a naplóba (nem
+  néma eltérés); amit az újraszinkron nem hoz vissza, az nem törlődik, hanem helyi karanténba kerül
+  (a user döntése, 2026-11-05: „nekem ne törölje a saját adataimat" - l. 6.5).
 - **Több lap:** egyszerre egy lap szinkronizál szekciónként (Web Locks API), a többi a
   `BroadcastChannel`-ből értesül.
 - A régi `POST /quotes` lista-végpont ezzel fölöslegessé válik → UGYANABBAN a lépésben
@@ -882,11 +883,26 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
   kerülhet (F3b-1).
 - ⚠ **A piszkozat NEM kapja meg az eszköz-titkot** (ELTÉRÉS-jelölt döntés lesz): a
   gyorsítótár a szerverről bármikor újraépül, a piszkozat viszont mentetlen munka, ami a
-  kijelentkezést is túl kell élje (l. `draft-encryption-design`, 8. szakasz).
-- **Kiürítés kezelése:** (1) hiányzó tár → teljes, folytatható újraszinkron; (2) integritás-
-  hiba (GCM bukik, hiányzó vödör, elemszám-eltérés) → a helyi adatbázis törlése +
-  újraszinkron + szerződés-hiba a naplóba; (3) írhatatlan tár (privát ablak, tele kvóta) →
-  memória-mód KAPU NÉLKÜL - csak egy extra réteg esik ki (`no-unprotected-states`); (4)
+  kijelentkezést is túl kell élje (l. lent, 8.).
+- **Kiürítés kezelése:** (1) hiányzó tár → teljes, folytatható újraszinkron; (2) helyi
+  integritás-hiba (egy rekord GCM-je vagy sémája bukik, hiányzik egy rész) → CSAK a bukott rekord esik
+  ki; a GCM-mel igazolt rekordok hitelesek (csak a kulcs birtokosa gyárthatja őket), ezért
+  megerősítetlenként megmaradnak, és a szekció teljes újraszinkronja (mark-and-sweep) dönt róluk +
+  jelentés (a user döntése, 2026-11-05; korábban: a teljes helyi adatbázis törlése - az egy sérült
+  rekord miatt a szerveren sérült elemek utolsó ép helyi példányait is elvitte volna);
+  (2b) **KARANTÉN:** automatikusan CSAK a sírkővel magyarázott törlés töröl (az a felhasználó
+  szándéka). Ami egy teljes újraszinkron után sem jött vissza, vagy egy elemszám-eltérés mögött
+  hiányzik, az helyben elrejtve, titkosítva 30 napig megmarad, és feltöltéssel visszaállítható; ha
+  közben megérkezik a sírköve, azonnal törlődik. A 30 nap a napi mentések ablaka (szekciónként a 30
+  legfrissebb fájl, ami legalább 30 napot fed): eddig a szerver napi állapota is visszahozható. Az
+  ára: egy padló alatti, máshol törölt elem titkosítva ennyi ideig ezen az eszközön marad - a
+  „kijelentkezés mindenhonnan" és a 7 napos eszköz-titok-lejárat ezt is olvashatatlanná teszi;
+  (3) írhatatlan tár (tele kvóta, IndexedDB-hiba,
+  elérhetetlen eszköz-titok) → memória-mód KAPU NÉLKÜL: csak egy extra réteg esik ki, és egy hiányzó
+  extra réteg csendes lemondás, nem figyelmeztetés. A privát ablak NEM ilyen eset: MÉRVE (Chrome,
+  2026-11-05) ott az IndexedDB teljesen működik, de csak a memóriában él - 120 MB írás és
+  visszaolvasás rendben, a lemezre a mi originünkből 0 bejegyzés került (a normál profilban 7), a
+  kvóta több GB -, közös a lapok között, és bezáráskor eltűnik; ott is a rendes tár fut; (4)
   `persist()`: D8.
 - *Gyengébb opciók, ha valamiért kell:* O2 (index nélkül, a pásztázós D2-kompromisszummal) -
   a hideg indítás és a memória az ára; O3 O6 nélkül - a maradvány a jelszó/MK későbbi
@@ -1028,42 +1044,82 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
     törlés + újraszinkron; egyezik, de a GCM bukik = integritás-hiba → törlés + újraszinkron +
     jelentés. Az ujjlenyomat nem ad új próbakövet (bármelyik titkosított vödör ugyanannyit árul
     el a kulcsról), és aki a lemezre ír, az átírásával csak egy jelentést nyelhet el -
-    tartalmat nem csempészhet be. Tárolás: **vödrök** (a visszafejtett tartalom, darab- és
-    bájt-korláttal; új elem a nyitott vödörbe), szekciónként egy **manifest** (kurzor,
-    `complete`, `[_id, order, seq, vödör]`, a vödrök verziói), AAD a 6.5 szerint. **Egy lap =
-    egy IndexedDB-tranzakció** (a manifest és a változott vödrök együtt): egy összeomlás az
-    előző, konzisztens állapotot hagyja. A `complete` nélkül egy félbeszakadt első szinkron
+    tartalmat nem csempészhet be. **Tárolás - a user döntése, 2026-11-05 („C+"):** szekciónként
+    256 **rész**, az azonosító hash-e szerint (ugyanaz a felosztás, mint a memóriabeli tükör
+    részei, `sync/itemMap.ts`); egy rész a saját elemeinek metaadatát ÉS tartalmát hordozza, és egy
+    lap pontosan azokat a részeket írja újra, amelyek változtak. Mellé szekciónként egy kis **fej**
+    (kurzor, `complete`, a részek verziói, a CAS-token). A tömeges betöltés (első szinkron,
+    újrakezdési kör) laponként egy hozzáfűzött **gyűjtő-rekordba** ír, a részek a kör végén egyszer
+    épülnek - így laponként folytatható, és nem írja újra lapról lapra az egészet. A nagy elem (kb.
+    64 KB fölött) saját rekordot kap. AAD a 6.5 szerint, a verziókkal. Miért nem a korábbi terv
+    (sűrű vödrök + egy manifest): az minden lapnál a TELJES manifestet írta volna újra (50 000
+    elemnél MB-ok egy egyelemes deltánál is), a vödrei a létrehozás ideje szerint csoportosítottak
+    (a lemezen látszott volna, régi vagy új elem változott), és a törlések miatt töredeztek
+    (tömörítés kellett volna). **Egy lap = egy IndexedDB-tranzakció** (a fej és a változott részek
+    együtt): egy összeomlás az előző, konzisztens állapotot hagyja. A `complete` nélkül egy félbeszakadt első szinkron
     részhalmaza teljes listának látszana. Egy TELJES, régebbi pillanatkép visszacsempészése
     helyben nem észlelhető, de ártalmatlan: a régebbi kurzorról a szerver többet küld.
-    Írhatatlan tár → memória-mód, kapu nélkül. Teszt: `fake-indexeddb` (szabványkövető
-    implementáció, dev-függőség) + memória-tár + fej nélküli Chrome.
+    Írhatatlan tár → memória-mód, kapu nélkül. Teszt: egy közös tár-szerződés
+    (`sync/storeContract.ts`) mindkét háttéren - a memória-tár jsdom-ban, az IndexedDB-tár valódi
+    Chromiumban (böngésző-mód, `*.browser.test.ts`; `fake-indexeddb` nincs, a user döntése 2026-10-23).
+    - **✅ A tiszta mag és a memória-tár - KÉSZ (2026-11-05), NEM élesítve.** `sync/mirror.ts`: a lap
+      alkalmazása kriptó és tár nélkül (folytonosság-őr, ismétlődő azonosító, sorszám-szabály elemre
+      és sírkőre, sérült elem az utolsó ép példánnyal, újrakezdés „mark-and-sweep"-pel - l. F3b-3 -,
+      `complete`, elemszám); a kimenet ADAT (`Change` + az új tükör), a tár csak tárol.
+      `sync/store.ts`: a felület, átlátszatlan verzióval, ami korszakot is hordoz - egy törlés előtti
+      verzió a törlés után sem ír (ABA-őr). `sync/memoryStore.ts` + `sync/storeContract.ts` (két
+      szekcióval). **MÉRVE (a Pi-n, 50 000 elem, ~középkategóriás telefon):** egy sima `Map`
+      lapról lapra másolása 64-172 ms, tehát egy egyelemes delta is ennyibe került volna. A tükör
+      ezért szerkezetileg megosztott térképen él (`sync/itemMap.ts`: 256 rész az azonosító hash-e
+      szerint, egy lap csak az érintett részeket másolja): 1-10 elemes delta 1-5 ms, üres delta 0 ms,
+      az első teljes szinkron 50 lapon 1,2 s (lap-medián 20 ms); a ritka újrakezdés (50 000 elem
+      jelölése, ill. söprése) ~200 ms. Az AAD-címke egy forrásból jön (`Quotes/quoteSection.ts`);
+      arany boríték köti a szerveren tárolt alakhoz (a backend befagyasztott vektora,
+      `quoteContent.test.ts`), szerződés-teszt a mentés-visszafejtő címkéjéhez
+      (`frontendContract.test.js`: a mentésfájl neve = `Quotes.exportName`).
   - **F3b-3 - a szinkron-motor.** `fetch` - az axios csak a teljes törzs után tér vissza, a
     lap-átfedéshez viszont a fejléc kell előbb; a 401-, időtúllépés- és szerződés-hiba-szabályok
     közös segédből, hogy ne csússzanak el a `handleAxios`-tól. Legfeljebb 2 úton lévő kérés,
     sorrendi feldolgozás, hibánál `AbortController`. Valibot-séma + a fejléc-törzs kötés
     (`done` ⇔ van `count` és nincs `Sync-Next`; különben a fejléc pontosan a törzs `cursor`-a) -
     eltérésnél a lap nem kerül be. A sírkő csak a nála régebbi helyi elemet törli; `reset`
-    bármelyik lapon jöhet (a tükör törlődik, a lap egy friss teljes szinkron első lapja);
-    elemszám-riasztó minden `done` lapnál. **Vészfék: legfeljebb EGY automatikus teljes
-    újraszinkron 24 órán belül** (a user döntése, 2026-10-21). Csak egy nem üres tükör eldobása
-    számít (szerver-`reset`, riasztó, integritás-hiba); a várt esetek (kijelentkezés máshol,
-    7 nap távollét) nem. A második nem indul el magától: „A lista most nem érhető el." + Újra (a
-    kézi út mindig nyitva) + jelentés; az állapota újratöltést is túlél. Indok: a ritka jogos
-    második eset ára egy kattintás, a lazább határé egy újabb teljes letöltés (50 000 idézetnél
-    ~42 MB, 6.2 G) és a hiba késői észlelése. **Web Locks:** szekciónként egy lap szinkronizál,
-    a többi `BroadcastChannel`-en csak annyit kap: „a szekció előrelépett" (tartalom nem megy
-    át). **Mikor:** induláskor/feloldáskor, minden saját írás (a törlés is) után,
-    lap-visszatéréskor, másik lap jelzésére, és látható lapon percenként; rejtett lapon soha. A
-    háttér-szinkron nem villan: üres deltánál a tár ugyanazt a pillanatképet adja (nincs
-    újrarajzolás - teszt render-számlálóval), változáskor csak az érintett kártya frissül; húzás
-    és nyitott szerkesztő alatt a távoli változás vár. ⚠ A háttér-szinkron nem keltheti az
-    AKTIVITÁS látszatát: az F3b-0 óta a tétlenség böngésző-szintű, tehát egy hamis
-    bemenet-esemény MINDEN lapot nyitva tartana. A tétlenség órája ezért csak valódi bemenetre
-    lép, a szinkron okozta esemény nem számít - teszt + fej nélküli Chrome. Visszafejtés a
-    főszálon, WebCrypto-val
-    (4×-en ~2,4× gyorsabb a @noble-nél, 6.2 C; ugyanaz a formátum két implementációval →
-    kereszt-teszt); ha egy lap feldolgozása 4×-en 50 ms fölött tart, az F3c Workerébe költözik.
-    `persist()` egyszer, az első teljes szinkron után (D8).
+    bármelyik lapon jöhet (a lap egy friss teljes szinkron első lapja), és a tükör **„mark-and-
+    sweep"** szerint frissül (a user döntése, 2026-11-05; kész, `sync/mirror.ts`): a meglévő elemek
+    megerősítetlenek lesznek, az újra hozottak a seq-üktől FÜGGETLENÜL felülírnak (egy visszaállított
+    adatbázis számlálója kisebb is lehet), és a kör záró lapja kisöpri, amit nem hozott újra. Így a
+    sérült elem utolsó ép helyi példánya az újrakezdést is túléli, és a lista közben nem ürül ki; a
+    biztonságon nem változtat (a lemezen a törölt bájt úgyis megmarad, a valódi törlés az eszköz-titoké,
+    6.5). Elemszám-riasztó minden `done` lapnál. **Eldöntve (a user, 2026-11-05):** (1)
+    elemszám-eltérésnél a SZEKCIÓ indul újra (kurzor nélkül, mark-and-sweep-pel), és amit a kör nem
+    hoz vissza, az karanténba kerül (6.5) - a többi szekció és a sérült elemek ép példányai maradnak;
+    (2) memória-módban a tár laponként külön él, tehát ott minden lap maga szinkronizál (a csatorna-
+    jelzés ott csak „szinkronizálj" indító); elérhetetlen eszköz-titoknál a lap a háttérben
+    újrapróbálja, és megérkezéskor a rendes tárra vált. (3) A padló alatti, máshol törölt elem a kör
+    végéig látszik - elfogadva (a meglévő sírkövek a saját lapjukkal érkeznek). (4) **Visszagörgetés-
+    észlelés:** minden tartalom egy mindig növekvő `rev`-et hordoz a TITKOSÍTOTT részben (mentéskor
+    +1); ha a szerver egy elemnek kisebb `rev`-ű változatát adja, mint amit az eszköz már látott, a
+    tükör a helyi, újabb példányt tartja meg, megjelöli, és jelent - így a szerver egy régebbi, de ép
+    borítékot sem csempészhet vissza észrevétlenül (és egy mentésből visszaállított adatbázis után a
+    mentés óta készült helyi változatok sem vesznek el). **Vészfék: legfeljebb EGY
+    automatikus teljes újraszinkron 24 órán belül** (a user döntése, 2026-10-21). Csak egy nem üres
+    tükör teljes újraszinkronja számít (szerver-`reset`, riasztó, integritás-hiba); a várt
+    esetek (kijelentkezés máshol, 7 nap távollét) nem. A második nem indul el magától: „A lista
+    most nem érhető el." + Újra (a kézi út mindig nyitva) + jelentés; az állapota újratöltést is
+    túlél. Indok: a ritka jogos második eset ára egy kattintás, a lazább határé egy újabb teljes
+    letöltés (50 000 idézetnél ~42 MB, 6.2 G) és a hiba késői észlelése. **Web Locks:**
+    szekciónként egy lap szinkronizál, a többi `BroadcastChannel`-en csak annyit kap: „a szekció
+    előrelépett" (tartalom nem megy át). **Mikor:** induláskor/feloldáskor, minden saját írás (a
+    törlés is) után, lap-visszatéréskor, másik lap jelzésére, és látható lapon percenként;
+    rejtett lapon soha. A háttér-szinkron nem villan: üres deltánál a tár ugyanazt a
+    pillanatképet adja (nincs újrarajzolás - teszt render-számlálóval), változáskor csak az
+    érintett kártya frissül; húzás és nyitott szerkesztő alatt a távoli változás vár. ⚠ A
+    háttér-szinkron nem keltheti az AKTIVITÁS látszatát: az F3b-0 óta a tétlenség
+    böngésző-szintű, tehát egy hamis bemenet-esemény MINDEN lapot nyitva tartana. A tétlenség
+    órája ezért csak valódi bemenetre lép, a szinkron okozta esemény nem számít - teszt + fej
+    nélküli Chrome.
+    Visszafejtés a főszálon, WebCrypto-val (4×-en ~2,4× gyorsabb a @noble-nél, 6.2 C; ugyanaz a
+    formátum két implementációval → kereszt-teszt); ha egy lap feldolgozása 4×-en 50 ms fölött
+    tart, az F3c Workerébe költözik. `persist()` egyszer, az első teljes szinkron után (D8).
   - **Hibás boríték** (egy elem nem fejthető vissza, vagy a tartalma nem illik a sémára): a
     szinkron nem áll meg, és nem indul újraszinkron (ugyanazt kapnánk). A két eset szétválik: ha
     a GCM bukik, a boríték nem a mi kulcsunkkal, nem ehhez a helyhez készült - sérülés, kliens-
@@ -1133,8 +1189,7 @@ harmadik-féltől származó (partícionált), tehát a `persist()`/kvóta-vála
 
 ## 7. Mentés app nélkül is olvasható (kemény követelmény)
 
-E2EE mellett a szerver nem tud nyílt exportot adni (nincs kulcsa). Szállítandó
-(`offline-restorable-backups` memória):
+E2EE mellett a szerver nem tud nyílt exportot adni (nincs kulcsa). Szállítandó:
 1. **Önálló `backend/scripts/decrypt-export.js`** - nyers Node; bemenet: mentés-fájl +
    kulcs, kimenet: nyílt JSON/CSV. Se böngésző, se szerver, se app.
 2. A napi export a laptopon, a lehúzó szkriptben fejtődik vissza (ott a kulcs úgyis van)
@@ -1189,6 +1244,12 @@ változik.
 - Minden új `if`/kapu MUTÁCIÓ-PRÓBÁVAL (a pontos tesztje bukjon a kivételére).
 
 ## 11. Nyitott / mérendő kérdések
+
+- ⏭ **Visszaállítás a napi mentésekből, felhasználónként és szekciónként** (a user döntése,
+  2026-11-05; az F4 után): a kliens a saját elemeinek borítékait kéri le a napi mentésekből
+  (hitelesített végpont, csak a saját sorai, korláttal), a legújabbtól visszafelé próbálja, és az
+  első GCM- és séma-szerint épet tölti vissza. Az „ép" kérdést csak a kulcs birtokosa döntheti el,
+  ezért a szerver csak kiszolgál, nem ítél.
 
 - ⬜ Argon2id-paraméterek a KLIENSEN (memória/iteráció) - a szerveroldalitól eltér, mert a
   leggyengébb kliens-eszközön (régi telefon) is elviselhető kell legyen; MÉRENDŐ.
