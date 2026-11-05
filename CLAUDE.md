@@ -145,6 +145,9 @@ elmaradt átvezetés.
   pg_dump gzippel); ~100 heti retenció (`RETENTION_DAYS=700`); cél: `/opt/backups/notes/weekly/`
 - Mindkét timer `Persistent=true`: kimaradt futást bepótol. A retenció csak akkor
   töröl régit, ha a legfrissebb mentés bizonyítottan ép/nem üres.
+- **Elhasalt mentés → levél a Pi-ről** (`OnFailure=notes-unit-failure-mail@%N.service`; a napinál
+  `RestartMode=direct`, hogy egy tartós hiba EGY levél legyen, ne próbánként egy - MÉRVE). A levél
+  nem visz naplót, csak a systemd eredmény-kategóriáját és a teendő parancsokat.
 - A két mentést KÉT KÜLÖNBÖZŐ user írja (a napit az app user-e, a hetit a
   `postgres`), ezért a könyvtárak jogát egyszer be kell állítani:
   `sudo deploy/setup-backup-permissions.sh`. Ez adja a `weekly/` mappára a setgid
@@ -395,6 +398,15 @@ elmaradt átvezetés.
      a tartalmát viszont senki nem nézte - onnan a tárba és az exportba is átfolyt
      volna. Minden engedélyezett mező ÉRTÉKÉT is kösd meg (alak/hossz/típus); l.
      `backend/src/middleware/validateTodo.js` (`task.id !== key`, `TASK_ID`).
+  10. **A ROOTKÉNT FUTÓ KÓD BEMENETE IS ROOT-JOG.** Nem elég, hogy maga a szkript root-tulajdonú:
+     amit betölt (`. fájl`), amit elindít (egy `node /opt/...`), és amit egy szimlink végén olvas,
+     annak is csak root által írhatónak kell lennie - különben aki azt írhatja, rootként futtat,
+     sudo-jelszó nélkül. Semmi nem jelez hibát: a gond csak a jogokban látszik. A minta: a
+     beállítás ADATKÉNT jön (systemd `ImportCredential=`, root-tulajdonú forrás, betöltő:
+     `deploy/mail-lib.sh`), a repóból futó kód jogot ejtve indul (`setpriv`, l.
+     `deploy/error-digest.sh`), és ami csak levelet küld, az nem is root (`DynamicUser=`, l.
+     `deploy/notes-unit-failure-mail@.service`). Ugyanez a hibaosztály a jogot adó csoport-tagság
+     is (pl. az `lxd` csoport tagsága root-egyenértékű).
 - **`ELTÉRÉS`-komment**: ahol egy szekció (to-do, idézet, később film…) SZÁNDÉKOSAN
   másképp működik, mint a párja, azt kommentben jelöljük, az `ELTÉRÉS` szóval
   kezdve - így `grep "ELTÉRÉS"`-sel az összes tudatos elhajlás előkereshető.

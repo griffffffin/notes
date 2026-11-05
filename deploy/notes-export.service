@@ -6,10 +6,15 @@ Description=Notes daily JSON export
 # A ROBBANASI KORLAT AZ UJRAPROBALKOZASHOZ (l. a Restart= alatti indoklast).
 # 9 inditas 3 oran belul: az elso + nyolc ujraprobalkozas 15 percenkent, azaz
 # ket ora. A kilencedik utan a systemd nem indit tobbet - a unit HIBAS allapotban
-# marad, es a napi Pi-allapotellenorzes 6. pontja megtalalja. A korlat nelkul egy
-# valodi export-hiba orokke ismetlodne, csendben.
+# marad, es a Pi levelet kuld (OnFailure=, lent). A korlat nelkul egy valodi
+# export-hiba orokke ismetlodne, csendben.
 StartLimitIntervalSec=3h
 StartLimitBurst=9
+
+# HIBALEVÉL, ha a mentés TARTÓSAN elhasalt (2026-11-05): a Pi maga szól. A levél tartalma és
+# indoklása: deploy/unit-failure-mail.sh. A %N a unit neve a .service nélkül. Az
+# egy-levél-hibánként feltétele a lenti RestartMode=direct.
+OnFailure=notes-unit-failure-mail@%N.service
 
 [Service]
 Type=oneshot
@@ -37,6 +42,17 @@ ExecStart=/usr/bin/node --env-file=.env scripts/daily-export.js
 # csatolva van. Az ujraprobalkozas viszont a fenti, altalanos okbol MARAD.
 Restart=on-failure
 RestartSec=15min
+# EGY LEVÉL HIBÁNKÉNT, nem próbánként. Alapmódban (RestartMode=normal) a unit MINDEN elhasalt próba
+# után hibás állapoton megy át, és az OnFailure= mindannyiszor elsül - egy tartós hiba itt 9 levelet
+# küldene (MÉRVE: 3 próba = 3 kezelő-futás). A RestartMode=direct a köztes próbákat a
+# hibás állapot nélkül indítja újra; a kezelő EGYSZER fut, az utolsó próba után, amikor a unit
+# véglegesen hibás (MÉRVE ugyanott: 3 próba = 1 kezelő-futás, az eredmény exit-code).
+RestartMode=direct
+# A MEGAKADT futás is hiba legyen: oneshot unitnál az indítási időkorlát alapból KI van kapcsolva,
+# tehát egy beragadt adatbázis-kérés örökre futna - se hiba, se újrapróba, se levél, és a következő
+# éjfél sem indítana újat (a unit még fut). A korlát a mért futásidő
+# sokszorosa: csak a valódi megakadást fogja.
+TimeoutStartSec=30min
 
 # Ugyanaz a szolgáltatás-felhasználó, mint az appé (l. notes.service): nincs
 # shellje, nincs sudója. A titkokat csoporton át olvassa (backend/.env =

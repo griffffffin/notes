@@ -1,6 +1,7 @@
 #!/bin/bash
 # KÖZÖS LEVÉLKÜLDŐ - minden Notes-levél ezen megy át: az életjel (health-check.sh), a heti
-# napló-összefoglaló (error-digest.sh) és az IP-figyelő (wan-ip-watch.sh) is EZT sourceolja.
+# napló-összefoglaló (error-digest.sh), a hibalevél (unit-failure-mail.sh) és az IP-figyelő
+# (wan-ip-watch.sh) is EZT sourceolja.
 #
 # MIÉRT KÜLÖN FÁJL. A curl-alapú SMTP-küldés több helyen kell; külön példányok NÉMÁN
 # elcsúsznának (a "kézzel szinkronizált másolat" csapdája, CLAUDE.md). Egy forrás.
