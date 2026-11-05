@@ -11,6 +11,12 @@ on:
     branches: [main]
   pull_request:
 
+# A GITHUB_TOKEN JOGAI: csak olvasás. A CI semmit nem ír vissza (nem commitol, nem címkéz, nem
+# kommentel), tehát több nem is kell - és ha egy lépés (vagy egy megtámadott akció) mégis írni
+# próbálna, a token nem engedi. Enélkül a jogkör a repó beállításán múlna; így a fájl mondja ki.
+permissions:
+  contents: read
+
 # Gyors egymásutánban több push esetén a régebbi, még futó ellenőrzés eredménye
 # már senkit nem érdekel (úgyis a legfrissebb commit számít), de a futók számára
 # szabott keretet fogyasztja. A "group" ágankénti sorbanállót képez, a
@@ -26,8 +32,12 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      # AZ AKCIÓK actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0MMIT-SHA-RA RÖGZÍTVE (2026-11-05), nem címkére (`@v5`). A címke áthelyezhető: aki
+      # egy akció tárolóját megszerzi, a `v5`-öt egy rosszindulatú commitra állíthatja, és a következő
+      # futás azt hajtaná végre - a CI a kódunkat és a függőségeinket kezeli. A SHA változtathatatlan.
+      # A megjegyzés mondja meg, melyik kiadás; frissítéskor a kettőt EGYÜTT kell átírni.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           # A Pi éles Node-ja v22 - a CI ugyanezt használja, hogy ne "az én
           # gépemen működött" alapon térjen el a viselkedés.
@@ -71,8 +81,8 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: '22'
           cache: npm

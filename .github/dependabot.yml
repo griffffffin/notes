@@ -1,0 +1,46 @@
+# DEPENDABOT - a függőségek FRISSÍTÉSI JAVASLATAI (pull requestek) a GitHubon.
+#
+# MIÉRT. A CI akciói commit-SHA-ra vannak rögzítve (l. workflows/ci.yml): a rögzítés a címke
+# áthelyezése ellen véd, de magától soha nem frissül. A Dependabot hetente megnézi, van-e újabb
+# kiadás, és javaslatot nyit - a SHA-t ÉS a mellette álló verzió-megjegyzést együtt írja át.
+# Ugyanígy az npm-függőségekre (frontend, backend), havonta, csoportosítva: egy javaslat
+# könyvtáranként a kisebb frissítésekre, a főverzió-váltások külön.
+#
+# A KÉSLELTETÉS (cooldown) az ellátási lánc ellen van: egy friss kiadást csak N nap után javasol. A
+# megtámadott (rosszindulatú) csomag-kiadásokat jellemzően napokon belül észreveszik és
+# visszavonják - a várakozás ezt az ablakot hagyja ki. A biztonsági frissítéseket (ismert
+# sérülékenység) a késleltetés NEM érinti: azok azonnal jönnek, ha a repó beállításaiban a
+# "Dependabot security updates" be van kapcsolva.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
+    groups:
+      frontend-minor-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "npm"
+    directory: "/backend"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
+    groups:
+      backend-minor-patch:
+        update-types: ["minor", "patch"]
