@@ -149,6 +149,8 @@ elmaradt átvezetés.
   dump, amelyik végig lefutott (`pipefail` + a dump lezáró sora) - félkész fájl nem kerül a helyére.
   A pg_cron futási naplójának (`cron.job_run_details`) ADATA kimarad: az az adatbázis belső üzemi
   naplója, nem a Notes adata, és a dump szinte egészét adta (MÉRVE 2026-11-05).
+  Magában az adatbázisban ez a napló 90 napig marad: egy napi pg_cron-feladat törli a régebbit
+  (`deploy/pg-cron-run-log-retention.sql`, a user döntése; őre a `pgCronRetention.test.js`).
 - Mindkét timer `Persistent=true`: kimaradt futást bepótol. A retenció csak akkor
   töröl régit, ha a legfrissebb mentés bizonyítottan ép/nem üres.
 - **A napi mentés CSAK a tulajdonos (`EXPORT_USER_ID`) adatát menti**, más fiókét soha (a mentés
