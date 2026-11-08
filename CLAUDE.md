@@ -355,7 +355,14 @@ elmaradt átvezetés.
     szkript egy közös, beszédes nevű felhasználóban). Ami egy másik kör titkát vagy
     adatát érné el (pl. az adatbázis jelszavát), az nem kerül közösbe; ami csak számol vagy levelet
     küld, és nincs maradandó fájlja, az `DynamicUser=` (állandó felhasználót sem hoz létre). Egy
-    közös felhasználón belül a unitok egymás könyvtárait sem látják (`InaccessiblePaths=`). Az
+    közös felhasználón belül a unitok egymás könyvtárait sem látják: az `InaccessiblePaths=` a saját
+    fájlnézetükből veszi ki őket. Ez EGYMAGÁBAN csak a véletlen hozzáférés ellen véd: egy ugyanazzal a
+    felhasználóval futó, feltört unit a futó társa fájlnézetébe a `/proc/<pid>/root`-on át benézhet
+    (MÉRVE 2026-11-07). A valódi szétválasztáshoz saját PID-névtér
+    is kell (`PrivatePIDs=`: a többi folyamat nem is látszik, így ez az út sincs meg - MÉRVE
+    2026-11-08), különben a határ a felhasználók között van. Feltétele, hogy a program kezelje a
+    SIGTERM-et, és egy munka közepén is másodpercek alatt leálljon: PID 1-ként csak a kezelt jelet
+    kapja meg, a lassú leállítást pedig a systemd SIGKILL-lel zárja, a záró mentés nélkül. Az
     admin-fiók (`ubuntu`) és a root NEM szolgáltatás-felhasználó: root csak az lehet, aminek
     tényleg kell, kimondott indokkal (pl. `systemctl restart`). Az `ubuntu`-ként futó szolgáltatás
     a fiók összes kódját és titkát eléri - és ha kívülről jövő adatot dolgoz fel, a feltörése a
