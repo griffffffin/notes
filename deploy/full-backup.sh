@@ -42,7 +42,14 @@ trap 'rm -f "$PARTIAL"' EXIT
 
 # pipefail: ha a pg_dump hibával áll le, az egész lánc hibás. KORÁBBAN (sh, pipefail nélkül) a gzip
 # sikere ezt elfedte: egy félbeszakadt dump is ép gzip-fájl lett, és a mentés jónak számított.
-pg_dump -d postgres | gzip > "$PARTIAL"
+#
+# A PG_CRON FUTÁSI NAPLÓJÁNAK ADATA KIMARAD (a tábla szerkezete benne marad). A DocumentDB háttérfeladatai
+# (index-építés 2 másodpercenként, lejárat és kurzor-takarítás percenként) a pg_cronnal futnak, és minden
+# futás egy sort ír a cron.job_run_details táblába. MÉRVE 2026-11-05: a heti dump szinte egészét ez a
+# tábla adta, a Notes adata csak töredékét. Ez a napló nem a Notes adata, hanem az adatbázis belső üzemi
+# naplója: visszatöltve semmit nem állít helyre (egy visszaállított gépen a régi futások listája csak
+# félrevezetne). A felhasználók adatához ez nem nyúl - a mentés továbbra is MINDEN Notes-adatot visz.
+pg_dump -d postgres --exclude-table-data=cron.job_run_details | gzip > "$PARTIAL"
 
 # Ép a mentés? (1) a gzip ép, (2) nem gyanúsan apró, (3) a pg_dump a VÉGÉIG eljutott: a sima
 # formátumú dump az utolsó soraiban lezáró megjegyzést ír. A (3) nélkül egy félbeszakadt dump is

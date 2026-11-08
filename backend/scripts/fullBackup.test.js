@@ -32,17 +32,29 @@ function environment() {
     const source = fs.readFileSync(SCRIPT, "utf8");
     assert.match(source, /^BACKUP_DIR=\/opt\/backups\/notes\/full$/m, "a szkript mentés-könyvtára");
     fs.writeFileSync(path.join(dir, "full-backup.sh"), source.replace(/^BACKUP_DIR=.*$/m, `BACKUP_DIR=${backups}`));
-    fs.writeFileSync(path.join(bin, "pg_dump"), '#!/bin/bash\nprintf "%s" "$FAKE_DUMP"\nexit "${FAKE_DUMP_RC:-0}"\n', {mode: 0o755});
-    return {dir, bin, backups};
+    /* Az álca a kapott argumentumokat is feljegyzi (soronként egyet), hogy a pg_dump hívása ellenőrizhető legyen. */
+    fs.writeFileSync(path.join(bin, "pg_dump"),
+        '#!/bin/bash\nprintf "%s\\n" "$@" > "$FAKE_DUMP_ARGS"\nprintf "%s" "$FAKE_DUMP"\nexit "${FAKE_DUMP_RC:-0}"\n', {mode: 0o755});
+    return {dir, bin, backups, args: path.join(dir, "pg_dump-args")};
 }
 
 function run(env, {dump = COMPLETE, rc = 0} = {}) {
     const result = spawnSync("bash", [path.join(env.dir, "full-backup.sh")], {
         encoding: "utf8",
-        env: {PATH: `${env.bin}:${process.env.PATH}`, HOME: env.dir, FAKE_DUMP: dump, FAKE_DUMP_RC: String(rc)},
+        env: {PATH: `${env.bin}:${process.env.PATH}`, HOME: env.dir, FAKE_DUMP: dump, FAKE_DUMP_RC: String(rc), FAKE_DUMP_ARGS: env.args},
     });
     return {status: result.status, output: result.stdout + result.stderr, files: fs.readdirSync(env.backups).sort()};
 }
+
+test("a pg_dump a teljes adatbázist menti, csak a pg_cron futási naplójának ADATA marad ki", () => {
+    const env = environment();
+    const outcome = run(env);
+    assert.strictEqual(outcome.status, 0, outcome.output);
+    const args = fs.readFileSync(env.args, "utf8").split("\n").filter(Boolean);
+    /* A kizárás pontosan erre az egy táblára szól, és csak az ADATÁRA (a --exclude-table a szerkezetét is
+       kivenné); más kizárás, szűkítés (pl. --schema, --table, --data-only) nincs. */
+    assert.deepStrictEqual(args, ["-d", "postgres", "--exclude-table-data=cron.job_run_details"]);
+});
 
 const yesterday = () => execFileSync("date", ["-d", `${execFileSync("date", ["+%F"]).toString().trim()} 12:00 1 day ago`, "+%F"]).toString().trim();
 const ageFile = (file, days) => { const t = Date.now() / 1000 - days * 86400; fs.utimesSync(file, t, t); };
