@@ -7,12 +7,14 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const {createWatermark, flushOnShutdown, FILE} = require("./counterWatermark");
+const {fileTempDirs} = require("./test/tempDirs");
+
+const freshDir = fileTempDirs("watermark-");
 
 function setup({seed} = {}) {
-    const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "watermark-"));
+    const stateDir = freshDir();
     if (seed !== undefined) fs.writeFileSync(path.join(stateDir, FILE), typeof seed === "string" ? seed : JSON.stringify(seed));
     const rotations = [];
     const lines = {info: [], problem: []};

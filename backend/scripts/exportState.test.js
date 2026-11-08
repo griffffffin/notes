@@ -7,14 +7,14 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
+const {fileTempDirs} = require("../src/test/tempDirs");
 const {STATE_FILE, readState, countsOf, sectionChanged, withSection, writeState} = require("./exportState");
 
 const A = "507f1f77bcf86cd799439011";
 const B = "507f1f77bcf86cd799439012";
 
-const freshDir = () => fs.mkdtempSync(path.join(os.tmpdir(), "export-state-"));
+const freshDir = fileTempDirs("export-state-");
 
 test("a számlálókat a felhasználókból olvassa; a HIÁNYZÓ számláló 0 (régebbi fiók)", () => {
     const users = [{_id: A, changes: {"quotes": 4, "to-dos": 9}}, {_id: B}];

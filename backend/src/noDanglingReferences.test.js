@@ -16,12 +16,13 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const {execFileSync} = require("node:child_process");
+const {fileTempDirs} = require("./test/tempDirs");
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const WIKI_LINK = "\\[\\[[a-z0-9]+(-[a-z0-9]+)+\\]\\]";
+const freshDir = fileTempDirs("dangling-refs-");
 
 /* A git grep 1-es kóddal jelzi, hogy nincs találat: itt az a siker. Minden más nem-nulla
    kód (nincs git, nem repó) hiba, és a teszt bukjon vele: egy csendben üres kimenet
@@ -57,17 +58,13 @@ test("kontroll: a minta a wiki-stílusú hivatkozást megtalálja, a jogos alako
        futás közben rakjuk össze: szó szerint leírva ez a fájl maga is megbuktatná a fenti
        tesztet. */
     const link = (name) => "[".repeat(2) + name + "]".repeat(2);
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dangling-refs-"));
-    try {
-        fs.writeFileSync(path.join(dir, "comment.js"), `// l. ${link("example-note")}\n`);
-        fs.writeFileSync(path.join(dir, "digits.md"), `(${link("example-2-note")})\n`);
-        fs.writeFileSync(path.join(dir, "prototype.js"), "// az objektum [[Prototype]] mezője\n");
-        fs.writeFileSync(path.join(dir, "arrays.js"), 'for (const [a, b] of [["x.js", 1]]) {}\n');
-        fs.writeFileSync(path.join(dir, "word.js"), `const a = m${link("i")};\n`);
-        const found = gitGrep(["--no-index", "-I", "-l", "-E", "-e", WIKI_LINK], dir)
-            .trim().split("\n").sort();
-        assert.deepStrictEqual(found, ["comment.js", "digits.md"]);
-    } finally {
-        fs.rmSync(dir, {recursive: true, force: true});
-    }
+    const dir = freshDir();
+    fs.writeFileSync(path.join(dir, "comment.js"), `// l. ${link("example-note")}\n`);
+    fs.writeFileSync(path.join(dir, "digits.md"), `(${link("example-2-note")})\n`);
+    fs.writeFileSync(path.join(dir, "prototype.js"), "// az objektum [[Prototype]] mezője\n");
+    fs.writeFileSync(path.join(dir, "arrays.js"), 'for (const [a, b] of [["x.js", 1]]) {}\n');
+    fs.writeFileSync(path.join(dir, "word.js"), `const a = m${link("i")};\n`);
+    const found = gitGrep(["--no-index", "-I", "-l", "-E", "-e", WIKI_LINK], dir)
+        .trim().split("\n").sort();
+    assert.deepStrictEqual(found, ["comment.js", "digits.md"]);
 });

@@ -8,10 +8,12 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const {isCommonPassword, loadCommonPasswords, MIN_EXPECTED} = require("./commonPasswords");
+const {fileTempDirs} = require("./test/tempDirs");
+
+const freshDir = fileTempDirs("common-pw-");
 
 test("felismeri a listán szereplő jelszót, kis-/nagybetűtől függetlenül", () => {
     /* A „trustno1” a lista eleji, ismert bejegyzés. A create.js a bemenetet
@@ -33,7 +35,7 @@ test("a KAPU: majdnem üres lista betöltése HANGOSAN dob, nem enged át csendb
     /* A néma lemondás a legveszélyesebb hiba: egy csonka fájllal a Set kicsi
        lenne, és az `isCommonPassword` mindig hamisat adna - a védelem eltűnne
        egyetlen jel nélkül. A modul ezért a küszöb (MIN_EXPECTED) alatt dob. */
-    const tempFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "common-pw-")), "tiny.txt");
+    const tempFile = path.join(freshDir(), "tiny.txt");
     fs.writeFileSync(tempFile, "Password1\nWelcome1\n");   // két sor, jóval a küszöb alatt
 
     assert.throws(() => loadCommonPasswords(tempFile), /bejegyzést adott/,

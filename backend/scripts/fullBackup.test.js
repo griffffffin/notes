@@ -14,17 +14,19 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const {spawnSync, execFileSync} = require("node:child_process");
+const {fileTempDirs} = require("../src/test/tempDirs");
 
 const SCRIPT = path.join(__dirname, "../../deploy/full-backup.sh");
 /* Az álca-dump tömöríthetetlen tartalommal: a szkript a 1 KB alatti gzip-fájlt „gyanúsan apró"-nak veszi. */
 const COMPLETE = "-- PostgreSQL database dump\nCREATE TABLE x ();\n" + require("node:crypto").randomBytes(3000).toString("base64") +
     "\n-- PostgreSQL database dump complete\n";
 
+const freshDir = fileTempDirs("full-backup-");
+
 function environment() {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "full-backup-"));
+    const dir = freshDir();
     const bin = path.join(dir, "bin");
     const backups = path.join(dir, "full");
     fs.mkdirSync(bin);

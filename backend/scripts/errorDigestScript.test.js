@@ -12,15 +12,17 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const {spawnSync} = require("node:child_process");
+const {fileTempDirs} = require("../src/test/tempDirs");
 
 const SCRIPT = path.join(__dirname, "../../deploy/error-digest.sh");
 const JOURNAL_JSON = '{"MESSAGE":"[ctx=quotes] valami"}';
 
+const freshDir = fileTempDirs("error-digest-");
+
 function environment() {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "error-digest-"));
+    const dir = freshDir();
     const bin = path.join(dir, "bin");
     fs.mkdirSync(bin);
     fs.copyFileSync(SCRIPT, path.join(dir, "error-digest.sh"));

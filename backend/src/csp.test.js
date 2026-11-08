@@ -16,9 +16,11 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const {inlineScripts, scriptHashes, policy, header} = require("./csp");
+const {fileTempDirs} = require("./test/tempDirs");
+
+const freshDir = fileTempDirs("csp-");
 
 /* Az "alert(1)" tartalom SHA-256 lenyomata base64-ben, függetlenül kiszámolva
    (node -e 'crypto.createHash("sha256")…'). Bedrótozott érték, szándékosan: ha a
@@ -117,9 +119,8 @@ test("a házirend tartalma", async (t) => {
 });
 
 test("a fejléc követi az index.html változását", async (t) => {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "csp-"));
+    const directory = freshDir();
     const indexPath = path.join(directory, "index.html");
-    t.after(() => fs.rmSync(directory, {recursive: true, force: true}));
 
     const send = (middleware) => {
         const headers = {};

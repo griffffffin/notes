@@ -7,10 +7,11 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
+const {fileTempDirs} = require("./test/tempDirs");
 
-const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "watermark-int-"));
+const freshDir = fileTempDirs("watermark-int-");
+const stateDir = freshDir();
 const USER = "507f1f77bcf86cd799439011";
 const SYNC_USER = "507f1f77bcf86cd799439033";
 fs.writeFileSync(path.join(stateDir, "counter-watermarks.json"),

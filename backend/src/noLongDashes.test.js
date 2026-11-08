@@ -14,12 +14,13 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const {execFileSync} = require("node:child_process");
+const {fileTempDirs} = require("./test/tempDirs");
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const LONG_DASH_PATTERNS = ["\u2014", "\u2013"].flatMap((dash) => ["-e", dash]);
+const freshDir = fileTempDirs("long-dashes-");
 
 /* A git grep 1-es kóddal jelzi, hogy nincs találat: itt az a siker. Minden más nem-nulla
    kód (nincs git, nem repó) hiba, és a teszt bukjon vele: egy csendben üres kimenet
@@ -51,16 +52,12 @@ test("kontroll: a keresés a teljes repót látja, nem csak egy részét", () =>
 test("kontroll: a minta mindkét jelet megtalálja, a bináris fájlt kihagyja", () => {
     /* Ugyanaz a git grep, csak --no-index módban, egy ideiglenes könyvtáron. Ha a jelek
        illesztése elromlana (kódolás, escape), a fenti teszt szintén vakon volna zöld. */
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "long-dashes-"));
-    try {
-        fs.writeFileSync(path.join(dir, "em.txt"), "a \u2014 b\n");
-        fs.writeFileSync(path.join(dir, "en.txt"), "1\u20132\n");
-        fs.writeFileSync(path.join(dir, "plain.txt"), "a - b\n");
-        fs.writeFileSync(path.join(dir, "binary.bin"), Buffer.from("\0\u2014\n"));
-        const found = gitGrep(["--no-index", "-I", "-l", "-F", ...LONG_DASH_PATTERNS], dir)
-            .trim().split("\n").sort();
-        assert.deepStrictEqual(found, ["em.txt", "en.txt"]);
-    } finally {
-        fs.rmSync(dir, {recursive: true, force: true});
-    }
+    const dir = freshDir();
+    fs.writeFileSync(path.join(dir, "em.txt"), "a \u2014 b\n");
+    fs.writeFileSync(path.join(dir, "en.txt"), "1\u20132\n");
+    fs.writeFileSync(path.join(dir, "plain.txt"), "a - b\n");
+    fs.writeFileSync(path.join(dir, "binary.bin"), Buffer.from("\0\u2014\n"));
+    const found = gitGrep(["--no-index", "-I", "-l", "-F", ...LONG_DASH_PATTERNS], dir)
+        .trim().split("\n").sort();
+    assert.deepStrictEqual(found, ["em.txt", "en.txt"]);
 });

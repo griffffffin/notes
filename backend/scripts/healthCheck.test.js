@@ -15,16 +15,18 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const {spawnSync} = require("node:child_process");
+const {fileTempDirs} = require("../src/test/tempDirs");
 
 const SCRIPT = path.join(__dirname, "../../deploy/health-check.sh");
 const UPTIME = 100000;            // az álca-gép üzemideje (s) - bármilyen vizsgált kornál nagyobb
 const STABLE_AFTER = 3600;        // a szkript STABLE_AFTER-je (a "stabil" esetek széle)
 
+const freshDir = fileTempDirs("health-check-");
+
 function environment() {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "health-check-"));
+    const dir = freshDir();
     const bin = path.join(dir, "bin");
     const state = path.join(dir, "state");
     fs.mkdirSync(bin);

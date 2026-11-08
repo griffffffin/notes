@@ -8,25 +8,26 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const {spawnSync} = require("node:child_process");
+const {fileTempDirs} = require("../src/test/tempDirs");
 
 const MAIL_LIB = path.join(__dirname, "../../deploy/mail-lib.sh");
+const freshDir = fileTempDirs("mail-lib-");
 
 /* Egy bash-futás: betölti a mail-lib-et, lefuttatja a `script`-et, és visszaadja a kimenetet. A
-   környezetből csak a PATH és a HOME jön át (meg amit a teszt kér), hogy a gép saját változói ne
-   szóljanak bele. */
+   környezetből csak a PATH jön át, a HOME egy friss, üres könyvtár (meg amit a teszt kér), hogy a
+   gép saját változói és fájljai ne szóljanak bele. */
 function bash(script, env = {}) {
     const result = spawnSync("bash", ["-c", `. "$MAIL_LIB"\n${script}`], {
         encoding: "utf8",
-        env: {PATH: process.env.PATH, HOME: os.tmpdir(), MAIL_LIB, ...env},
+        env: {PATH: process.env.PATH, HOME: freshDir(), MAIL_LIB, ...env},
     });
     return {status: result.status, stdout: result.stdout, stderr: result.stderr};
 }
 
 function configFile(content) {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mail-lib-"));
+    const dir = freshDir();
     const file = path.join(dir, "smtp");
     fs.writeFileSync(file, content);
     return {dir, file};
@@ -52,7 +53,7 @@ test("az értékeket SZÓ SZERINT veszi át: idézőjel, $, szóköz és \\ is a
 });
 
 test("a fájl tartalmát NEM futtatja: se parancs-behelyettesítés, se önálló parancssor", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mail-lib-"));
+    const dir = freshDir();
     const file = path.join(dir, "smtp");
     fs.writeFileSync(file, [
         `SMTP_SERVER=$(touch "${dir}/executed-substitution")`,

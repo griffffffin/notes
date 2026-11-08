@@ -11,11 +11,11 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const express = require("express");
 const request = require("supertest");
 const {sessionCookieFor} = require("../src/test/authStub");
+const {fileTempDirs} = require("../src/test/tempDirs");
 
 process.env.JWT_SECRET = "teszt-titok-csak-a-teszthez";
 
@@ -80,7 +80,7 @@ function sectionModel(exportName, items) {
 
 const {runExport, LAST_SUCCESS_FILE} = require("./daily-export");
 
-const freshDir = () => fs.mkdtempSync(path.join(os.tmpdir(), "daily-export-"));
+const freshDir = fileTempDirs("daily-export-");
 const jsonFiles = (directory) => fs.readdirSync(directory).filter((name) => name.endsWith(".json")).sort();
 
 /* Minden teszt tiszta lappal: két felhasználó, két szekció, egy-egy elemmel. A
