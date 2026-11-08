@@ -76,7 +76,7 @@ MAIL_LIB="$(dirname "$(readlink -f "$0")")/mail-lib.sh"
 if [ -r "$MAIL_LIB" ]; then
     # shellcheck disable=SC1090
     . "$MAIL_LIB"
-    # A levelezési adatokat a systemd adja (ImportCredential=notes-mail), és ADATKÉNT töltjük be,
+    # A levelezési adatokat a systemd adja (ImportCredential=smtp), és ADATKÉNT töltjük be,
     # nem kódként (l. mail-lib.sh). Ha hiányoznak, a levélküldésen kívül minden ugyanúgy megy.
     load_mail_config || true
 else

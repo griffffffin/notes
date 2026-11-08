@@ -18,12 +18,17 @@ type log >/dev/null 2>&1 || log() { echo "$@"; }
 
 # A LEVELEZÉSI ADATOK - ADATKÉNT betöltve, SOHA nem kódként.
 #
-# HONNAN. A systemd adja át: a unitban `ImportCredential=notes-mail`, a forrást
+# HONNAN. A systemd adja át: a unitban `ImportCredential=smtp`, a forrást
 # csak a root olvashatja (root:root 600, a könyvtára root 700). A szolgáltatás csak a saját,
 # írásvédett másolatát látja a $CREDENTIALS_DIRECTORY-ban. Ha a forrás hiányzik, a szolgáltatás
 # ettől még elindul, csak levelet nem küld (MÉRVE: az ImportCredential= a hiányzót
 # kihagyja, a LoadCredential= viszont a unitot is elbuktatná - az életjelnek levél nélkül is
 # dolgoznia kell).
+#
+# EGY FORRÁS MINDEN RIASZTÁSHOZ (2026-11-05, a user döntése: minden riasztás ugyanarról a feladóról
+# jön). A neve a tartalmát mondja (`smtp`), és EGY fájl: ha több másolata élne, egy jelszócsere után
+# a másolatok NÉMÁN elcsúsznának (CLAUDE.md, „kézzel szinkronizált másolat"). A titkot ettől még
+# csak az a szolgáltatás kapja meg, amelyiknek a unitja kéri.
 #
 # MIÉRT NEM `. fájl`. Régen a szkriptek a beállítást BETÖLTÖTTÉK (`set -a; . health.env`), vagyis
 # shell-kódként végrehajtották - a fájl pedig (egy szimlink végén) az `ubuntu` felhasználóé volt.
@@ -34,10 +39,10 @@ type log >/dev/null 2>&1 || log() { echo "$@"; }
 # nem exportáljuk: a gyermekfolyamatok nem öröklik a jelszót (a curl az argumentumában kapja).
 MAIL_CONFIG_KEYS="SMTP_SERVER SMTP_PORT SENDER_EMAIL SENDER_PASSWORD RECIPIENT_EMAIL"
 
-load_mail_config() {  # load_mail_config [fájl] - alapból a systemd-től kapott notes-mail
+load_mail_config() {  # load_mail_config [fájl] - alapból a systemd-től kapott smtp
     local file="${1:-}" line key allowed
     if [ -z "$file" ] && [ -n "${CREDENTIALS_DIRECTORY:-}" ]; then
-        file="$CREDENTIALS_DIRECTORY/notes-mail"
+        file="$CREDENTIALS_DIRECTORY/smtp"
     fi
     # Csendben: a hiányt a send_mail mondja ki, amikor tényleg küldeni kellene (az életjel
     # percenként fut - itt minden futás egy naplósort írna).
@@ -62,7 +67,7 @@ send_mail() {
 
     if [ -z "${SMTP_SERVER:-}" ] || [ -z "${SENDER_EMAIL:-}" ] || \
        [ -z "${SENDER_PASSWORD:-}" ] || [ -z "${RECIPIENT_EMAIL:-}" ]; then
-        log "Nem tudok levelet küldeni: hiányoznak az SMTP-adatok (a unit ImportCredential=notes-mail sora adja)."
+        log "Nem tudok levelet küldeni: hiányoznak az SMTP-adatok (a unit ImportCredential=smtp sora adja)."
         return 1
     fi
 

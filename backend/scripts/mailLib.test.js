@@ -27,7 +27,7 @@ function bash(script, env = {}) {
 
 function configFile(content) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mail-lib-"));
-    const file = path.join(dir, "notes-mail");
+    const file = path.join(dir, "smtp");
     fs.writeFileSync(file, content);
     return {dir, file};
 }
@@ -53,7 +53,7 @@ test("az értékeket SZÓ SZERINT veszi át: idézőjel, $, szóköz és \\ is a
 
 test("a fájl tartalmát NEM futtatja: se parancs-behelyettesítés, se önálló parancssor", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mail-lib-"));
-    const file = path.join(dir, "notes-mail");
+    const file = path.join(dir, "smtp");
     fs.writeFileSync(file, [
         `SMTP_SERVER=$(touch "${dir}/executed-substitution")`,
         `touch "${dir}/executed-line"`,
@@ -91,7 +91,7 @@ test("nem exportál: a gyermekfolyamat nem látja a jelszót", () => {
     assert.match(stdout, /gyermek=\[NINCS\]/);
 });
 
-test("alapból a systemd-től kapott notes-mail-t olvassa ($CREDENTIALS_DIRECTORY)", () => {
+test("alapból a systemd-től kapott smtp-t olvassa ($CREDENTIALS_DIRECTORY)", () => {
     const {dir} = configFile("SMTP_SERVER=a-systemdtol\n");
     const {stdout} = bash(`load_mail_config; echo "rc=$?"; ${PRINT}`, {CREDENTIALS_DIRECTORY: dir});
     assert.match(stdout, /rc=0/);
@@ -116,6 +116,6 @@ test("CRLF sorvég, megjegyzés, üres sor és egyenlőségjel nélküli sor: az
 test("a send_mail hiányzó adatnál nem küld, és megmondja, honnan jönne az adat", () => {
     const {status, stdout} = bash(`send_mail targy torzs; echo "rc=$?"`);
     assert.strictEqual(status, 0);
-    assert.match(stdout, /hiányoznak az SMTP-adatok.*ImportCredential=notes-mail/);
+    assert.match(stdout, /hiányoznak az SMTP-adatok.*ImportCredential=smtp/);
     assert.match(stdout, /rc=1/);
 });

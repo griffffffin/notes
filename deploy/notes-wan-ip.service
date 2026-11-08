@@ -25,7 +25,7 @@ DynamicUser=yes
 # (root:root 600). Az ImportCredential= a hiányzó forrást kihagyja, a unit ettől még elindul
 # (MÉRVE) - a LoadCredential= ilyenkor a unitot is elbuktatná, és a hiányzó levelezés miatt a
 # szolgáltatás fő dolga is elmaradna.
-ImportCredential=notes-mail
+ImportCredential=smtp
 
 # Az állapotfájl helyét a systemd adja és hozza is létre a megfelelő
 # tulajdonossal (/var/lib/private/notes-wan-ip), és a szkript a $STATE_DIRECTORY-ból

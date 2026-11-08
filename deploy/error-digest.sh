@@ -27,7 +27,7 @@ NODE="/usr/bin/node"
 DIGEST_JS="/opt/notes/backend/scripts/errorDigest.js"
 
 # A KÖZÖS levélküldő a szkript mellett (root tulajdonban), a levelezési adatok a systemd-től
-# (ImportCredential=notes-mail), ADATKÉNT betöltve - l. mail-lib.sh.
+# (ImportCredential=smtp), ADATKÉNT betöltve - l. mail-lib.sh.
 DIR="$(dirname "$(readlink -f "$0")")"
 MAIL_LIB="$DIR/mail-lib.sh"
 if [ -r "$MAIL_LIB" ]; then

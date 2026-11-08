@@ -373,9 +373,10 @@ elmaradt átvezetés.
     valódi csomagot árnyékolhatná (a munkakönyvtár a Python útvonalának elején áll). Őre:
     `backend/scripts/deployPrivileges.test.js` (a deploy/ unitjai).
   - **A titok adat, nem kód.** A systemd-től jön (`ImportCredential=`, root 600-as
-    forrásból), és a szolgáltatás csak a saját titkát kapja; SOHA `. fájl`-lal (az végrehajtás), és
-    nem exportált környezeti változóként (azt minden gyermekfolyamat örökli). Betöltő:
-    `deploy/mail-lib.sh`.
+    forrásból), és a szolgáltatás csak azt a titkot kapja, amit a unitja kér; SOHA `. fájl`-lal (az
+    végrehajtás), és nem exportált környezeti változóként (azt minden gyermekfolyamat örökli). Betöltő:
+    `deploy/mail-lib.sh`. A levelezési titok egyetlen fájl (`smtp`; a user döntése: minden riasztás
+    ugyanarról a feladóról jön), nem több másolat, hogy egy jelszócsere ne csússzon el.
   - **Elszigetelés és felület.** Minden unit systemd-elszigetelést kap (`ProtectSystem=strict`,
     `NoNewPrivileges=` stb. - az indoklás a `notes.service`-ben). A hálózaton figyelő szolgáltatás
     csak arra a címre figyel, ahonnan tényleg használjuk; ami nem kell, az nem fut.

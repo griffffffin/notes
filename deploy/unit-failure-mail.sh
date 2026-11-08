@@ -114,7 +114,7 @@ A javítás után indítsd újra:
 fi
 
 # A közös levélküldő a szkript mellett (/usr/local/sbin, root tulajdonban), a levelezési adatok a
-# systemd-től (ImportCredential=notes-mail), ADATKÉNT betöltve - l. mail-lib.sh.
+# systemd-től (ImportCredential=smtp), ADATKÉNT betöltve - l. mail-lib.sh.
 MAIL_LIB="$(dirname "$(readlink -f "$0")")/mail-lib.sh"
 if [ ! -r "$MAIL_LIB" ]; then
     log "Nincs mail-lib.sh ($MAIL_LIB) - a hibalevél nem ment el ($UNIT)."

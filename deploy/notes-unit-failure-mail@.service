@@ -23,7 +23,7 @@ TimeoutStartSec=2min
 # A levelezési adatok a systemd-től, ADATKÉNT (l. mail-lib.sh). Az ImportCredential= a hiányzó
 # forrást kihagyja (MÉRVE): akkor a levél nem megy el, és a kezelő hibával lép ki, így a unitja
 # bukottként látszik.
-ImportCredential=notes-mail
+ImportCredential=smtp
 
 # NEM ROOTKÉNT fut, és nem is kell neki: egy levelet küld, ehhez a hálózat és a saját titka elég. A
 # DynamicUser= egy ideiglenes felhasználót ad, ami csak erre a futásra létezik, és semmilyen fájlnak

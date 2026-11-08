@@ -30,4 +30,4 @@ ExecStart=/usr/local/sbin/notes-health-check.sh
 # (root:root 600). Az ImportCredential= a hiányzó forrást kihagyja, a unit ettől még elindul
 # (MÉRVE) - a LoadCredential= ilyenkor a unitot is elbuktatná, és a hiányzó levelezés miatt a
 # szolgáltatás fő dolga is elmaradna.
-ImportCredential=notes-mail
+ImportCredential=smtp

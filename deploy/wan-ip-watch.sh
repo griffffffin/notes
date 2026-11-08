@@ -26,7 +26,7 @@ RESOLVER="resolver1.opendns.com"
 log() { echo "$@"; }
 
 # A levélküldő a KÖZÖS mail-lib.sh (a szkript mellett: telepítve a /usr/local/sbin-ben, a repóban
-# a deploy/-ban), a levelezési adatok a systemd-től jönnek (ImportCredential=notes-mail), ADATKÉNT
+# a deploy/-ban), a levelezési adatok a systemd-től jönnek (ImportCredential=smtp), ADATKÉNT
 # betöltve - l. mail-lib.sh. (Régen itt a send_mail egy SZÁNDÉKOS másolata állt, saját
 # env-betöltéssel; a közös lib óta ez egy második példány volt, ami némán elcsúszhatott volna -
 # 2026-11-05-én megszűnt.)

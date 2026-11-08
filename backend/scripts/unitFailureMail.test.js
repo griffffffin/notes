@@ -170,12 +170,12 @@ test("a hibalevél-küldő unit: a telepített szkriptet futtatja, nem rootként
     const service = unitFile("notes-unit-failure-mail@.service").Service;
     assert.deepStrictEqual(service.ExecStart, ["/usr/local/sbin/notes-unit-failure-mail.sh %i"]);
     assert.deepStrictEqual(service.DynamicUser, ["yes"]);
-    assert.deepStrictEqual(service.ImportCredential, ["notes-mail"]);
+    assert.deepStrictEqual(service.ImportCredential, ["smtp"]);
     assert.strictEqual(service.User, undefined);
 });
 
 test("minden levélküldő unit a systemd-től kapja a levelezési adatokat", () => {
     for (const name of ["notes-health.service", "notes-error-digest.service", "notes-wan-ip.service"]) {
-        assert.deepStrictEqual(unitFile(name).Service.ImportCredential, ["notes-mail"], name);
+        assert.deepStrictEqual(unitFile(name).Service.ImportCredential, ["smtp"], name);
     }
 });
