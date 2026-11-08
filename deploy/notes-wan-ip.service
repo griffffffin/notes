@@ -1,18 +1,25 @@
-# Telepítés: sudo cp deploy/notes-wan-ip.{service,timer} /etc/systemd/system/ &&
-#            sudo systemctl daemon-reload && sudo systemctl enable --now notes-wan-ip.timer
+# Telepítés (a szkript a repón KÍVÜLRŐL fut, root tulajdonban - l. lent az ExecStart-nál):
+#   sudo install -o root -g root -m 755 deploy/wan-ip-watch.sh /usr/local/sbin/notes-wan-ip-watch.sh
+#   sudo cp deploy/notes-wan-ip.{service,timer} /etc/systemd/system/ &&
+#   sudo systemctl daemon-reload && sudo systemctl enable --now notes-wan-ip.timer
 [Unit]
 Description=Notes public IP watch (notifies when the WAN address changes)
 
 [Service]
 Type=oneshot
-ExecStart=/opt/notes/deploy/wan-ip-watch.sh
+# A SZKRIPT A REPÓN KÍVÜLRŐL FUT, root tulajdonban (2026-11-05), mint a többi nem-app felhasználóval
+# futó Notes-szkript: amit egy szolgáltatás futtat, azt csak olyan írhatja, akinek a szolgáltatás
+# jogai már amúgy is megvannak (CLAUDE.md, „A legkisebb jog a gépen"). A repó az `ubuntu`-é - ha
+# innen futna, az `ubuntu` a levelezési titkot is megkapná rajta keresztül. A mail-lib.sh-t a szkript
+# a saját mappájából tölti be, tehát a /usr/local/sbin-beli, szintén root-tulajdonú példányt.
+ExecStart=/usr/local/sbin/notes-wan-ip-watch.sh
 
-# NEM rootként fut, és nem is kell neki: egy DNS-lekérdezést végez, és egy
-# levelet küld. Így a szkript a repóban maradhat, ubuntu-tulajdonban - az a
-# szabály, hogy root-ként futó szkriptet nem-root nem írhat, itt nem sérül,
-# mert ez nem fut rootként.
-User=ubuntu
-Group=ubuntu
+# IDEIGLENES FELHASZNÁLÓ (2026-11-05; előtte `ubuntu`). A szolgáltatás egy DNS-lekérdezést végez,
+# egyetlen apró állapotfájlt őriz és levelet küld - az admin-fióknak (az általa elérhető kód és
+# titkok, sudo-csoport) itt semmi keresnivalója. A DynamicUser= csak a futás idejére hoz létre
+# felhasználót; az állapot-könyvtárát a systemd a /var/lib/private alá teszi, és a meglévőt
+# az első induláskor oda költözteti.
+DynamicUser=yes
 
 # A levelezési adatok a systemd-től, ADATKÉNT (l. mail-lib.sh): a forrást csak a root olvashatja
 # (root:root 600). Az ImportCredential= a hiányzó forrást kihagyja, a unit ettől még elindul
@@ -21,7 +28,7 @@ Group=ubuntu
 ImportCredential=notes-mail
 
 # Az állapotfájl helyét a systemd adja és hozza is létre a megfelelő
-# tulajdonossal (/var/lib/notes-wan-ip), és a szkript a $STATE_DIRECTORY-ból
+# tulajdonossal (/var/lib/private/notes-wan-ip), és a szkript a $STATE_DIRECTORY-ból
 # olvassa ki. Kézzel felvett ReadWritePaths= helyett ez azért jobb, mert az egy
 # NEM LÉTEZŐ könyvtárra hivatkozva a unit indulását akasztja meg
 # (226/NAMESPACE) - pontosan ez történt az első próbán.
@@ -32,7 +39,7 @@ NoNewPrivileges=yes
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectSystem=strict
-ProtectHome=read-only
+ProtectHome=yes
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes

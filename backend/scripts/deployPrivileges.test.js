@@ -60,7 +60,7 @@ test("a nem-app felhasználóként futó unitok csak root-tulajdonú rendszerhel
     }
     /* Pozitív kontroll: ha a felhasználó-felismerés elromlana, minden unit „repó-felhasználós" lenne, és
        a teszt üresen zöldellne. Ezeket a unitokat biztosan meg kellett vizsgálni. */
-    for (const name of ["notes-health.service", "notes-error-digest.service", "notes-backup.service", "notes-unit-failure-mail@.service"]) {
+    for (const name of ["notes-health.service", "notes-error-digest.service", "notes-backup.service", "notes-unit-failure-mail@.service", "notes-wan-ip.service"]) {
         assert.ok(examined.includes(name), `${name} kimaradt a vizsgálatból`);
     }
 });
@@ -69,7 +69,7 @@ test("a felhasználó-felismerés: a repóból futó unitok tényleg az app vagy
     const byName = Object.fromEntries(services.map(({name, user}) => [name, user]));
     assert.strictEqual(byName["notes.service"], "notes");
     assert.strictEqual(byName["notes-export.service"], "notes");
-    assert.strictEqual(byName["notes-wan-ip.service"], "ubuntu");
+    assert.strictEqual(byName["notes-wan-ip.service"], "dinamikus");
     assert.strictEqual(byName["notes-backup.service"], "postgres");
     assert.strictEqual(byName["notes-health.service"], "root");
     assert.strictEqual(byName["notes-unit-failure-mail@.service"], "dinamikus");

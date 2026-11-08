@@ -19,16 +19,17 @@
 # kitettségű módja annak, hogy egy gép megtudja a saját publikus címét.
 set -u
 
-# A systemd StateDirectory=-ből jön (/var/lib/notes-wan-ip); kézi futtatásnál a home.
+# A systemd StateDirectory=-ből jön (/var/lib/private/notes-wan-ip); kézi futtatásnál a home.
 STATE_FILE="${WAN_IP_STATE:-${STATE_DIRECTORY:-$HOME/.local/state}/wan-ip}"
 RESOLVER="resolver1.opendns.com"
 
 log() { echo "$@"; }
 
-# A levélküldő a KÖZÖS mail-lib.sh (a szkript mellett, a deploy/-ban), a levelezési adatok a
-# systemd-től jönnek (ImportCredential=notes-mail), ADATKÉNT betöltve - l. mail-lib.sh. (Régen itt
-# a send_mail egy SZÁNDÉKOS másolata állt, saját env-betöltéssel; a közös lib óta ez egy második
-# példány volt, ami némán elcsúszhatott volna - 2026-11-05-én megszűnt.)
+# A levélküldő a KÖZÖS mail-lib.sh (a szkript mellett: telepítve a /usr/local/sbin-ben, a repóban
+# a deploy/-ban), a levelezési adatok a systemd-től jönnek (ImportCredential=notes-mail), ADATKÉNT
+# betöltve - l. mail-lib.sh. (Régen itt a send_mail egy SZÁNDÉKOS másolata állt, saját
+# env-betöltéssel; a közös lib óta ez egy második példány volt, ami némán elcsúszhatott volna -
+# 2026-11-05-én megszűnt.)
 MAIL_LIB="$(dirname "$(readlink -f "$0")")/mail-lib.sh"
 if [ -r "$MAIL_LIB" ]; then
     # shellcheck disable=SC1090
