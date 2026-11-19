@@ -580,11 +580,9 @@ mentés visszafejtéséhez a jelszó kell — összhangban a „jelszó az egyet
 
 ## 8. A piszkozat-titkosítás beolvad
 
-A mai `draftKey` (szerver-adta véletlen, nyíltan a DB-ben — a „0. tétel", a legmélyebb
-rés) **megszűnik**: a piszkozat-kulcs az MK-ból származik (HKDF-fel egy al-kulcs). Ezzel a
-nyílt-kulcs-rés gyökeresen megoldódik, nem foltként. A `draftCrypto.ts` AES-GCM-je marad,
-csak a kulcs forrása változik. → A külön `draftKey` boríték-titkosítás (0a) tárgytalanná
-válik, nem kell megcsinálni.
+A piszkozat-kulcs az E2EE-vel az MK-ból származik (HKDF-fel egy al-kulcs), nem a szerver
+adja, így a szerver nem ismeri. A `draftCrypto.ts` AES-GCM-je marad, csak a kulcs forrása
+változik.
 
 ## 9. Fázisok és sorrend
 

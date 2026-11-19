@@ -23,8 +23,6 @@ elmaradt átvezetés.
 
 ## Régi projekt (referencia, portoláshoz)
 
-- Backend: https://github.com/griffffffin/to-do-backend
-- Frontend: https://github.com/griffffffin/to-do-frontend
 - Ismert gyengeség a régiben, amit itt javítani kell: user-azonosítás kliens-oldali
   cookie-ból megy, nincs szerveroldali session-ellenőrzés (JWT/signed session kell
   helyette).
