@@ -17,7 +17,7 @@ import {expectPrivateForm} from "../../test/privateFields";
 /* A MESTERKULCS-SESSION KIVÁLTVA: a valódi `unlock` Argon2id-t futtat (MÉRVE ~1,2 s), ami
    ezt a felület-tesztet lassúvá és a kriptóhoz kötötté tenné. Az `importOriginal` spread a
    modul valódi alakját tartja meg (a fordító ezt a `vi.mock(import(...))` alakban számon is
-   kéri), csak az `unlock`-ot cseréli kémre - l. vi-mock memória. */
+   kéri), csak az `unlock`-ot cseréli kémre. */
 vi.mock(import("../../masterKeySession"), async (importOriginal) => ({
     ...(await importOriginal()),
     unlock: vi.fn(async () => {}),

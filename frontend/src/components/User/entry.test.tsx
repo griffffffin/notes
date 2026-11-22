@@ -40,7 +40,8 @@ vi.mock(import("axios"));
    ~1,2 s), ami ezt a form-tesztet lassúvá és a kriptóhoz kötötté tenné - azt a
    masterKeySession.test.ts fedi. Itt a form VISELKEDÉSE a tét (enroll a POST előtt,
    unlock a beléptetés előtt), ezért a kulcs-műveletek azonnaliak. A `vi.hoisted` kell,
-   mert a mock-gyár a fájl tetejére emelődik, a fixtúra elé (l. vi-mock memória). */
+   mert a Vitest a mock-gyárat a fájl tetejére emeli, a fixtúra elé: a gyár csak a vele
+   együtt felemelt értéket éri el. */
 const {FAKE_ENROLLMENT} = vi.hoisted(() => ({
     FAKE_ENROLLMENT: {
         wrappedMk: "e2ee1.aaaa.bbbb",

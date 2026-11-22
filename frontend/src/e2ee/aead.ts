@@ -10,7 +10,7 @@
    ellenséges szerver ne cserélhessen ki két elemet swap-támadással. (2) Más a
    formátum-jelölő ("e2ee1" vs "aesgcm1"), mert a két adathalmaz külön migrál. A két
    modul szándékosan nem hivatkozik egymásra; a base64-segédek duplikációja tudatos
-   (2. előfordulás), a kiszervezés a 3.-nál esedékes (l. abstraction-schedule memória).
+   (2. előfordulás); közös modulba a harmadik előfordulásnál kerül.
 
    AZ AAD NEM MEGY A BORÍTÉKBA. A hitelesített, de nem titkosított adatot (AAD) a hívó
    a visszafejtésnél ÚJRAÉPÍTI a kontextusból (a tárolt _id/section/user mezőkből) - ha
