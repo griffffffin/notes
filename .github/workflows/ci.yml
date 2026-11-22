@@ -32,7 +32,7 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      # AZ AKCIÓK actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0MMIT-SHA-RA RÖGZÍTVE (2026-11-05), nem címkére (`@v5`). A címke áthelyezhető: aki
+      # AZ AKCIÓK COMMIT-SHA-RA RÖGZÍTVE (2026-11-05), nem címkére (`@v5`). A címke áthelyezhető: aki
       # egy akció tárolóját megszerzi, a `v5`-öt egy rosszindulatú commitra állíthatja, és a következő
       # futás azt hajtaná végre - a CI a kódunkat és a függőségeinket kezeli. A SHA változtathatatlan.
       # A megjegyzés mondja meg, melyik kiadás; frissítéskor a kettőt EGYÜTT kell átírni.
