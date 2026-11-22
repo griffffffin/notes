@@ -69,7 +69,8 @@ const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 /* A fejlécet a böngésző írja, de a VIZSGÁLAT a mienk: kimondjuk, mely értékek
    számítanak elfogadhatónak. A `same-site` SZÁNDÉKOSAN nincs köztük - nálunk
    nincs aldomain, tehát ami "azonos site, de nem azonos origin", az nálunk csak
-   valami váratlan lehet. */
+   valami váratlan lehet. Egyetlen kivétel van, és az NÉV SZERINT szól: a
+   kifejezetten engedélyezett (fejlesztői) origin, l. lent. */
 const ACCEPTED_FETCH_SITES = new Set(["same-origin", "none"]);
 
 /* A KANONIKUS ORIGIN a `APP_ORIGIN` env-ből jön (pl. "https://notes.pelda.hu"). Ha
@@ -91,10 +92,21 @@ module.exports = (allowedOrigins = [], canonicalOrigin = process.env.APP_ORIGIN)
         // Jel nélkül nem tudjuk eldönteni, honnan jött - tehát nem engedjük.
         if (!fetchSite && !origin) return refuse();
 
+        /* AZ ENGEDÉLYEZETT ORIGIN (CORS_ORIGINS: a fejlesztői Vite dev szerver) a
+           fetch-site szabály ELŐTT dől el. A dev szerver ugyanazon a hoston, MÁSIK
+           porton fut, a site fogalma pedig a portot nem nézi, ezért a böngésző hozzá
+           `Sec-Fetch-Site: same-site`-ot küld - a szigorú szabály minden kérését
+           elutasítaná. MÉRVE (2026-11-19, headless Chromium): amíg a sorrend fordított
+           volt, a regisztrációs lap `POST /me`-je 403-at kapott, és az űrlap meg sem
+           jelent; a teszt ezt nem látta, mert a dev-origint `Sec-Fetch-Site` nélkül
+           küldte, ahogy böngésző soha. A kivétel nem gyengíti a védelmet: az Origin-t
+           is a böngésző írja, egy idegen oldal a SAJÁT originjét küldi, nem a listán
+           állót. Netre menet a lista ürítendő (l. app.js), és akkor ez az ág nem is él. */
+        if (origin && allowedOrigins.includes(origin)) return next();
+
         if (fetchSite && !ACCEPTED_FETCH_SITES.has(fetchSite)) return refuse();
         const own = canonicalOrigin || ownOrigin(request);
-        if (origin && origin !== own && !allowedOrigins.includes(origin))
-            return refuse();
+        if (origin && origin !== own) return refuse();
 
         return next();
     };

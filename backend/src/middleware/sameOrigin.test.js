@@ -52,12 +52,30 @@ test("IDEGEN origin-ről indult POST-ot elutasít (403)", async () => {
     assert.strictEqual(response.status, 403);
 });
 
-test("az ENGEDÉLYEZETT (fejlesztői) origin átmegy", async () => {
-    /* A Vite dev szervere másik porton fut, tehát másik origin. Enélkül a
-       fejlesztés némán elhalna: minden kérés 403 lenne. */
-    const response = await request(app).post("/").set("Origin", DEV_ORIGIN).send({});
+test("az ENGEDÉLYEZETT (fejlesztői) origin átmegy - a böngésző valódi fejléceivel is", async () => {
+    /* A Vite dev szervere ugyanazon a hoston, másik porton fut: másik origin, de
+       ugyanaz a site, ezért a böngésző az Origin mellé `Sec-Fetch-Site: same-site`-ot
+       küld (MÉRVE, headless Chromium, 2026-11-19). Enélkül a fejlesztés némán elhalna:
+       minden kérés 403 lenne - és pont ez történt, amíg ez a teszt a fejléc-párnak
+       csak a felét (az Origin-t) küldte. A fejléc nélküli eset is marad: egy régebbi
+       kliens csak Origin-t küld. */
+    for (const fetchSite of ["same-site", null]) {
+        let call = request(app).post("/").set("Origin", DEV_ORIGIN);
+        if (fetchSite) call = call.set("Sec-Fetch-Site", fetchSite);
+        const response = await call.send({});
+        assert.strictEqual(response.status, 200, `Sec-Fetch-Site: ${fetchSite ?? "(nincs)"}`);
+    }
+});
 
-    assert.strictEqual(response.status, 200);
+test("a same-site egy NEM engedélyezett originről továbbra is 403", async () => {
+    /* A dev-origin kivétele NÉV SZERINTI: egy ugyanazon a hoston, másik porton futó,
+       a listán nem szereplő alkalmazás (ugyanaz a site) nem jut át rajta. */
+    const response = await request(app).post("/")
+        .set("Origin", "http://192.0.2.10:8080")
+        .set("Sec-Fetch-Site", "same-site")
+        .send({});
+
+    assert.strictEqual(response.status, 403);
 });
 
 test("a Sec-Fetch-Site: cross-site POST-ot elutasít, akkor is, ha nincs Origin", async () => {
