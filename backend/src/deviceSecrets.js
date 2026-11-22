@@ -21,11 +21,10 @@
        napi söprés törli - különben a lejárt titok az adatbázisban (és minden későbbi mentésben) ott
        maradna.
 
-   ELTÉRÉS a draftKey.js-től (a testvére: ugyanígy lustán születő, véletlen, fiókon tárolt titok):
-     (1) BORSOZVA tárolódik (e2ee/pepper.js), mint a wrappedMk - egy `.env` nélkül kiszivárgott dump ne
-         adja ki;
-     (2) LEJÁR, és lejárat után ÚJ születik a helyére - a draftKey örök;
-     (3) fiókonként TÖBB van belőle, PLAFONNAL. A plafon döntése a teljes térképet olvassa, és csak utána
+   ELTÉRÉS a draftKey.js-től (a testvére: ugyanígy lustán születő, véletlen, fiókon, borsozva tárolt
+   titok):
+     (1) LEJÁR, és lejárat után ÚJ születik a helyére - a draftKey örök;
+     (2) fiókonként TÖBB van belőle, PLAFONNAL. A plafon döntése a teljes térképet olvassa, és csak utána
          ír, ezért a hívás a felhasználónkénti zár alatt fut (routes.js serializePerUser); a draftKey-nek
          egyetlen feltételes írás elég. */
 const {randomBytes} = require("node:crypto");

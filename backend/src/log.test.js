@@ -138,6 +138,18 @@ test("a piszkozat-kulcs alakja eltűnik", () => {
     assert.match(lines[0], /nem menthető: \[REDACTED\]/);
 });
 
+test("a borsozott boríték (a tárolt piszkozat-kulcs, eszköz-titok, mesterkulcs) egészben eltűnik", () => {
+    /* VALÓDI alak, a valódi borsozóval gyártva: a redaktor a formára illeszt, a fixtúra tehát ne
+       kézzel írt utánzat legyen (l. a fenti kontrollt). A teszt saját, kitalált borssal fut. */
+    process.env.E2EE_PEPPER = Buffer.alloc(32, 1).toString("base64");
+    const sealed = require("./e2ee/pepper").sealWithPepper(DRAFT_KEY);
+    const [, iv, body] = sealed.split(".");
+    const lines = captureLog(() => logError("Drafts.key", new Error(`nem nyitható: ${sealed} vége`)));
+
+    assert.ok(!lines[0].includes(iv) && !lines[0].includes(body), "a borsozott boríték (egy darabja) a naplóba került");
+    assert.match(lines[0], /nem nyitható: \[REDACTED\] vége/);
+});
+
 test("a JWT eltűnik", () => {
     const lines = captureLog(() => logError("auth", new Error(`jwt malformed: ${TOKEN}`)));
 

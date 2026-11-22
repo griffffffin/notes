@@ -25,6 +25,7 @@ const sameOrigin = require("./middleware/sameOrigin");
 const {permissionsPolicy} = require("./middleware/permissionsPolicy");
 const {flushOnShutdown} = require("./counterWatermark");
 const {scheduleDeviceSecretSweep} = require("./deviceSecrets");
+const {sealLegacyDraftKeys} = require("./draftKey");
 // A CORS beállítása - a szinkron fejlécével együtt (corsOptions.js).
 const {corsOptions} = require("./corsOptions");
 
@@ -132,6 +133,11 @@ mongoose.connect(env.DATABASE)
             onDone: (removed) => logInfo(`Eszköz-titok-söprés: ${removed} lejárt titok törölve.`),
             onError: (error) => logError("Eszköz-titok-söprés", error),
         });
+        /* A még nyíltan tárolt piszkozat-kulcsok borsozott alakra írása (l. draftKey.js). Ugyanaz a
+           naplózási elv: a sor minden induláskor megjelenik, a 0 is hír (nincs több nyílt kulcs). */
+        sealLegacyDraftKeys().then(
+            (sealed) => logInfo(`Piszkozat-kulcsok: ${sealed} nyílt kulcs borsozott alakra írva.`),
+            (error) => logError("Piszkozat-kulcsok átírása", error));
     })
     .catch((error) => logError("Adatbázis-kapcsolat", error));
 

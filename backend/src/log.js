@@ -49,6 +49,12 @@ const REDACTED = "[REDACTED]";
 const SECRET_PATTERNS = [
     // bcrypt-hash: "$2b$11$" + 53 karakter só és hash (l. password.js).
     [/\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}/g, REDACTED],
+    /* A borsozott boríték (e2ee/pepper.js): "pepper1.<IV>.<titkos rész>", base64-ben. Így áll a
+       tárban a becsomagolt mesterkulcs, az eszköz-titok és 2026-11-21 óta a piszkozat-kulcs is. A
+       bors nélkül nem nyitható, a naplóba mégsem való: aki a naplót ÉS a borsot is megszerzi, annak
+       ez maga a kulcs. A lenti, nyílt kulcsos minta erre az alakra nem illik - ezért áll ELŐTTE,
+       hogy a boríték egészben tűnjön el, ne csak egy darabja. */
+    [/\bpepper1\.[A-Za-z\d+/]+={0,2}\.[A-Za-z\d+/]+={0,2}/g, REDACTED],
     /* A piszkozat-kulcs: 32 véletlen bájt base64-ben, ami pontosan 43 karakter
        + egy "=" kitöltés (l. draftKey.js). A lezáró "="-re illesztünk, nem a
        hossz találgatására - így nem csonkol, és a véletlen egyezés esélye kicsi. */

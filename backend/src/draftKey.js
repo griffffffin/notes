@@ -29,9 +29,18 @@
    LUSTÁN SZÜLETIK, NEM A REGISZTRÁCIÓKOR. Így a MÁR LÉTEZŐ fiókok is kapnak
    kulcsot (a regisztráció-kori generálás csak az újakat érintené, a régiek
    piszkozata pedig örökre titkosítatlan maradna), és nem kell külön migrációs
-   szkript. Ára egyetlen extra írás az első kérésnél, fiókonként egyszer. */
+   szkript. Ára egyetlen extra írás az első kérésnél, fiókonként egyszer.
+
+   BORSOZVA TÁROLJUK (2026-11-21 óta), mint a becsomagolt mesterkulcsot és az eszköz-
+   titkokat (e2ee/pepper.js): a fiókon a kulcs a szerver-oldali borssal még egyszer
+   titkosítva áll. Egy kiszivárgott adatbázis vagy mentés így ÖNMAGÁBAN (a bors
+   nélkül) nem adja ki a kulcsot, tehát a kliens lemezén fekvő piszkozatot sem. A
+   hívó és a kliens továbbra is a nyílt kulcsot kapja: a bors csak a tárolt alakot
+   érinti. A korábban nyíltan tárolt kulcsok átírását a sealLegacyDraftKeys végzi
+   (az app indulásakor), és az olvasás is átírja, amit még nyíltan talál. */
 const {randomBytes} = require("node:crypto");
 const Users = require("./models/users");
+const {sealWithPepper, openWithPepper, isPeppered} = require("./e2ee/pepper");
 
 // AES-256 kulcshossz. A frontend oldali párja (draftCrypto.ts) ezt a HOSSZT
 // ellenőrzi visszafejtés előtt - a kettő egyezését a frontendContract.test.js őrzi.
@@ -71,12 +80,15 @@ const KEY_BYTES = 32;
    elgépelt vagy verzióváltáskor megszűnő opció-név viszont némán hatástalan
    lenne, és a "megvéd valamitől" hamis érzését hagyná itt. */
 async function getOrCreateDraftKey(userId) {
+    const fresh = randomBytes(KEY_BYTES).toString("base64");
     const created = await Users.findOneAndUpdate(
         {_id: userId, draftKey: null},
-        {$set: {draftKey: randomBytes(KEY_BYTES).toString("base64")}},
+        {$set: {draftKey: sealWithPepper(fresh)}},
         {new: true},
     );
-    if (created?.draftKey) return created.draftKey;
+    /* Ha a szűrő illeszkedett, a MI kulcsunk került be (borsozva) - a nyílt alakját
+       ismerjük, nem kell visszafejteni. */
+    if (created?.draftKey) return fresh;
 
     /* Ide kétféleképpen jutunk: vagy volt már kulcs (a szűrő nem illeszkedett),
        vagy egy párhuzamos kérés előbb ért ide. Mindkét esetben ugyanaz a teendő:
@@ -89,7 +101,42 @@ async function getOrCreateDraftKey(userId) {
            kulcs híján NEM ír piszkozatot (soha nem esünk vissza nyílt szövegre). */
         throw new Error(`A(z) ${userId} felhasználónak nincs piszkozat-kulcsa, és nem sikerült létrehozni.`);
     }
-    return user.draftKey;
+    return readStoredKey(userId, user.draftKey);
 }
 
-module.exports = {getOrCreateDraftKey, KEY_BYTES};
+/* A TÁROLT KULCS KIOLVASÁSA. A borsozott alakról leszedjük a borsot. Ha ez nem sikerül
+   (más bors, megbuherált érték), a hiba felszáll: a kliens 500-at kap, és kulcs híján
+   NEM ír piszkozatot - új kulcsot viszont SOHA nem generálunk a helyére, mert az a lemezen
+   fekvő piszkozatokat némán olvashatatlanná tenné.
+
+   A RÉGI, NYÍLT ALAK (2026-11-21 előtt született kulcs): visszaadjuk, mert a kliens
+   piszkozatai ezzel titkosultak, és a helyére a borsozott alakot írjuk. FELTÉTELESEN - csak
+   ha még mindig ugyanez a nyílt érték áll ott: egy párhuzamos kérés ugyanezt az átírást
+   végezheti, és a feltétel nélkül a második fölöslegesen felülírná az elsőt. */
+async function readStoredKey(userId, stored) {
+    if (isPeppered(stored)) return openWithPepper(stored);
+    await Users.updateOne({_id: userId, draftKey: stored}, {$set: {draftKey: sealWithPepper(stored)}});
+    return stored;
+}
+
+/* A RÉGI, NYÍLTAN TÁROLT KULCSOK ÁTÍRÁSA, az app indulásakor (app.js, a kapcsolat után). Az
+   olvasás is átírja, amit nyíltan talál - de csak annak a fióknak, amelyik épp kér; ez a
+   kör a többit is lezárja, hogy egyetlen fiókon se maradjon nyílt kulcs az adatbázisban (és
+   a következő mentésekben). Idempotens: a borsozott kulcshoz nem nyúl, tehát minden
+   induláskor lefuthat. Ugyanaz a feltételes írás, mint az olvasásnál. A visszatérési érték
+   az átírt kulcsok száma - a hívó ezt naplózza. */
+async function sealLegacyDraftKeys() {
+    const users = await Users.find({draftKey: {$exists: true}}, {draftKey: 1});
+    let sealed = 0;
+    for (const user of users) {
+        if (typeof user.draftKey !== "string" || isPeppered(user.draftKey)) continue;
+        const result = await Users.updateOne(
+            {_id: user._id, draftKey: user.draftKey},
+            {$set: {draftKey: sealWithPepper(user.draftKey)}},
+        );
+        sealed += result.modifiedCount;
+    }
+    return sealed;
+}
+
+module.exports = {getOrCreateDraftKey, sealLegacyDraftKeys, KEY_BYTES};
