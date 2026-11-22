@@ -26,6 +26,7 @@ const {permissionsPolicy} = require("./middleware/permissionsPolicy");
 const {flushOnShutdown} = require("./counterWatermark");
 const {scheduleDeviceSecretSweep} = require("./deviceSecrets");
 const {sealLegacyDraftKeys} = require("./draftKey");
+const {healthHandler} = require("./health");
 // A CORS beállítása - a szinkron fejlécével együtt (corsOptions.js).
 const {corsOptions} = require("./corsOptions");
 
@@ -141,28 +142,10 @@ mongoose.connect(env.DATABASE)
     })
     .catch((error) => logError("Adatbázis-kapcsolat", error));
 
-/* Életjel a monitorozásnak. SZÁNDÉKOSAN hitelesítés nélküli: épp akkor kell
-   válaszolnia, amikor baj van, és egy figyelő eszköznek nincs tokenje.
-   Cserébe semmi olyat nem árul el, amit egy kívülálló ne tudna kikövetkeztetni
-   abból, hogy az app válaszol-e. A hiba RÉSZLETE korábban benne volt a
-   válaszban (error.message) - az már a belső működésről beszélt, ezért csak a
-   naplóba megy. */
-app.get("/health", async (request, response) => {
-    try {
-        await mongoose.connection.db.admin().ping();
-        response.json({status: "ok", database: "ok"});
-    } catch (error) {
-        logError("Health: az adatbázis nem válaszol", error);
-        /* A `status` NEM maradhat "ok", ha az adatbázis nem válaszol (az
-           átvizsgálás találata, 2026-08-18): a válasz eddig egyszerre mondta a
-           503-at és azt, hogy minden rendben. A mi figyelőnk a HTTP-kódot nézi
-           (deploy/health-check.sh, `%{http_code}`), tehát a hiba ma nem sülne el
-           - de egy jövőbeli eszköz (vagy egy ember) a törzset olvasva pont az
-           ellenkezőjét hinné a valóságnak. Az app maga válaszol, az adatbázisa
-           viszont nem: ez a "degraded". */
-        response.status(503).json({status: "degraded", database: "unreachable"});
-    }
-});
+/* Életjel a monitorozásnak, SZÁNDÉKOSAN hitelesítés nélkül, ezért a route-ok (és az auth) ELŐTT:
+   épp akkor kell válaszolnia, amikor baj van. A kezelő és az indoklás: health.js. A kapcsolatot
+   paraméterként kapja - itt a valódit, a tesztben egy álkapcsolatot. */
+app.get("/health", healthHandler(mongoose.connection));
 
 /* SPA-fallback: minden GET kérésre az index.html megy vissza (a valódi
    fájlokat feljebb az express.static már kiszolgálta) - az útvonalat
