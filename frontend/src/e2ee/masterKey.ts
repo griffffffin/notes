@@ -20,6 +20,7 @@
 
 import {argon2id} from "hash-wasm";
 import {seal, open} from "./aead";
+import {normalizePassword} from "../passwordRule";
 
 // AES-256: az MK és a KEK is pontosan 32 bájt.
 const KEY_BYTES = 32;
@@ -67,7 +68,10 @@ export async function deriveKek(
     params: KdfParams,
 ): Promise<Uint8Array> {
     return argon2id({
-        password,
+        /* A NORMALIZÁLT alakból: a szerver ugyanezt az alakot hash-eli, és a mentés-visszafejtő is
+           ebből származtat (l. passwordRule.ts). Itt, a kulcsszármaztatás egyetlen helyén, hogy egy
+           hívó (regisztráció, belépés, zárképernyő) se felejthesse el. */
+        password: normalizePassword(password),
         salt,
         memorySize: params.memorySize,
         iterations: params.iterations,

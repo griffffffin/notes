@@ -45,6 +45,16 @@ describe("a KEK levezetése a jelszóból", () => {
         expect([...a]).not.toEqual([...b]);
     });
 
+    it("a NORMALIZÁLT jelszóból származtat: a kétféleképpen begépelt ékezet UGYANAZT a KEK-et adja", async () => {
+        /* A felbontott „e” + kombináló ékezet és az egybeírt „é” más kódpont-sor. A szerver a
+           normalizált alakot hash-eli, a mentés-visszafejtő is abból származtat (l. passwordRule.ts) -
+           ha itt a beírt alak menne a KDF-be, egy másik eszközről a mesterkulcs nem nyílna ki. */
+        const composed = await deriveKek("Tészt-jelszó 1", SALT, TEST_KDF);
+        const decomposed = await deriveKek("Tészt-jelszó 1", SALT, TEST_KDF);
+
+        expect([...decomposed]).toEqual([...composed]);
+    });
+
     it("MÁS salt MÁS KEK-et ad (azonos jelszóra is)", async () => {
         const a = await deriveKek("jelszó", new Uint8Array(16).fill(1), TEST_KDF);
         const b = await deriveKek("jelszó", new Uint8Array(16).fill(2), TEST_KDF);

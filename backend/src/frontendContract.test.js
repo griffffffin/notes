@@ -72,17 +72,33 @@ test("a token élettartama egyezik a kliens tétlenségi határával", () => {
         "Ha a kliensé a hosszabb, a felület használhatónak látszik, miközben a szerver már mindent 401-gyel dob vissza.");
 });
 
-test("a jelszó-szabály betűre azonos a két oldalon", () => {
+test("a jelszó-szabály betűre azonos a két oldalon, a jelzőivel együtt", () => {
     /* A szabály KÉT helyen kell: a backendé a valódi kapu (a kliensnek soha nem
        hiszünk), a frontendé az azonnali visszajelzés. Az elcsúszásuk viszont
-       kizárólag a felhasználót bünteti. */
-    const backend = declared("backend/src/controllers/Users/create",
-        /PASSWORD_RULE\s*=\s*\/(.+?)\/;/, "a jelszó-szabály");
-    const frontend = declared("frontend/src/components/User/entry",
-        /setIsPasswordValid\(\/(.+?)\/\.test\(/, "a jelszó-szabály");
+       kizárólag a felhasználót bünteti. A JELZŐ is a szabály része: a `u` nélkül a
+       `\p{Ll}` nem Unicode-tulajdonság volna, hanem egy „p" betű - a szabály más
+       jelszavakat engedne át. */
+    const {PASSWORD_RULE} = require("./passwordRule");
+    const frontend = fs.readFileSync(resolveSource("frontend/src/passwordRule"), "utf8")
+        .match(/PASSWORD_RULE\s*=\s*\/(.+)\/([a-z]*);/);
+    assert.ok(frontend, "Nem találom a frontend jelszó-szabályát (frontend/src/passwordRule) - ha az alakja " +
+        "változott, ezt a tesztet is vezesd át.");
 
-    assert.strictEqual(backend, frontend,
+    assert.strictEqual(`/${frontend[1]}/${frontend[2]}`, String(PASSWORD_RULE),
         "A regisztráció jelszó-szabálya eltér a két oldalon: a felület mást enged át, mint amit a szerver elfogad.");
+});
+
+test("a jelszó normalizálási alakja egyezik a két oldalon", () => {
+    /* Ha eltérne, a szerver más alakot hash-elne, mint amiből a kliens a mesterkulcsot
+       származtatja: a belépés sikerülne, a mesterkulcs mégsem nyílna ki - és a mentés-
+       visszafejtő (a backend alakjával) sem nyitná ki a mentést. */
+    const {NORMALIZATION_FORM} = require("./passwordRule");
+    const frontend = declared("frontend/src/passwordRule", /NORMALIZATION_FORM\s*=\s*"([^"]+)"/,
+        "a jelszó normalizálási alakja");
+
+    assert.strictEqual(frontend, NORMALIZATION_FORM,
+        `A kliens ${frontend}, a szerver ${NORMALIZATION_FORM} alakra normalizál - a nem-ASCII jelszavú fiók ` +
+        "mesterkulcsa nem nyílna ki.");
 });
 
 /* A HIBA-STÁTUSZKÓDOK. A belépő űrlap immár nem "minden hibára ugyanazt" írja ki,

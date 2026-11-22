@@ -5,6 +5,7 @@ const {setTokenCookie} = require("../../tokenCookie");
 // A naplózás egyetlen kapuja - a hibaobjektum titkot vihetne a naplóba (log.js).
 const {logInfo, logError} = require("../../log");
 const {projectEnrollment} = require("../../e2ee/enrollment");
+const {normalizePassword} = require("../../passwordRule");
 
 /* A hibaüzenet SZÁNDÉKOSAN ugyanaz ismeretlen névre és rossz jelszóra.
    Korábban a kettő elkülönült ("Hibas felhasznalonev." / "Hibas jelszo."), ami
@@ -80,6 +81,10 @@ function rehashIfNeeded(user, password) {
 }
 
 module.exports = router.post("/", async (request, response) => {
+    /* A jelszót a regisztrációval AZONOS alakra hozzuk (l. passwordRule.js): a tárolt hash a
+       normalizált alakból készült, tehát a másképp begépelt, de ugyanolyan ékezet is egyezzen. Az
+       álca-hash és az újra-hash-elés is ezt az alakot kapja. */
+    const password = normalizePassword(request.body.password);
     try {
         const user = await Users.findOne({name: request.body.name});
         const storedHash = user?.password ?? await dummyHashPromise;
@@ -90,13 +95,13 @@ module.exports = router.post("/", async (request, response) => {
            hasht rontott el. (Őre: loginBadHash.test.js.) */
         let isMatch;
         try {
-            isMatch = await verifyPassword(storedHash, request.body.password);
+            isMatch = await verifyPassword(storedHash, password);
         } catch (error) {
             logError("A tárolt jelszó-hash nem ellenőrizhető", error);
             isMatch = false;
         }
         if (!user || !isMatch) return response.status(BAD_LOGIN_STATUS).json(BAD_LOGIN);
-        rehashIfNeeded(user, request.body.password);
+        rehashIfNeeded(user, password);
         /* A TOKEN A SÜTIBE MEGY, A TÖRZSBE A NÉV. A törzsben visszaadott token
            azt jelentette, hogy a JavaScript megkapja - épp azt szüntetjük meg
            (l. tokenCookie.js). A név viszont kell: a felület ebből tudja, hogy

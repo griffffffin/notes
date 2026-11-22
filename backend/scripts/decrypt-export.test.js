@@ -188,6 +188,18 @@ test("decryptDocument: hiányzó ciphertext mező DOB", () => {
     assert.throws(() => decryptDocument(masterKey, "quotes", {_id: "x", order: 1}));
 });
 
+test("deriveKek: a NORMALIZÁLT jelszóból származtat - a kétféle ékezet-alak ugyanazt a kulcsot adja", async () => {
+    /* A kliens a normalizált alakból csomagolta be a mesterkulcsot (frontend/src/e2ee/masterKey.ts).
+       Ha a szkript a terminálba másképp begépelt ékezetből származtatna, a mentés nem nyílna ki. */
+    const kdf = {algorithm: "argon2id", memorySize: 256, iterations: 1, parallelism: 1};
+    const salt = Buffer.alloc(16, 7);
+    const composed = await deriveKek("Tészt-jelszó 1", salt, kdf);
+
+    assert.deepStrictEqual(Buffer.from(await deriveKek("Tészt-jelszó 1", salt, kdf)), Buffer.from(composed));
+    assert.notDeepStrictEqual(Buffer.from(await deriveKek("Tészt-jelszó 2", salt, kdf)), Buffer.from(composed),
+        "kontroll: egy tényleg más jelszó más kulcsot ad");
+});
+
 test("deriveKek: nem támogatott algoritmusra DOB", async () => {
     await assert.rejects(deriveKek("x", Buffer.alloc(16), {
         algorithm: "pbkdf2", memorySize: 8192, iterations: 1, parallelism: 1,

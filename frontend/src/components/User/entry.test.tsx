@@ -152,6 +152,34 @@ describe("Entry - regisztráció", () => {
         expect(submitButton()).toBeEnabled();
     });
 
+    it("írásjelet, szóközt és ékezetes betűt is elfogad, ha van benne kisbetű, nagybetű és szám", async () => {
+        /* A user döntése (2026-11-21, l. passwordRule.ts). */
+        renderEntry({isLogin: false});
+        await userEvent.type(screen.getByLabelText("Felhasználónév"), "anna");
+        await userEvent.type(screen.getByLabelText("Jelszó"), "Árvíz-tűrő tükör 1!");
+        await userEvent.type(screen.getByLabelText("Jelszó megerősítése"), "Árvíz-tűrő tükör 1!");
+        expect(submitButton()).toBeEnabled();
+    });
+
+    it("a szabályt a NORMALIZÁLT alakon nézi, ahogy a szerver: a ligatúra két betűnek számít", async () => {
+        /* Az „ﬀ” (U+FB00) egy karakter, az NFKC után kettő („ff”). A 7 karakteres bevitel így a
+           szerver szerint 8 karakteres, szabályos jelszó - a gombnak engedélyeződnie kell, különben
+           a felület tiltana valamit, amit a szerver elfogad. */
+        renderEntry({isLogin: false});
+        await userEvent.type(screen.getByLabelText("Felhasználónév"), "anna");
+        await userEvent.type(screen.getByLabelText("Jelszó"), "Abc1ﬀxy");
+        await userEvent.type(screen.getByLabelText("Jelszó megerősítése"), "Abc1ﬀxy");
+        expect(submitButton()).toBeEnabled();
+    });
+
+    it("a kisbetű, a nagybetű és a szám továbbra is kell (ékezetes betűkkel is)", async () => {
+        renderEntry({isLogin: false});
+        await userEvent.type(screen.getByLabelText("Felhasználónév"), "anna");
+        await userEvent.type(screen.getByLabelText("Jelszó"), "árvíz-tűrő tükör 1!");
+        await userEvent.type(screen.getByLabelText("Jelszó megerősítése"), "árvíz-tűrő tükör 1!");
+        expect(submitButton()).toBeDisabled();
+    });
+
     it("eltérő megerősítésnél tiltott marad", async () => {
         renderEntry({isLogin: false});
         await userEvent.type(screen.getByLabelText("Felhasználónév"), "anna");
@@ -187,6 +215,24 @@ describe("Entry - E2EE-beiratkozás és feloldás", () => {
             expect.stringContaining(ENDPOINTS.signup),
             {name: "anna", password: "Teszt1234", ...FAKE_ENROLLMENT},
             expect.anything()));
+    });
+
+    it("a jelszót NORMALIZÁLVA küldi, és abból is iratkoztat be (a kétféle ékezet-alak egy jelszó)", async () => {
+        /* A felbontott „e” + kombináló ékezet és az egybeírt „é” más kódpont-sor. A szerverhez és a
+           kulcsszármaztatáshoz ugyanaz az egy, normalizált alak menjen (l. passwordRule.ts), különben
+           egy másik eszközről a belépés vagy a mesterkulcs feloldása elbukna. */
+        const decomposed = "Tészt-jelszó 1", composed = "Tészt-jelszó 1";
+        renderEntry({isLogin: false});
+        await userEvent.type(screen.getByLabelText("Felhasználónév"), "anna");
+        await userEvent.type(screen.getByLabelText("Jelszó"), decomposed);
+        await userEvent.type(screen.getByLabelText("Jelszó megerősítése"), decomposed);
+        await userEvent.click(submitButton());
+
+        await waitFor(() => expect(axios.post).toHaveBeenCalledWith(
+            expect.stringContaining(ENDPOINTS.signup),
+            {name: "anna", password: composed, ...FAKE_ENROLLMENT},
+            expect.anything()));
+        expect(vi.mocked(enroll)).toHaveBeenCalledWith(composed);
     });
 
     it("belépésnél a szerver adta beiratkozással, a beírt jelszóval old fel", async () => {

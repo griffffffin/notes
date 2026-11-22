@@ -42,7 +42,7 @@ export default function Tooltip() {
                       border={"1px solid " + colorHex}
                       style={{backgroundColor: pageBackground, color: colorHex, zIndex: 10,
                           userSelect: "none"}}>
-            A jelszó legalább <br/>8 karakter legyen.<br/>Kis-, nagybetűkből <br/>és számokból álljon.
+            A jelszó legalább <br/>8 karakter legyen, <br/>és legyen benne kisbetű, <br/>nagybetű és szám.
         </ReactTooltip>
     </>);
 }

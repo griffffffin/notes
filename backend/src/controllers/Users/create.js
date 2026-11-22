@@ -7,8 +7,8 @@ const {setTokenCookie} = require("../../tokenCookie");
 const {hashPassword} = require("../../password");
 const {isCommonPassword} = require("../../commonPasswords");
 const {validateEnrollment, enrollmentToStore} = require("../../e2ee/enrollment");
-
-const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[a-zA-Z\d]{8,}$/;
+// A jelszó alakja (normalizálás + szabály) a két csomag közös szerződése, l. passwordRule.js.
+const {normalizePassword, PASSWORD_RULE} = require("../../passwordRule");
 
 /* A GYENGE JELSZÓ státusza 422 (Unprocessable Entity), NEM 400 - és ez tudatos.
 
@@ -67,18 +67,20 @@ const NAME_TAKEN_STATUS = 409;
    elárulták, mi fut alattunk. */
 module.exports = router.post("/", async (request, response) => {
     const name = request.body.name;
-    const password = request.body.password;
+    /* A jelszó innentől a NORMALIZÁLT alakjában él: a szabály, az erősség-ellenőrzés és a hash is
+       ezt kapja, különben a kétféleképpen begépelt ékezet két külön jelszó volna (l. passwordRule.js). */
+    const password = normalizePassword(request.body.password);
 
     if (!PASSWORD_RULE.test(password))
         return response.status(400).json(
-            "A jelszó legalább 8 karakter legyen. Kis-, nagybetűkből és számokból álljon.");
+            "A jelszó legalább 8 karakter legyen, és legyen benne kisbetű, nagybetű és szám.");
 
     /* A FORMA rendben - most az ERŐSSÉG. Két olcsó, hálózat nélküli ellenőrzés,
        még a bcrypt (a drága művelet) ELŐTT:
          - a jelszó ne EGYEZZEN a felhasználónévvel (kis-/nagybetűtől függetlenül) -
            ez a legkézenfekvőbb tipp, és a fiók-korlát után az első, amit próbálnak;
          - a jelszó ne legyen rajta a gyakori-jelszó-listán (commonPasswords.js). */
-    if (password.toLowerCase() === name.toLowerCase() || isCommonPassword(password))
+    if (password.toLowerCase() === normalizePassword(name).toLowerCase() || isCommonPassword(password))
         return response.status(WEAK_PASSWORD_STATUS).json(WEAK_PASSWORD_MESSAGE);
 
     /* AZ E2EE-BEIRATKOZÁS a jelszó-ellenőrzések UTÁN áll: a gyenge-jelszó eseteknek

@@ -115,6 +115,16 @@ test("a belépés VÁLASZÁT nem várakoztatja meg az áthashelés", async () =>
     await waitForUpdate();
 });
 
+test("a NORMALIZÁLT alakkal ellenőriz: a másképp begépelt ékezettel is be lehet lépni", async () => {
+    /* A regisztráció a normalizált alakot hash-eli (l. passwordRule.js). A belépésnek ugyanezt kell
+       tennie: a felbontott „e” + kombináló ékezet ugyanaz a jelszó, mint az egybeírt „é”. */
+    storedUser = {_id: USER_ID, password: await hashPassword("Tészt-jelszó 1"), tokenVersion: 0};
+
+    const response = await post({name: "teszt", password: "Tészt-jelszó 1"});
+
+    assert.strictEqual(response.status, 200, "a másképp begépelt, de azonos jelszót el kellett volna fogadni");
+});
+
 test("MAI (argon2id) hash-t nem ír újra (különben minden belépés fölöslegesen hashelne)", async () => {
     storedUser = {_id: USER_ID, password: currentHash, tokenVersion: 0};
 

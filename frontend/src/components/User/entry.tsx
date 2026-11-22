@@ -10,6 +10,7 @@ import {sessionSchema} from "../../types/api";
 import {parseResponse} from "../../contractFault";
 import {clearMasterKey, enroll, unlock} from "../../masterKeySession";
 import {PRIVATE_FORM} from "../../privateFields";
+import {normalizePassword, PASSWORD_RULE} from "../../passwordRule";
 
 /* Ugyanaz a komponens szolgálja ki a belépést és a regisztrációt - a különbséget
    EGYETLEN zászló hordozza, nem két majdnem egyforma fájl. */
@@ -69,7 +70,9 @@ export default function Entry(props: EntryProps) {
         setPassword(event.target.value);
         if (isLogin) setIsPasswordValid(event.target.value.length >= 8);
         else {
-            setIsPasswordValid(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[a-zA-Z\d]{8,}$/.test(event.target.value));
+            /* A szabályt a NORMALIZÁLT alakon nézzük, ahogy a szerver is (l. passwordRule.ts). A
+               megerősítés viszont a beírt szövegek egyezése: ott a két mező ugyanazt a bevitelt kapja. */
+            setIsPasswordValid(PASSWORD_RULE.test(normalizePassword(event.target.value)));
             setIsPasswordConfirmValid(event.target.value === passwordConfirm);
         }
     }, [error, clearError, isLogin, passwordConfirm]);
@@ -105,9 +108,13 @@ export default function Entry(props: EntryProps) {
     const handleSubmit = useCallback((event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         setIsSubmitting(true);
+        /* A jelszó EGYETLEN, normalizált alakban megy tovább: a szerverhez és a kulcsszármaztatáshoz
+           is ez kerül (l. passwordRule.ts). Ha a kettő eltérne, a szerver elfogadná a belépést, a
+           mesterkulcs mégsem nyílna ki. */
+        const submitted = normalizePassword(password);
 
         if (isLogin) {
-            handleAxios(url, {name: name, password: password}, (response) => {
+            handleAxios(url, {name: name, password: submitted}, (response) => {
                 const newSession = parseResponse(sessionSchema, response.data, url);
                 /* FELOLDÁS a beléptetés ELŐTT: a beírt jelszóból + a szerver adta
                    beiratkozásból kicsomagoljuk a mesterkulcsot (masterKeySession.unlock),
@@ -115,7 +122,7 @@ export default function Entry(props: EntryProps) {
                    zárolt" állapotot. Beiratkozás nélküli (átmeneti, E2EE előtti) fióknál
                    nincs mit feloldani. */
                 if (newSession.enrollment === undefined) return login(newSession);
-                unlock(password, newSession.enrollment)
+                unlock(submitted, newSession.enrollment)
                     .then(() => login(newSession))
                     /* A szerver a jelszót MÁR elfogadta, tehát ide csak SÉRÜLT beiratkozás
                        juthat (rossz wrappedMk/só/paraméter), nem rossz jelszó. Nincs rá
@@ -134,9 +141,9 @@ export default function Entry(props: EntryProps) {
            mesterkulcs a memóriába kerül; a szerver csak a becsomagolt alakot kapja a többi
            mezővel. A `parallelism` stb. az enrollmenten belül van, ezért terjed szét a
            törzsbe. */
-        enroll(password)
+        enroll(submitted)
             .then((enrollment) => {
-                handleAxios(url, {name: name, password: password, ...enrollment}, (response) => {
+                handleAxios(url, {name: name, password: submitted, ...enrollment}, (response) => {
                     login(parseResponse(sessionSchema, response.data, url));
                 }, (requestError) => {
                     /* A regisztráció elbukott: a memóriában maradt mesterkulcs ÁRVA -

@@ -37,6 +37,7 @@ require.cache[userModelPath] = {
 };
 
 const create = require("./create");
+const {verifyPassword} = require("../../password");
 
 const app = express();
 app.use(express.json());
@@ -84,4 +85,35 @@ test("az egyedi, erős jelszó SIKERES (elmenti a fiókot, a nevet adja vissza)"
     assert.strictEqual(response.status, 200);
     assert.deepStrictEqual(response.body, {name: "uniqueuser"});
     assert.strictEqual(saved.name, "uniqueuser", "a fiókot el kellett volna menteni");
+});
+
+/* AZ ELFOGADOTT KARAKTEREK (a user döntése, 2026-11-21, l. passwordRule.js): írásjel, szóköz és
+   ékezetes betű is mehet, de kisbetű, nagybetű és szám továbbra is kell bele. */
+test("írásjelet, szóközt és ékezetes betűt is elfogad", async () => {
+    const response = await register("ekezetes", "Árvíz-tűrő tükör 1!");
+
+    assert.strictEqual(response.status, 200, "a szabályos, írásjeles-ékezetes jelszót el kellett volna fogadni");
+    assert.strictEqual(saved.name, "ekezetes");
+});
+
+test("a kisbetű, a nagybetű és a szám továbbra is kötelező - ékezetes betűkkel is", async () => {
+    for (const [password, missing] of [["árvíztűrő tükör 1!", "nagybetű"], ["ÁRVÍZTŰRŐ TÜKÖR 1!", "kisbetű"],
+        ["Árvíztűrő tükör!", "szám"]]) {
+        const response = await register("hianyos", password);
+        assert.strictEqual(response.status, 400, `hiányzik a(z) ${missing}, mégsem 400: ${password}`);
+    }
+    assert.strictEqual(saved, null, "szabálytalan jelszóra nem szabad fiókot menteni");
+});
+
+test("a NORMALIZÁLT alakot hash-eli: a kétféleképpen begépelt ékezet ugyanaz a jelszó", async () => {
+    /* A felbontott alak („e” + kombináló ékezet) és az egybeírt („é”) más kódpont-sor. Ha a szerver
+       a beérkezett alakot hash-elné, a másik eszközről (másik billentyűzetről) a belépés elbukna. */
+    const decomposed = "Tészt-jelszó 1", composed = "Tészt-jelszó 1";
+    assert.notStrictEqual(decomposed, composed, "kontroll: a két bevitel tényleg más");
+
+    const response = await register("normalizalt", decomposed);
+
+    assert.strictEqual(response.status, 200);
+    assert.ok(await verifyPassword(saved.password, composed),
+        "a tárolt hash nem a normalizált alakhoz tartozik - az egybeírt ékezettel nem lehetne belépni");
 });

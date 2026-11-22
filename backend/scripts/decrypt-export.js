@@ -39,6 +39,8 @@ const {parseEnvelope, canonicalBase64, CONTENT_FORMAT, TAG_BYTES} = require("../
 /* A kulcs (KEK és MK is) 32 bájt - a frontend masterKey.ts KEY_BYTES-a, amit a beiratkozás
    validátora is ugyanígy köt meg (frontendContract.test.js). */
 const {MK_BYTES} = require("../src/e2ee/enrollment");
+// A jelszó egységes alakja (függőség nélküli modul: a szkript app nélkül is fut).
+const {normalizePassword} = require("../src/passwordRule");
 
 /* AES-256-GCM VISSZAFEJTÉS, a frontend aead.ts `open`-jének megfelelője, de node:crypto-val.
    DOB, ha a formátum nem a miénk, ha az alak hibás, vagy ha a hitelesítő címke nem stimmel
@@ -72,7 +74,9 @@ async function deriveKek(password, saltBytes, kdf) {
     if (kdf.algorithm !== "argon2id")
         throw new Error(`Nem támogatott KDF-algoritmus: ${JSON.stringify(kdf.algorithm)}`);
     return argon2id({
-        password,
+        /* Ugyanarra az alakra hozva, mint a kliensen (l. src/passwordRule.js): egy terminálban
+           másképp begépelt ékezet különben más kulcsot adna, és a mentés nem nyílna ki. */
+        password: normalizePassword(password),
         salt: saltBytes,
         memorySize: kdf.memorySize,
         iterations: kdf.iterations,
