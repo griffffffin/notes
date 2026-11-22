@@ -210,7 +210,7 @@ async function main() {
        2026-11-05: „mások dolgait semmiképp ne lássam"). Ez a mentés titkosítatlanul hagyja el a
        szervert, tehát egy hiányzó vagy elírt azonosító nem eshet vissza „mindenki"-re
        (régen ez volt a viselkedés): ilyenkor HANGOSAN leállunk, még az adatbázis ELŐTT, és
-       semmit nem írunk. Az egész adatbázis mentése a heti dump dolga. A szűkítés a DÖNTÉSBEN
+       semmit nem írunk. Az egész adatbázis mentése a napi teljes dump dolga. A szűkítés a DÖNTÉSBEN
        is érvényes, nem csak a fájl tartalmában: enélkül egy MÁSIK fiók írása indítana exportot
        a mi változatlan adatunkról - nap mint nap ugyanaz a fájl, más néven. */
     const exportUserId = process.env.EXPORT_USER_ID;

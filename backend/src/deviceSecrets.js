@@ -61,7 +61,7 @@ const MAX_DEVICES = 8;
    MIÉRT 2 NAP, ÉS NEM 1. A szomszédos nap egy éjfélen átnyúló privát lapot is visszatérőnek látna.
    A D+2. nap viszont TÖBB MINT 24 ÓRÁT garantál az első és a beszámított hívás
    között (a legkésőbbi első hívás 23:59, a legkorábbi beszámított 00:00 két nappal később) - óra tárolása
-   nélkül. A pontos 24 órás változathoz a születés ÓRÁJÁT kellene tárolni, és az a heti mentésekben is
+   nélkül. A pontos 24 órás változathoz a születés ÓRÁJÁT kellene tárolni, és az a teljes mentésekben is
    megmaradna: elvetve.
 
    A SZÜLETÉS NAPJA NEM KÜLÖN MEZŐ. Az egynapos bejegyzés lejáratát csak a visszatérése tolja ki; addig az a
