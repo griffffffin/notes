@@ -426,7 +426,9 @@ elmaradt átvezetés.
   5. **Kézzel szinkronizált másolat.** Ami két helyen él (systemd-unit az
      `/etc`-ben és a `deploy/`-ban, env-kulcs a kódban és az `.env.example`-ben),
      az el fog csúszni. Ha nem lehet egy példány, akkor ellenőrzés kell rá - a
-     unitokat a napi Pi-állapotellenőrzés hasonlítja össze.
+     backend env-kulcsait és az `.env.example`-t például a
+     `backend/src/envExample.test.js` hasonlítja össze (MÉRVE 2026-11-19: az
+     `E2EE_PEPPER` két hónapig hiányzott a példából).
   6. **A KÜLSŐ ÉRTÉK BEÁLLÍTÁSAI, nem csak a tartalma.** Egy süti (vagy bármi,
      amit egy könyvtárnak adunk át) nem csak akkor romlik el, ha az ÉRTÉKE rossz:
      a HIÁNYZÓ beállítás is némán mást jelent. A `{path: "/"}`-vel írt süti
