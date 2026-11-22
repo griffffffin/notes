@@ -1,16 +1,58 @@
-# React + Vite
+# Notes - frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+The React single-page app of [Notes](../README.md). Setup, the stack and the design decisions
+are described in the root README; this page maps the code.
 
-Currently, two official plugins are available:
+## Scripts
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+| Command | What it does |
+|---|---|
+| `npm run dev` | Vite dev server on port 5173, with hot reload |
+| `npm run build` | the production bundle in `dist/`, which the backend serves |
+| `npm test` | Vitest, both projects: jsdom, and real headless Chromium for `*.browser.test.ts` |
+| `npm run test:watch` | Vitest in watch mode |
+| `npm run lint` | Oxlint |
+| `npm run lint:types` | Oxlint's type-aware rules |
+| `npm run typecheck` | `tsc --noEmit`, the only step that checks types: the build strips them unchecked |
+| `npm run knip` | unused files, exports and dependencies |
 
-## React Compiler
+The browser tests need a Chromium build once: `npx playwright install --only-shell chromium`.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+`VITE_BACKEND` in `.env` tells the dev server where the API is (see `.env.example`). The
+production build leaves it empty (`.env.production`), so the app calls its own origin.
 
-## Expanding the Oxlint configuration
+## Layout
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+| Path | What lives there |
+|---|---|
+| [`src/main.tsx`](src/main.tsx), [`src/components/routes.tsx`](src/components/routes.tsx) | entry point and the route tree, signed in and signed out |
+| [`src/components/Todos/`](src/components/Todos), [`src/components/Quotes/`](src/components/Quotes) | one folder per section: list (`read.tsx`), editor (`save.tsx`), card |
+| [`src/components/CardList/`](src/components/CardList) | the sortable card grid shared by the sections, and its ordering logic |
+| [`src/components/User/`](src/components/User) | sign-up, sign-in and the lock screen |
+| [`src/contexts/`](src/contexts) | authentication and theme |
+| [`src/e2ee/`](src/e2ee) | the crypto core: master key, AES-GCM envelopes, section content, local cache keys (HKDF), base64 |
+| [`src/sync/`](src/sync) | the local mirror: the pure sync core, the item map, the store interface and the in-memory store |
+| [`src/types/api.ts`](src/types/api.ts) | valibot schemas for every server response; the TypeScript types are derived from them |
+| [`src/paths.ts`](src/paths.ts), [`src/endpoints.ts`](src/endpoints.ts) | route and API addresses, each defined once |
+| [`src/test/`](src/test) | shared test helpers |
+
+The rest of `src/` holds the session plumbing: the master key's lifetime in memory
+(`masterKeySession.ts`), idle detection across tabs (`idle.ts`, `browserActivity.ts`),
+sign-out broadcast to other tabs (`sessionBroadcast.ts`), save retries and encrypted drafts
+(`saveRetry.ts`, `drafts.ts`, `draftCrypto.ts`), and the request and error helpers
+(`httpError.ts`, `requestFailure.ts`, `contractFault.ts`).
+
+## Conventions
+
+- **Values from outside are `unknown` until checked.** A server response, a cookie, local
+  storage or an environment value is narrowed by a valibot schema or a type guard, never by an
+  `as` cast or a generic type argument. A response that fails its schema is reported to the
+  server as a contract fault.
+- **Data loaders guard against stale responses.** An effect that loads data and can re-run
+  ignores a response that arrives after a newer request; every such guard has a test that
+  delivers the responses in reverse order.
+- **Browser-dependent code is tested in the real browser.** Files named `*.browser.test.ts`
+  run in headless Chromium, where WebCrypto and the native base64 codec behave as in
+  production; everything else runs in jsdom.
+- **Identifiers are English, comments and test names Hungarian.** The project's full rule set
+  is in [`CLAUDE.md`](../CLAUDE.md).

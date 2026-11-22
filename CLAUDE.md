@@ -219,6 +219,17 @@ elmaradt átvezetés.
 - Commit-üzenetek angolul, Conventional Commits stílusban (`feat:`, `fix:`,
   `chore:`, `docs:` …). **NE** kerüljön beléjük `Co-Authored-By` vagy más
   AI-társszerző trailer - az AI-közreműködést ez a fájl dokumentálja.
+- **A README.md a repó kirakata, és a HELYI állapotot írja le.** (A user kérése, 2026-11-19:
+  „Ezek után folyamatosan frissítsük a readme-t.") Angolul szól: egy nemzetközi olvasó ezt nyitja
+  meg elsőnek, sokszor egyedül ezt. Ami benne tényként áll - az E2EE fázisainak állapota (a párja
+  az `E2EE.md` elején álló „Állapot" bekezdés, a kettő együtt mozog), a funkciók, a stack, a
+  futtatás lépései, a tesztszám -, azt ugyanaz a commit frissíti, amelyik megváltoztatja, nem egy
+  későbbi „docs" kör. A tesztszám kerekítve, dátummal áll, és a fázisok lezárásakor újramérjük. A
+  fájlnevek és a linkek elavulását teszt fogja (`backend/src/commentReferences.test.js`,
+  `backend/src/docLinks.test.js`), a többi tényt csak ez a szabály. CI-jelvény (badge) addig nem
+  kerül bele, amíg a CI piros. A README is kimenő csatorna: rá is ugyanaz a határ érvényes
+  (l. „A repó is kimenő csatorna"). A `frontend/README.md` a kód térképe (szkriptek,
+  mappák, konvenciók); ami a gyökér README-ben áll, azt nem ismétli.
 - **TÖRLÉST MINDIG A USER VÉGEZ.** (A user elve, 2026-11-05: „Törléseket mindig én végzem.")
   Fájlt, könyvtárat, csomagot, felhasználót, adatbázis-tartalmat, mentést, git-ágat vagy
   -történetet, GitHub-objektumot nem törlök: megmutatom, pontosan mit kellene törölni (lista, hely,

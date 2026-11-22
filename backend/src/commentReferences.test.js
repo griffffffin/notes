@@ -68,7 +68,9 @@ const NOT_OUR_FILES = {
 };
 
 const SOURCE_ROOTS = ["frontend/src", "backend/src", "backend/scripts"];
-const DOCS = ["CLAUDE.md"];
+/* A README-k is ide tartoznak: a repó kirakata, és a fájlneveik (soron belüli kódban) épp úgy
+   elavulhatnak, mint a CLAUDE.md-éi. A kattintható linkjeik célját a docLinks.test.js nézi. */
+const DOCS = ["CLAUDE.md", "README.md", "frontend/README.md"];
 
 function walk(dir, out = []) {
     for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {

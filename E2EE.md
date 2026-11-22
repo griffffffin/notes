@@ -5,12 +5,14 @@ A tartalom (jegyzet, idézet, film, to-do…) úgy tárolódjon a szerveren, hog
 pozicionálásának belépője. Ez a dokumentum a
 megvalósítás terve; a fázisok külön menetekben, teszttel és mutáció-próbával mennek.
 
-> **Állapot (2026-10-22):** F1 (kriptó-mag, beiratkozás/feloldás, quotes-boríték), F2 (offline
+> **Állapot (2026-11-19):** F1 (kriptó-mag, beiratkozás/feloldás, quotes-boríték), F2 (offline
 > mentés-visszafejtő + beiratkozás-mentés), F3-0 (ritka sorszám) és F3a (backend-szinkron) KÉSZ
-> és commitolva, NEM élesítve. Folyamatban az **F3b** (kliens-szinkron + helyi tár) - a terve
-> egyeztetve, az első lépése (F3b-0: böngésző-szintű, csak helyben záró tétlenség) kész (6.6).
-> Az F4 előtt a to-do is E2EE-t kap (9.). Az **élesítés a HTTPS-en múlik** (l. lent), de a
-> HTTPS ingyenes, nem a fizetős domainen.
+> és commitolva, NEM élesítve. Folyamatban az **F3b** (kliens-szinkron + helyi tár): kész az
+> F3b-0 (böngésző-szintű, csak helyben záró tétlenség), az F3b-1 (eszköz-titok), és az F3b-2-ből
+> a helyi kulcsok (HKDF), az eszköz-titok kliense, valamint a tiszta mag a memória-tárral;
+> következik az IndexedDB-tár (6.6). Az F4 előtt a to-do is E2EE-t kap (9.). Az **élesítés a
+> HTTPS-en múlik** (l. lent), de a HTTPS ingyenes, nem a fizetős domainen. A repó angol
+> README-je ugyanezt az állapotot mutatja: a kettő együtt mozog.
 
 ## 1. Fenyegetésmodell - mit ad hozzá, mit NEM
 
@@ -947,7 +949,7 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
   `watermark.js`), tehát az élesítés ellenőrzőlistáján kell szerepelnie; a
   `rotate-sync-generations.js` a visszaállítási runbookba (egy mentésből visszaállított
   adatbázis után).
-- **🔶 F3b - kliens-szinkron + helyi tár - TERV EGYEZTETVE (2026-10-21); az F3b-0 és az F3b-1 kész.**
+- **🔶 F3b - kliens-szinkron + helyi tár - TERV EGYEZTETVE (2026-10-21); az F3b-0 és az F3b-1 kész, az F3b-2 folyamatban.**
   Hat lépés, mindegyik külön commitra szánva, teszttel és mutáció-próbával. A motor és a tár
   SZEKCIÓ-FÜGGETLEN: egy szekció-leíró paraméterezi (végpont, tartalom-séma, AAD-név), és a
   tesztjei két szekcióval futnak, hogy egy rejtett, csak az idézetre szabott feltevés ne
