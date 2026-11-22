@@ -75,10 +75,15 @@ test("a házirend tartalma", async (t) => {
     const directive = (name) =>
         value.split("; ").find((part) => part.startsWith(`${name} `)) ?? "";
 
-    await t.test("a script-src a hasht engedi, inline szkriptet NEM", () => {
-        assert.match(directive("script-src"), /sha256-/);
-        assert.doesNotMatch(directive("script-src"), /unsafe-inline/);
-        assert.doesNotMatch(directive("script-src"), /unsafe-eval/);
+    await t.test("a script-src a hasht engedi, inline szkriptet és JavaScript-evalt NEM", () => {
+        /* TOKENRE pontosan, nem részszövegre: a 'wasm-unsafe-eval' (a WebAssembly
+           joga, l. csp.js és frontendContract.test.js) részszövegként tartalmazza az
+           `unsafe-eval`-t - egy sima regex arra hamisan bukna, a lazítása pedig a
+           valódi 'unsafe-eval'-t is átengedné. */
+        const tokens = directive("script-src").split(" ").slice(1);
+        assert.ok(tokens.some((token) => token.startsWith("'sha256-")), "nincs hash a script-src-ben");
+        assert.ok(!tokens.includes("'unsafe-inline'"), "'unsafe-inline' a script-src-ben");
+        assert.ok(!tokens.includes("'unsafe-eval'"), "'unsafe-eval' a script-src-ben");
     });
 
     /* ELTÉRÉS a script-src-től: a stílus KÉT irányra bontott. Az ELEM-irány

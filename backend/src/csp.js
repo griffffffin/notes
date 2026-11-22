@@ -106,6 +106,20 @@ function scriptHashes(html) {
    - script-src: a saját bundle + a boot-szkript hashe. NINCS 'unsafe-inline',
      NINCS 'unsafe-eval' - ellenőrizve, hogy a buildelt csomag nem használ
      eval-t vagy new Function-t.
+     'wasm-unsafe-eval' VAN: a jelszóból a kulcsot Argon2id vezeti le a
+     böngészőben, WebAssemblyben (hash-wasm, frontend/src/e2ee/masterKey.ts).
+     Nélküle a böngésző a WebAssembly fordítását a CSP-re hivatkozva elutasítja, és
+     a regisztráció meg a belépés „Szerver hiba."-val elhasal. MÉRVE (2026-11-19,
+     headless Chromium): ezen a fejlécen a `WebAssembly.compile` CompileError-t
+     dobott, a Vite dev szerverén (ott nincs CSP) lefutott - ezért nem látszott
+     fejlesztés közben. MIT ENGED: csak a WebAssembly-modul fordítását, a JavaScript
+     eval-t és a new Function-t NEM (azokat a külön 'unsafe-eval' nyitná). Új
+     képességet nem ad: a WebAssembly ugyanabban a homokozóban fut, mint a JS, csak
+     azt hívhatja, amit a JS átad neki, és betölteni is csak JS tudja - aki ezt
+     kihasználná, annak már szkriptet kellene futtatnia, azt pedig a hash-lista és a
+     Trusted Types fogja. A frontend és ez a sor együtt mozog: a kötést a
+     frontendContract.test.js őrzi (ha a WebAssembly-függőség kikerül, a jog is
+     kerüljön ki).
    - img-src: a 'self' mellé `data:` is kell - a Bootstrap CSS-e 25 helyen ágyaz
      be SVG-t data URI-ként (legördülők nyila, jelölőnégyzetek pipája). Enélkül
      ezek némán eltűnnének.
@@ -122,7 +136,7 @@ function scriptHashes(html) {
 function policy(hashes) {
     const directives = {
         "default-src": ["'self'"],
-        "script-src": ["'self'", ...hashes],
+        "script-src": ["'self'", "'wasm-unsafe-eval'", ...hashes],
         /* Stílus két irányra bontva (l. a fenti hosszú indoklást): a <style>/<link>
            csak sajátról (injektált <style> tiltva), a `style=` attribútum szabad
            (React/dnd-kit/floating-ui inline stílusai). */

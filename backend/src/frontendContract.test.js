@@ -269,3 +269,26 @@ test("az idézet AAD-címkéje egyezik a mentésből visszaolvasott szekció-né
         `A kliens "${frontend}|<_id>" AAD-dal titkosít, a visszafejtő a mentésből "${restored}|<_id>"-t ` +
         "rak össze - a mentésből egyetlen idézet sem volna visszaállítható.");
 });
+
+/* A WEBASSEMBLY JOGA A CSP-BEN. A frontend a jelszóból a kulcsot Argon2id-vel vezeti le,
+   WebAssemblyben (hash-wasm, frontend/src/e2ee/masterKey.ts), a backend pedig a CSP-vel
+   (csp.js) mondja meg, mit futtathat a lap. Ha a frontend használja, de a CSP nem engedi,
+   élesben a regisztráció és a belépés elhasal, fejlesztés közben viszont minden működik, mert
+   a Vite dev szervere nem küld CSP-t. 2026-11-19-ig pontosan így állt (MÉRVE). A fordított
+   irány is hiba, csak csendesebb: ha a frontend már nem futtat WebAssemblyt, a jog
+   fölöslegesen marad nyitva. Ezért a teszt azt állítja, hogy a CSP AKKOR ÉS CSAK AKKOR engedi
+   a WebAssemblyt, ha a frontend WebAssembly-csomagot használ. Új ilyen csomagnál a
+   WASM_PACKAGES-t bővíteni kell. */
+const WASM_PACKAGES = ["hash-wasm"];
+
+test("a CSP akkor és csak akkor engedi a WebAssemblyt, ha a frontend használja", () => {
+    const frontendPackage = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "frontend/package.json"), "utf8"));
+    const usesWasm = WASM_PACKAGES.some((name) => name in (frontendPackage.dependencies ?? {}));
+    const {policy} = require("./csp");
+    const scriptSrc = policy([]).split("; ").find((part) => part.startsWith("script-src ")) ?? "";
+    const allowsWasm = scriptSrc.split(" ").includes("'wasm-unsafe-eval'");
+
+    assert.strictEqual(allowsWasm, usesWasm, usesWasm
+        ? "A frontend WebAssemblyt futtat (Argon2id), de a CSP nem engedi: élesben a belépés elhasal."
+        : "A frontend már nem futtat WebAssemblyt, a CSP mégis engedi: a jogot vedd ki a csp.js-ből.");
+});
