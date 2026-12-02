@@ -166,8 +166,12 @@
        `import.meta.env` (l. a migrációs buktatók a CLAUDE.md-ben). Ugyanez áll
        a `*.browser.test.ts` fájlokra: azok valódi böngészőkben futnak
        (vitest.config.js), tehát bennük egy Node-modul lefordul, de futáskor
-       elhasal. */
-    "types": ["vite/client", "vitest/globals", "node"]
+       elhasal.
+       @vitest/browser-playwright - a böngészős tesztek `cdp()`-jének típusa (a
+       Chrome DevTools Protocol munkamenete, pl. a kvóta szűkítéséhez,
+       sync/idb.browser.test.ts). A `vitest/browser` ezt üres felületként adja, és
+       a szolgáltató csomagja bővíti ki; nélküle a `send` nem is létezik. */
+    "types": ["vite/client", "vitest/globals", "node", "@vitest/browser-playwright"]
   },
   "include": ["src"]
 }

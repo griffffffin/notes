@@ -166,7 +166,7 @@ frontend.
 - **Backend**: `node:test` with supertest. The tests build their own Express app and mock the
   Mongoose models, so they need no database.
 - **Frontend**: Vitest with Testing Library in jsdom for components, and real headless Chromium,
-  Firefox and WebKit where jsdom is not faithful enough, such as WebCrypto and the
+  Firefox and WebKit where jsdom is not faithful enough, such as WebCrypto, IndexedDB and the
   native base64 codec. Every browser test runs in all three engines, because they do not always
   implement the same standard the same way. WebKit is Playwright's Linux build of Safari's
   engine, not Safari itself.

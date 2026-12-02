@@ -55,7 +55,7 @@ sign-out broadcast to other tabs (`sessionBroadcast.ts`), save retries and encry
   ignores a response that arrives after a newer request; every such guard has a test that
   delivers the responses in reverse order.
 - **Browser-dependent code is tested in real browsers.** Files named `*.browser.test.ts`
-  run in headless Chromium, Firefox and WebKit, where WebCrypto and the native
+  run in headless Chromium, Firefox and WebKit, where WebCrypto, IndexedDB and the native
   base64 codec behave as in production; everything else runs in jsdom.
 - **Identifiers are English, comments and test names Hungarian.** The project's full rule set
   is in [`CLAUDE.md`](../CLAUDE.md).

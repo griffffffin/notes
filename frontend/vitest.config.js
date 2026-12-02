@@ -81,6 +81,13 @@ export default mergeConfig(viteConfig, defineConfig({
              a böngészők indulása futásonként néhány másodperc. */
           name: 'browser',
           include: [BROWSER_TESTS],
+          /* A FÁJLOK EGYMÁS UTÁN FUTNAK. A böngészős tesztfájlok egy originen (a Vitest
+             `localhost`-os címén) osztoznak, tehát közös az IndexedDB-névterük, a kvótájuk és a
+             Web Locks zárjaik. A tesztek saját, egyedi nevű adatbázist és zárat használnak, de
+             van, ami az EGÉSZ originre szól: a kvóta szűkítése és az oldal adatainak törlése
+             (sync/idb.browser.test.ts). Párhuzamosan ez egy másik fájl írását is elbuktatná -
+             véletlenszerűen, a futás időzítésétől függően. */
+          fileParallelism: false,
           /* AZ EGYSZERI LAP-ÚJRATÖLTÉS. A Vite a függőségeket (npm-csomagokat) egyszer összecsomagolja, és
              gyorsítótárban tartja. Ha egy új böngészős teszt olyan csomagot hoz be, ami a meglévő
              gyorsítótárból hiányzik, az első futás közben veszi észre, és a lapot egyszer újratölti
