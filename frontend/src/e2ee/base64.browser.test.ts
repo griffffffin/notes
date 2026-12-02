@@ -1,8 +1,8 @@
 import {afterEach, describe, expect, it, vi} from "vitest";
 import {base64ToBytes, bytesToBase64} from "./base64";
 
-/* A NATÍV ÉS A TARTALÉK BASE64-ÚT EGYEZÉSE - valódi Chromiumban (vitest.config.js,
-   `chromium` projekt).
+/* A NATÍV ÉS A TARTALÉK BASE64-ÚT EGYEZÉSE - valódi böngészőkben (vitest.config.js,
+   `browser` projekt).
 
    Miért kell: a dekódolás két úton mehet (base64.ts): a böngésző natív
    `Uint8Array.fromBase64`-ével, vagy a régi `atob`-os tartalékkal. Hogy melyiken, az a
@@ -117,7 +117,7 @@ const EDGE_CASES: readonly (readonly [string, string])[] = [
 ];
 
 describe("base64 - natív és tartalék út egy valódi böngészőben", () => {
-    it("a Chromium ismeri a natív dekódolót és kódolót (enélkül a lenti összevetés üres volna)", () => {
+    it("a böngésző ismeri a natív dekódolót és kódolót (enélkül a lenti összevetés üres volna)", () => {
         expect(Uint8Array.fromBase64).toBeTypeOf("function");
         expect(Reflect.get(Uint8Array.prototype, "toBase64")).toBeTypeOf("function");
     });

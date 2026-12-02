@@ -9,14 +9,17 @@ are described in the root README; this page maps the code.
 |---|---|
 | `npm run dev` | Vite dev server on port 5173, with hot reload |
 | `npm run build` | the production bundle in `dist/`, which the backend serves |
-| `npm test` | Vitest, both projects: jsdom, and real headless Chromium for `*.browser.test.ts` |
+| `npm test` | Vitest, both projects: jsdom, and real headless Chromium, Firefox and WebKit for `*.browser.test.ts` |
 | `npm run test:watch` | Vitest in watch mode |
 | `npm run lint` | Oxlint |
 | `npm run lint:types` | Oxlint's type-aware rules |
 | `npm run typecheck` | `tsc --noEmit`, the only step that checks types: the build strips them unchecked |
 | `npm run knip` | unused files, exports and dependencies |
 
-The browser tests need a Chromium build once: `npx playwright install --only-shell chromium`.
+The browser tests need the browser builds once:
+`npx playwright install --with-deps --only-shell chromium firefox webkit`. On Linux, `--with-deps`
+also installs the system libraries the three browsers need (WebKit needs the most) with the
+system package manager, through `sudo`.
 
 `VITE_BACKEND` in `.env` tells the dev server where the API is (see `.env.example`). The
 production build leaves it empty (`.env.production`), so the app calls its own origin.
@@ -51,8 +54,8 @@ sign-out broadcast to other tabs (`sessionBroadcast.ts`), save retries and encry
 - **Data loaders guard against stale responses.** An effect that loads data and can re-run
   ignores a response that arrives after a newer request; every such guard has a test that
   delivers the responses in reverse order.
-- **Browser-dependent code is tested in the real browser.** Files named `*.browser.test.ts`
-  run in headless Chromium, where WebCrypto and the native base64 codec behave as in
-  production; everything else runs in jsdom.
+- **Browser-dependent code is tested in real browsers.** Files named `*.browser.test.ts`
+  run in headless Chromium, Firefox and WebKit, where WebCrypto and the native
+  base64 codec behave as in production; everything else runs in jsdom.
 - **Identifiers are English, comments and test names Hungarian.** The project's full rule set
   is in [`CLAUDE.md`](../CLAUDE.md).

@@ -52,7 +52,7 @@ grew: TypeScript, a section model, a security overhaul and the encryption work.
 | Frontend | React 19, React Router 7, TypeScript 7 (strict), Vite 8, valibot, axios, Bootstrap 5, dnd-kit, Floating UI, @noble/ciphers (AES-GCM), hash-wasm (Argon2id in WebAssembly) |
 | Backend | Node.js 22, Express 5, Mongoose 8, argon2, jsonwebtoken, helmet |
 | Database | FerretDB 2 on PostgreSQL 16 with the DocumentDB extension |
-| Tests | Vitest 4 with Testing Library (jsdom) and real headless Chromium (Playwright); node:test with supertest |
+| Tests | Vitest 4 with Testing Library (jsdom) and real headless Chromium, Firefox and WebKit (Playwright); node:test with supertest |
 | Tooling | Oxlint (with type-aware rules), Knip for dead code, GitHub Actions, Dependabot |
 | Hosting | Raspberry Pi 4B, Ubuntu LTS, systemd |
 
@@ -159,8 +159,11 @@ frontend.
 
 - **Backend**: `node:test` with supertest. The tests build their own Express app and mock the
   Mongoose models, so they need no database.
-- **Frontend**: Vitest with Testing Library in jsdom for components, and real headless Chromium
-  where jsdom is not faithful enough, such as WebCrypto and the native base64 codec.
+- **Frontend**: Vitest with Testing Library in jsdom for components, and real headless Chromium,
+  Firefox and WebKit where jsdom is not faithful enough, such as WebCrypto and the
+  native base64 codec. Every browser test runs in all three engines, because they do not always
+  implement the same standard the same way. WebKit is Playwright's Linux build of Safari's
+  engine, not Safari itself.
 - **Guards for rules that would otherwise break silently.** A route registered above the auth
   middleware becomes public without any error, so a test checks the auth boundary. Others
   check ownership isolation between users, values that the frontend and the backend must
@@ -201,7 +204,7 @@ Tests, from the repository root:
 
 ```sh
 (cd backend && npm test)    # no database needed
-(cd frontend && npx playwright install --only-shell chromium && npm test)
+(cd frontend && npx playwright install --with-deps --only-shell chromium firefox webkit && npm test)
 ```
 
 In production the backend serves the bundle that `npm run build` writes to `frontend/dist`,

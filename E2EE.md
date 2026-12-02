@@ -1063,7 +1063,9 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
     helyben nem észlelhető, de ártalmatlan: a régebbi kurzorról a szerver többet küld.
     Írhatatlan tár → memória-mód, kapu nélkül. Teszt: egy közös tár-szerződés
     (`sync/storeContract.ts`) mindkét háttéren - a memória-tár jsdom-ban, az IndexedDB-tár valódi
-    Chromiumban (böngésző-mód, `*.browser.test.ts`; `fake-indexeddb` nincs, a user döntése 2026-10-23).
+    böngészőkben: Chromiumban, Firefoxban és WebKitben (böngésző-mód, `*.browser.test.ts`;
+    `fake-indexeddb` nincs, a user döntése 2026-10-23; több motor, a user kérése 2026-11-26:
+    „nemcsak nálam kell működnie").
     - **✅ A tiszta mag és a memória-tár - KÉSZ (2026-11-05), NEM élesítve.** `sync/mirror.ts`: a lap
       alkalmazása kriptó és tár nélkül (folytonosság-őr, ismétlődő azonosító, sorszám-szabály elemre
       és sírkőre, sérült elem az utolsó ép példánnyal, újrakezdés „mark-and-sweep"-pel - l. F3b-3 -,

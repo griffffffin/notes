@@ -164,7 +164,7 @@
        kódban is FORDULNAK: ott nem hiba, hanem hangos futásidejű összeomlás
        lenne belőlük - a környezet-specifikus értékek helye továbbra is az
        `import.meta.env` (l. a migrációs buktatók a CLAUDE.md-ben). Ugyanez áll
-       a `*.browser.test.ts` fájlokra: azok valódi Chromiumban futnak
+       a `*.browser.test.ts` fájlokra: azok valódi böngészőkben futnak
        (vitest.config.js), tehát bennük egy Node-modul lefordul, de futáskor
        elhasal. */
     "types": ["vite/client", "vitest/globals", "node"]

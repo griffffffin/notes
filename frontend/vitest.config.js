@@ -12,7 +12,7 @@ import viteConfig from './vite.config.js'
    tesztekben is ugyanazok, mint a buildben. */
 
 /* A VALÓDI BÖNGÉSZŐT IGÉNYLŐ tesztek névjele. A jsdom-projekt ezeket kihagyja, és CSAK a
-   Chromium-projekt futtatja őket: egy tesztfájl pontosan egy környezetben fut. */
+   böngészős projekt futtatja őket: egy tesztfájl vagy jsdom-ban fut, vagy valódi böngészőkben. */
 const BROWSER_TESTS = 'src/**/*.browser.test.ts'
 
 export default mergeConfig(viteConfig, defineConfig({
@@ -61,17 +61,32 @@ export default mergeConfig(viteConfig, defineConfig({
       {
         extends: true,
         test: {
-          /* VALÓDI CHROMIUM, ugyanaz a böngészőmotor, mint a telefon Chrome-jáé. Annak a
-             kódnak a tesztjei kerülnek ide, amelynél maga a környezet a kérdés: natív
-             base64, WebCrypto, IndexedDB. A Playwright (böngésző-vezérlő könyvtár)
-             indítja fej nélkül; a Vitest a tesztlapot `localhost`-ról szolgálja ki, ami
-             biztonságos kontextus, tehát a WebCrypto él. A böngészőt a `playwright`
-             csomag verziójához illő kiadásban külön kell letölteni
-             (`npx playwright install --only-shell chromium`, l. ci.yml). Ára: a böngésző
-             indulása futásonként néhány másodperc (mérve a Pi-n: ~10 s, ebből a tesztek
-             2 s). */
-          name: 'chromium',
+          /* VALÓDI BÖNGÉSZŐK. Annak a kódnak a tesztjei kerülnek ide, amelynél maga a
+             környezet a kérdés: natív base64, WebCrypto, IndexedDB. Minden fájl MINDEGYIK
+             motorban lefut (`instances`): a Chromiumban (a Chrome, az Edge és az Androidos Chrome
+             motorja - a fő célkészülék), a Firefoxban és a WebKitben (a Safari motorja; iPhone-on
+             minden böngésző ezt használja), mert az app nem csak egy böngészőre készül, és a motorok
+             ugyanazt a szabványt sem mindig egyformán valósítják meg (MÉRVE 2026-11-26: a Firefox
+             157-ben nincs `writingSuggestions`, l. indexHtml.browser.test.ts). Ami csak egy motorban
+             mérhető (a Chrome fejlesztői protokollja, CDP), az a többiben kimondott indokkal kimarad.
+
+             A WebKit itt a Playwright Linuxra fordított kiadása: a Safari motorja, de nem maga a
+             Safari - ami az Apple saját rétege a motor fölött, az ebben nem mérhető.
+
+             A Playwright (böngésző-vezérlő könyvtár) indítja őket fej nélkül; a Vitest a
+             tesztlapot `localhost`-ról szolgálja ki, ami biztonságos kontextus, tehát a WebCrypto
+             él. A böngészőket a `playwright` csomag verziójához illő kiadásban külön kell
+             letölteni (`npx playwright install --only-shell chromium firefox webkit`, l. ci.yml); a
+             WebKit Linuxon rendszer-könyvtárakat is kér (a CI-ban a `--with-deps` teszi fel). Ára:
+             a böngészők indulása futásonként néhány másodperc. */
+          name: 'browser',
           include: [BROWSER_TESTS],
+          /* AZ EGYSZERI LAP-ÚJRATÖLTÉS. A Vite a függőségeket (npm-csomagokat) egyszer összecsomagolja, és
+             gyorsítótárban tartja. Ha egy új böngészős teszt olyan csomagot hoz be, ami a meglévő
+             gyorsítótárból hiányzik, az első futás közben veszi észre, és a lapot egyszer újratölti
+             ("Vite unexpectedly reloaded a test"); a következő futás már a bővített gyorsítótárral megy.
+             Üres gyorsítótárral (a CI így indul) a Vite induláskor végignézi a tesztfájlokat, és nem tölt
+             újra (MÉRVE 2026-12-01). Ezért nincs kézi `optimizeDeps.include` lista: az csak elavulna. */
           /* A közös egyenlőség-vizsgáló (a privát állapotú osztályok csapdája ellen) itt is kell; a
              jsdom-projekt setup.tsx-e importálja, ez a projekt csak ezt az egyet tölti be. */
           setupFiles: './src/test/equality.ts',
@@ -83,7 +98,7 @@ export default mergeConfig(viteConfig, defineConfig({
                mellé (`__screenshots__`). A mi böngészős tesztjeinknek nincs felülete, a
                kép csak a munkafát szemetelné. */
             screenshotFailures: false,
-            instances: [{browser: 'chromium'}],
+            instances: [{browser: 'chromium'}, {browser: 'firefox'}, {browser: 'webkit'}],
           },
         },
       },
