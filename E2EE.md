@@ -398,15 +398,16 @@ teljesítmény-kereteket ezért a gyengébb eszközökön is ellenőrizzük - va
 telefon NEM kell, elég az utánzás (Chrome CPU-fojtás; a 4× ≈ középkategória). A célkészülék
 mérése tehát felső korlát, nem cél. (Az elv a CLAUDE.md „Célkészülék" szakaszában is áll.)
 
-**F) Valódi telefon (M0c, alapkör) - a célkészülék (felső kategóriás Android), Chrome 153**
+**F) Valódi telefon (M0c) - a célkészülék (felső kategóriás Android, Chrome): az alapkör
+2026-10-01-jén, az 50 000 idézet és a 10 000 jegyzet 2026-12-02-án**
 
-| | idézet 10k | idézet 30k |
-|---|---|---|
-| első szinkron: tételes visszafejtés (WebCrypto / @noble) | 0,58 / 0,63 s | 1,55 s / - |
-| szókincs-index építése | 0,36 s | 1,09 s |
-| hideg indítás: tételes / minden vödör / index | 0,28 / 0,06 / 0,03 s | 1,54 / 0,20 / 0,08 s |
-| keresés, legrosszabb: pásztázás / index | 4,4 / 5,7 ms | 13 / 13 ms |
-| IndexedDB-írás: vödrök / tételes | 0,05 / 1,2 s | 0,20 / 3,6 s |
+| | idézet 10k | idézet 30k | idézet 50k | jegyzet 10k |
+|---|---|---|---|---|
+| első szinkron: tételes visszafejtés (WebCrypto / @noble) | 0,58 / 0,63 s | 1,55 s / - | 8,1 s (l. lent) / - | 0,48 s / - |
+| szókincs-index építése | 0,36 s | 1,09 s | 2,2 s | 1,9 s |
+| hideg indítás: tételes / minden vödör / index | 0,28 / 0,06 / 0,03 s | 1,54 / 0,20 / 0,08 s | 1,54 / 0,43 / 0,09 s | 1,14 / 0,38 / 0,08 s |
+| keresés, legrosszabb: pásztázás / index | 4,4 / 5,7 ms | 13 / 13 ms | 23 / 18 ms | 15 / 21 ms |
+| IndexedDB-írás: vödrök / tételes | 0,05 / 1,2 s | 0,20 / 3,6 s | 0,15 / 5,5 s | 0,07 / 1,4 s |
 
 Renderelés: 1 000 kártya 0,48 s festés / 0,43 s húzás-indulás; 2 000: 1,2 / 0,70 s;
 **5 000: 3,4 / 2,8 s; ablakozva 0,07 / 0,04 s.** Ez a telefon felső kategóriás: a 4×-es
@@ -414,6 +415,16 @@ fojtásnál jóval gyorsabb, a lánc lépései az asztali 1× 0,6-2,5-szörösei
 nem változtat; a D2-nél viszont kimondandó, hogy EZEN a telefonon, idézet-alakkal 30 000-ig a
 pásztázós indítás is gyors (0,2 s) - az index előnye a jegyzet-alaknál, 50 000 fölött, gyengébb
 eszközön és a memóriában jelentkezik. (A `persist()`/kvóta a claude.ai-keretben nem mérvadó.)
+
+**Az 50 000 idézet és a 10 000 jegyzet (2026-12-02)** ezt a képet erősíti: a pásztázós indítás
+0,43, illetve 0,38 s, a legrosszabb keresés index nélkül is 25 ms alatt marad, az index építése
+(2,2, illetve 1,9 s) pedig a Workerben (D2) a felületet nem akasztja. A valódi tár hideg
+betöltése ugyanezen a telefonon 0,48 s (6.6 F3b-2): ez a „minden vödör" sor párja. **A tételes
+visszafejtés 8,1 s-a nem a kriptó ára:** ugyanez a munka ugyanebben a futásban, a tételes hideg
+indításban, IndexedDB-olvasással együtt 1,5 s volt. A valószínű ok a mérőlap memóriája abban a
+pillanatban - a generált adat, a 42 MB-os drót-szöveg és a feldolgozott sorok egyszerre élnek, a
+lap kupaca később is 436 MB -, de ez feltevés, nem mérés. A valódi szinkron laponként dolgozik,
+és a lapot utána eldobja; a valódi első szinkront az F3b-5 méri, a kupac csúcsával együtt.
 
 **G) Hálózat - az első szinkron átviteli formái (M0c, 2026-10-05)**
 
@@ -928,7 +939,8 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
 
 ### 6.6 Fázisok (mindegyik teszttel + mutáció-próbával)
 
-- **M0c - telefonos mérés:** az alapkör kész; a maradék mérések időzítése: 6.7.
+- **M0c - telefonos mérés:** kész (az alapkör 2026-10-01, a hálózat 10-05, az 50 000 idézet és a
+  10 000 jegyzet 12-02; 6.2 F és G); a mobilnetes futás opcionális (6.7).
 - **✅ F3-0 - sorrend-modell (D1), MINDEN szekcióra - KÉSZ (2026-10-02),** három commitban
   (a részletek és a mérés: D1, D7). Minden kapu zöld volt commitonként; a mutáció-próbák
   (az 1. commitban 17, a 2.-ban 46, a 3.-ban 6) egy-egy ekvivalens mutánstól eltekintve mind
@@ -1234,8 +1246,8 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
     `DeleteAndModal`-ban már megvan - ide teszt kerül.
   - **F3b-5 - mérés + lezárás.** Telefonon és 4×-es fojtással: az első teljes szinkron 50 000
     idézettel (idő, a leghosszabb főszál-feladat, IndexedDB-méret), hideg indítás, delta, és a
-    `persist()` válasza éles HTTPS-originen. Mellé a függő mérések: 50 000 idézet + 10 000
-    jegyzet a telefonon (6.7), és a szinkron globális olvasási plafonja (6.4 e).
+    `persist()` válasza éles HTTPS-originen. Mellé a függő mérés: a szinkron globális olvasási
+    plafonja (6.4 e).
   - **Biztonságos kontextus:** a WebCrypto, a Web Locks és a `persist()` csak HTTPS-en vagy
     `localhost`-on él, ezért az E2EE-szekció biztonságos kontextust KÖVETEL (kapu - HTTP-n az
     E2EE úgyis díszlet, 2.). A fejlesztői ellenőrzés fej nélküli Chrome-mal, `localhost`-on megy.
@@ -1254,10 +1266,9 @@ WireGuard mérés elmaradt** (a user döntése: mobiladat, ~420 MB lett volna); 
 kellett, mert az otthoni feltöltés felső korlátja alsó korlátot ad az időre. Ami így nem
 ismert: a valódi úton mért pontos idő, és hogy a lapok közti szünet mennyibe kerül mobilneten
 (a lap-átfedés ezt formától függetlenül elrejti). Ha egyszer adódik, idegen Wi-Fin (mobiladat
-nélkül) egy ~50 MB-os célzott futás pontosíthatja - nem feltétele semminek. **Hátra** (a
-user kérésére a projekt memóriája jegyzi, és a legalkalmasabb pillanatban kerül elő): 50 000
-idézet + 10 000 jegyzet a mérőlapon - legkésőbb az F3c (index) előtt, de bármikor futhat.
-Gyengébb eszközre utánzással mérünk, valódi gyengébb telefon nem kell.
+nélkül) egy ~50 MB-os célzott futás pontosíthatja - nem feltétele semminek. **Az 50 000 idézet
+és a 10 000 jegyzet is lefutott** (2026-12-02; 6.2 F). Gyengébb eszközre
+utánzással mérünk, valódi gyengébb telefon nem kell.
 
 Privát mérőlap a claude.ai-on (a link a projekt memóriájában; HTTPS kell hozzá, mert a
 WebCrypto és a tárhely-API-k csak biztonságos kontextusban élnek - a Pi-n ez még nincs).
@@ -1354,8 +1365,8 @@ változik.
   Mérendő: a kitakarás a telefon app-váltójában és a Chrome lapráccsában (szemmel, root
   nélkül), és hogy a lapok közti csatorna üzenetei egy elrejtés és visszatérés körül milyen
   sorrendben érkeznek.
-- ⏳ F3: a maradék telefonos mérés (50 000 idézet + 10 000 jegyzet, 6.7) - az F3b-5-ben. A D5
-  újranézve (2026-10-05); a mobilnetes hálózati mérés opcionális (6.7).
+- ✅ F3: a telefonos mérés kész - az 50 000 idézet és a 10 000 jegyzet 2026-12-02-én (6.2 F); a
+  D5 újranézve (2026-10-05); a mobilnetes hálózati mérés opcionális (6.7).
 - ⏭ Később (a user kérése, 2026-10-21): **visszaállítás a helyi ép példányból** - ha egy elem
   borítékja a szerveren sérült, az F3b tükre megőrzi az utolsó ép helyi példányt (6.6 F3b); egy
   gomb ezt mentené vissza friss borítékkal, ugyanazzal az `_id`-vel.
