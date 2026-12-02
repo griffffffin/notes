@@ -34,7 +34,7 @@ production build leaves it empty (`.env.production`), so the app calls its own o
 | [`src/components/User/`](src/components/User) | sign-up, sign-in and the lock screen |
 | [`src/contexts/`](src/contexts) | authentication and theme |
 | [`src/e2ee/`](src/e2ee) | the crypto core: master key, AES-GCM envelopes, section content, local cache keys (HKDF), base64 |
-| [`src/sync/`](src/sync) | the local mirror: the pure sync core, the item map, the store interface, the in-memory store, and the browser salt |
+| [`src/sync/`](src/sync) | the local mirror: the pure sync core, the item map, the store interface, the in-memory store, the encrypted IndexedDB store, and the browser salt |
 | [`src/types/api.ts`](src/types/api.ts) | valibot schemas for every server response; the TypeScript types are derived from them |
 | [`src/paths.ts`](src/paths.ts), [`src/endpoints.ts`](src/endpoints.ts) | route and API addresses, each defined once |
 | [`src/test/`](src/test) | shared test helpers |

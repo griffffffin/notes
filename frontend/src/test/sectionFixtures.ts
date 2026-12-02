@@ -26,12 +26,17 @@ const testSection: SectionDescriptor<TestContent> = {name: "contract-test", cont
 
 /* Egy szekció a tesztekhez: a leírója, egy n-edik, a többitől különböző, érvényes tartalom, és
    UGYANAZ a tartalom más kulcs-sorrenddel (egy régebbi app-verzió így is sorosíthatott - a mag
-   ettől nem tekintheti változásnak, l. sync/mirror.ts sameJson). */
+   ettől nem tekintheti változásnak, l. sync/mirror.ts sameJson). A `big` egy NAGY, érvényes
+   tartalom (több mint 64 000 karakter): a lemezes tár az ilyet saját rekordban tartja. */
 export type SectionCase<T> = {
     readonly section: SectionDescriptor<T>;
     readonly content: (n: number) => T;
     readonly reordered: (n: number) => T;
+    readonly big: (n: number) => T;
 };
+
+/* Egy nagy, n-től függő szöveg: a nagy elem határa fölött (sync/indexedDbStore.ts), ékezettel. */
+const bigText = (n: number): string => `${n}. nagy elem - ` + "árvíztűrő tükörfúrógép ".repeat(3000);
 
 export const quoteCase: SectionCase<QuoteContent> = {
     section: quoteSection,
@@ -45,6 +50,7 @@ export const quoteCase: SectionCase<QuoteContent> = {
         const {quote, author, fontSize, createdAt} = quoteCase.content(n);
         return author === undefined ? {createdAt, fontSize, quote} : {createdAt, author, fontSize, quote};
     },
+    big: (n) => ({...quoteCase.content(n), quote: bigText(n)}),
 };
 
 export const testCase: SectionCase<TestContent> = {
@@ -59,6 +65,7 @@ export const testCase: SectionCase<TestContent> = {
         const {title, tags, pinned, meta} = testCase.content(n);
         return {meta: {note: meta.note, level: meta.level}, pinned, tags, title};
     },
+    big: (n) => ({...testCase.content(n), tags: [bigText(n)]}),
 };
 
 /* Szerver-szerű azonosító (24 hexa-jegy, mint egy ObjectId szöveg-alakja). */

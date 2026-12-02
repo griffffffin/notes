@@ -72,7 +72,7 @@ export type WriteOp =
 /* Egy rekord elvárt állapota az írás pillanatában: `token: undefined` = a kulcs alatt nincs
    rekord; különben a rekord egy objektum, aminek a `token` mezője pontosan ez a szöveg. Egy más
    alakú rekord (sérült, régi formátumú) egyik feltételt sem teljesíti. */
-type Expectation = {readonly store: string; readonly key: IDBValidKey; readonly token: string | undefined};
+export type Expectation = {readonly store: string; readonly key: IDBValidKey; readonly token: string | undefined};
 
 type WriteOutcome =
     | {readonly kind: "committed"}

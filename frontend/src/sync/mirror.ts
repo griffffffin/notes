@@ -10,7 +10,7 @@
    és kimerítően tesztelhetők (mutáció-próbával is), és a szabályaik egyetlen helyen élnek - a két
    tár-háttér (memória és IndexedDB) nem ismétli, csak tárolja az eredményt. A titkosítás a HATÁROKON
    történik: a hálózat felől a lap már visszafejtve érkezik ide (a szinkron-motor fejti, F3b-3), a
-   lemez felé pedig az IndexedDB-tár titkosít írás előtt (F3b-2, 3. pont). A kulcs ide be sem jön.
+   lemez felé pedig az IndexedDB-tár titkosít írás előtt (indexedDbStore.ts). A kulcs ide be sem jön.
 
    A LAP. A szerver lapja (controllers/sync.js) a kurzortól a következő kurzorig MINDEN változást
    hoz: a változott elemeket és a törlések sírköveit, seq-sorrendben. Ide már a motor által
@@ -29,8 +29,58 @@ import {ItemMap} from "./itemMap";
 
 /* MIÉRT SÉRÜLT EGY ELEM (E2EE.md 6.6 „Hibás boríték"): "gcm" = a boríték nem a mi kulcsunkkal vagy
    nem ehhez a helyhez készült (sérülés, kliens-hiba, vagy aki közvetlenül az adatbázisba ír); "json"
-   és "schema" = a GCM rendben, tehát a mi kódunk írta, de egy másik verzió más alakkal. */
-type Damage = "gcm" | "json" | "schema";
+   és "schema" = a GCM rendben, tehát a mi kódunk írta, de egy másik verzió más alakkal. Az értékek
+   listája is innen jön: a lemezes tár ezzel ellenőrzi a visszaolvasott jelölőt (egy saját másolat
+   némán elcsúszhatna). */
+export const DAMAGES = ["gcm", "json", "schema"] as const;
+type Damage = (typeof DAMAGES)[number];
+
+/* A TÜKÖR VÁLTOZTATHATATLAN - és ez nem megállapodás, hanem ki van kényszerítve, két rétegben.
+
+   MIÉRT KELL. A tükörre több hely épít úgy, hogy NEM másol: a térkép a változatlan részeit a régi
+   pillanatképpel közösen használja (itemMap.ts), a felület az objektum-azonosságból tudja, mit nem
+   kell újrarajzolni, a lemezes tár pedig a következő íráshoz a hívóval UGYANAZT a tükröt tartja
+   (indexedDbStore.ts) - egy másolat 50 000 elemnél tíz megabájtokkal növelné a memória-igényt. Ha
+   bárki átírna egy tükörbeli elemet vagy tartalmat, az egy régi pillanatképet is átírna, a lemezes tár
+   pedig a következő íráskor egy el nem mentett változatot írna ki - csendben (MÉRVE 2026-11-27: a
+   szerződés-teszt a régi kódon pontosan ezt mutatta).
+
+   A KÉT RÉTEG: (1) TÍPUS - a tartalom mélyen csak olvasható (`Immutable`), így egy átírást már a fordító
+   megfog; az elem mezői eleve `readonly`-k. (2) FUTÁS - ami a tükörbe kerül, az fagyasztott
+   (`Object.freeze`, a beágyazott objektumokra is): ha egy kód mégis átírná, az ES-modulok szigorú
+   módjában azonnal `TypeError` - hangosan, nem némán. A fagyasztás elemenként egyszeri, és csak a
+   saját mezőit járja be. */
+export type Immutable<T> = T extends readonly (infer U)[] ? readonly Immutable<U>[]
+    : T extends object ? {readonly [K in keyof T]: Immutable<T[K]>} : T;
+
+/* Egy JSON-alakú érték fagyasztása a beágyazott objektumaival együtt. A már fagyasztottat nem járja be
+   újra: ami fagyasztott, azt mi fagyasztottuk, tehát a belseje is az. (Az újrabejárás is helyes eredményt
+   adna, csak lassabban - a mutáció-próbán ezért ekvivalens.) */
+function deepFreeze<T>(value: T): T {
+    if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
+        Object.freeze(value);
+        for (const nested of Object.values(value)) deepFreeze(nested);
+    }
+    return value;
+}
+
+/* Egy tartalom a tükörbe: fagyasztva, és a típusa is ezt mondja. A TypeScript egy általános `T`-re nem
+   tudja belátni, hogy a `T` érték `Immutable<T>`-ként is megállja a helyét (a feltételes típust nem bontja
+   ki), ezért itt - és CSAK itt - kimondjuk; a kimondás igaz, mert közvetlenül előtte a fagyasztás
+   megtörtént. Minden tartalom ezen át lép a tükörbe (mag, memória-tár, lemezes tár). */
+export function immutableContent<T>(content: T): Immutable<T> {
+    deepFreeze(content);
+    // oxlint-disable-next-line typescript/consistent-type-assertions
+    return content as Immutable<T>;
+}
+
+/* Egy elem a tárba: ha már változtathatatlan (fagyasztott - a mag minden elemet így gyárt), változatlanul,
+   különben (pl. egy kézzel épített, a hívónál írható objektum) MÁSOLATKÉNT, fagyasztva. Így a tár soha nem
+   oszt meg olyat, amit a hívó később átírhat - és a fő úton mégsem másol. (A fagyasztott elem másolása is
+   helyes eredményt adna, csak a memóriát duplázná - a mutáció-próbán ezért ekvivalens.) */
+export function immutableItem<T>(item: MirrorItem<T>): MirrorItem<T> {
+    return Object.isFrozen(item) && Object.isFrozen(item.content) ? item : deepFreeze(structuredClone(item));
+}
 
 export type MirrorItem<T> = {
     readonly _id: string;
@@ -39,7 +89,7 @@ export type MirrorItem<T> = {
     readonly seq: number;
     /* Az utolsó ÉP tartalom ezen az eszközön. `undefined`: ennek az elemnek itt még soha nem volt ép
        változata - és ha `damage` is van, a tartalma senki számára nem olvasható. */
-    readonly content: T | undefined;
+    readonly content: Immutable<T> | undefined;
     /* A legutóbbi változat sérülése. Ha van, a `content` (ha van) a korábbi, ép változat: a hibás
        verzió nem írja felül, csak megjelöli (E2EE.md 6.6). */
     readonly damage: Damage | undefined;
@@ -82,10 +132,15 @@ export type Change<T> = {
     /* Felírandó (új vagy felülírt) elemek, és a törlendő azonosítók - a kettő diszjunkt. */
     readonly put: readonly MirrorItem<T>[];
     readonly remove: readonly string[];
-    /* Akiknek az ép TARTALMA (a hivatkozása) változott. Az IndexedDB-tár ebből tudja, mely vödröket
-       kell újraírni (a sorrend, a seq, a sérülés-jelölő és a megerősítés a manifestben él), a
-       felület pedig, mely kártyák rajzolódnak újra. */
+    /* Akiknek az ép TARTALMA (a hivatkozása) változott: a felület ebből tudja, mely kártyák
+       rajzolódnak újra. (A lemezes tár nem ebből dönt: ott egy rész az elemei metaadatát és tartalmát
+       együtt hordozza, tehát minden `put` és `remove` újraírja a részét - E2EE.md 6.6 F3b-2, „C+".) */
     readonly contentChanged: readonly string[];
+    /* A lap zárja-e a futást: a szerver szerint most nincs több lap (a lap `done`-ja). A lemezes tár
+       ebből tudja, mikor építse fel a részeit: a nem záró lapokat gyűjtő-rekordba írja, és a záró lap
+       építi fel egyszer, amit a futás érintett - egy több lapos delta így nem írja újra laponként az egész
+       tárat (indexedDbStore.ts). Záró lap után a tükör mindig teljes (l. applyPage). */
+    readonly done: boolean;
 };
 
 export type PageOutcome<T> =
@@ -160,10 +215,10 @@ function firstDuplicateId<T>(page: DecodedPage<T>): string | undefined {
    változat csak megjelöli. A beérkező változat a jelenlegi kör része: megerősített. */
 function merge<T>(existing: MirrorItem<T> | undefined, incoming: DecodedItem<T>): MirrorItem<T> {
     const base = {_id: incoming._id, order: incoming.order, seq: incoming.seq, confirmed: true};
-    if ("damage" in incoming) return {...base, content: existing?.content, damage: incoming.damage};
+    if ("damage" in incoming) return Object.freeze({...base, content: existing?.content, damage: incoming.damage});
     const kept = existing?.content;
-    const content = kept !== undefined && sameJson(kept, incoming.content) ? kept : incoming.content;
-    return {...base, content, damage: undefined};
+    const content = kept !== undefined && sameJson(kept, incoming.content) ? kept : immutableContent(incoming.content);
+    return Object.freeze({...base, content, damage: undefined});
 }
 
 /* Egy lap alkalmazása a tükörre.
@@ -215,7 +270,7 @@ export function applyPage<T>(mirror: Mirror<T>, from: string | null, page: Decod
 
     if (page.reset)
         for (const item of mirror.items.values())
-            if (item.confirmed) put.set(item._id, {...item, confirmed: false});
+            if (item.confirmed) put.set(item._id, Object.freeze({...item, confirmed: false}));
 
     for (const incoming of page.items) {
         const existing = current(incoming._id);
@@ -254,6 +309,7 @@ export function applyPage<T>(mirror: Mirror<T>, from: string | null, page: Decod
         put: [...put.values()],
         remove: [...remove],
         contentChanged: [...contentChanged],
+        done: page.done,
     };
     const next = applyChange(mirror, change);
     if (page.done && next.items.size !== page.count)

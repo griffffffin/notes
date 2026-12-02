@@ -46,6 +46,30 @@ function describeMirror<T>(name: string, {content, reordered}: SectionCase<T>): 
     };
 
     describe(`a tiszta mag (${name})`, () => {
+        describe("változtathatatlanság (a tükör fagyasztott - mirror.ts „A tükör változtathatatlan\")", () => {
+            const deeplyFrozen = (value: unknown): boolean =>
+                typeof value !== "object" || value === null || (Object.isFrozen(value) && Object.values(value).every(deeplyFrozen));
+
+            it("amit egy lap gyárt - ép, sérült és újrakezdéskor megjelölt elem -, az fagyasztott, a tartalma mélyen is", () => {
+                const mirror = fullMirror(3);
+                const damaged: DecodedItem<T> = {_id: itemId(2), order: 2, seq: 99, damage: "gcm"};
+                const marked = applied(applyPage(mirror, "c0", page("r1", {reset: true, items: [good(4, 1), damaged]})));
+                for (const produced of [...mirror.items.values(), ...marked.change.put]) {
+                    expect(deeplyFrozen(produced)).toBe(true);
+                    // Az ES-modul szigorú módjában az átírás nem némán marad el, hanem dob.
+                    expect(() => Object.assign(produced, {order: -1})).toThrow(TypeError);
+                }
+            });
+
+            it("a beérkező tartalom-objektumot fagyasztja (a mag a sajátjaként tartja meg, nem másolja)", () => {
+                const fresh = content(1);
+                const {next} = applied(applyPage(emptyMirror<T>(), null,
+                    page("c1", {reset: true, items: [{_id: itemId(1), order: 1, seq: 1, content: fresh}]})));
+                expect(itemOf(next, itemId(1)).content).toBe(fresh);
+                expect(deeplyFrozen(fresh)).toBe(true);
+            });
+        });
+
         describe("folytonosság-őr", () => {
             it("más kurzorról kért lap: stale, semmi nem változik", () => {
                 const mirror = fullMirror(2);
@@ -165,6 +189,29 @@ function describeMirror<T>(name: string, {content, reordered}: SectionCase<T>): 
                 const changed = applied(applyPage(damaged, "c1", page("c2", {items: [{...good(6, 41), _id: itemId(1)}]})));
                 expect(itemOf(changed.next, itemId(1)).content).toEqual(content(6));
                 expect(changed.change.contentChanged).toEqual([itemId(1)]);
+            });
+        });
+
+        describe("a futás vége (`done`): a változás a lapét viszi tovább", () => {
+            it("nem záró lap: done hamis - egy teljes tükrön is, és a tükör teljes marad", () => {
+                const outcome = applied(applyPage(fullMirror(3), "c0", page("c1", {items: [good(1, 99)]})));
+                expect(outcome.change.done).toBe(false);
+                expect(outcome.change.complete).toBe(true);
+            });
+
+            it("záró lap: done igaz, és a tükör teljes", () => {
+                const outcome = applied(applyPage(fullMirror(3), "c0", done("c1", 3, {items: [good(1, 99)]})));
+                expect(outcome.change.done).toBe(true);
+                expect(outcome.change.complete).toBe(true);
+            });
+
+            it("újrakezdés: a jelölő lap nem zár (done hamis, a tükör nem teljes), a kör záró lapja zár", () => {
+                const marked = applied(applyPage(fullMirror(3), "c0", page("r1", {reset: true, items: [good(1, 1)]})));
+                expect(marked.change.done).toBe(false);
+                expect(marked.change.complete).toBe(false);
+                const closed = applied(applyPage(marked.next, "r1", done("r2", 1)));
+                expect(closed.change.done).toBe(true);
+                expect(closed.change.complete).toBe(true);
             });
         });
 
@@ -292,7 +339,7 @@ describe("applyChange", () => {
         const item = (id: string, seq: number): MirrorItem<string> =>
             ({_id: id, order: 1, seq, content: id, damage: undefined, confirmed: true});
         const mirror: Mirror<string> = {cursor: "a", complete: true, items: ItemMap.of([item("x", 1), item("y", 2)])};
-        const next = applyChange(mirror, {cursor: "b", complete: true, put: [item("z", 3)], remove: ["x"], contentChanged: ["z"]});
+        const next = applyChange(mirror, {cursor: "b", complete: true, put: [item("z", 3)], remove: ["x"], contentChanged: ["z"], done: true});
         expect([...next.items.keys()].toSorted()).toEqual(["y", "z"]);
         expect([...mirror.items.keys()].toSorted()).toEqual(["x", "y"]);
         expect(next.cursor).toBe("b");

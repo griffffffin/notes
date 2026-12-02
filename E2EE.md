@@ -859,8 +859,8 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
   jelszó.)
 - **Titkosítás:** AES-256-GCM, blobonként friss 96 bites IV (a véletlen-IV ütközés a várható
   írásszámnál elhanyagolható); **AAD = `notes-local|v1|<szekció>|<blob>|<blob-verzió>`**, a
-  verziókat a manifest rögzíti → egy régi vödör visszacsempészése vagy két vödör felcserélése
-  GCM-hibát ad.
+  verziókat a szekció feje rögzíti → egy régi rekord visszacsempészése vagy két rekord
+  felcserélése GCM-hibát ad.
 - **Az eszköz-titok (O6):** 32 véletlen bájt eszközönként a szerveren (atomi születés, mint a
   `draftKey`-nél), a kliens eszköz-azonosítója alapján (fiókonként származtatott, 6.6 F3b-2;
   borsozva tárolva, F3b-1). Ha a szerver törli, a lemezen
@@ -1062,18 +1062,22 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
     gyűjtő-rekordokat, a nagy elemek rekordjait), a címke-kulcs pedig HMAC-cal a szekció NEVE
     helyett álló címkét számolja - a lemezen a rekordok kulcsában így nem a szekció neve áll
     (`e2ee/localKeys.ts`; a nevek a C+ szerkezetéből, 2026-11-26). Egy nyílt
-    **kulcs-ujjlenyomat** (külön HKDF-cél) választja szét a két esetet, ami különben ugyanúgy
-    nézne ki: eltér = az eszköz-titok cserélődött (kijelentkezés máshol, 7 nap) → csendes
-    törlés + újraszinkron; egyezik, de a GCM bukik = integritás-hiba → törlés + újraszinkron +
-    jelentés. Az ujjlenyomat nem ad új próbakövet (bármelyik titkosított vödör ugyanannyit árul
-    el a kulcsról), és aki a lemezre ír, az átírásával csak egy jelentést nyelhet el -
-    tartalmat nem csempészhet be. **Tárolás - a user döntése, 2026-11-05 („C+"):** szekciónként
+    **kulcs-ujjlenyomat** (külön HKDF-cél, az adatbázis meta-rekordjában) választja szét a két
+    esetet, ami különben ugyanúgy nézne ki: eltér = az eszköz-titok cserélődött (kijelentkezés
+    máshol, 7 nap) → csendes kiürítés + teljes szinkron; egyezik, de egy rekord GCM-je bukik =
+    integritás-hiba → csak az a rekord esik ki, a többiről a szekció teljes újraszinkronja dönt,
+    és jelentés készül (6.5, a kiürítés 2. pontja). Az ujjlenyomat nem ad új próbakövet (bármelyik
+    titkosított rekord ugyanannyit árul el a kulcsról), és aki a lemezre ír, az átírásával csak
+    egy jelentést nyelhet el - tartalmat nem csempészhet be. **Tárolás - a user döntése,
+    2026-11-05 („C+"):** szekciónként
     256 **rész**, az azonosító hash-e szerint (ugyanaz a felosztás, mint a memóriabeli tükör
     részei, `sync/itemMap.ts`); egy rész a saját elemeinek metaadatát ÉS tartalmát hordozza, és egy
     lap pontosan azokat a részeket írja újra, amelyek változtak. Mellé szekciónként egy kis **fej**
-    (kurzor, `complete`, a részek verziói, a CAS-token). A tömeges betöltés (első szinkron,
-    újrakezdési kör) laponként egy hozzáfűzött **gyűjtő-rekordba** ír, a részek a kör végén egyszer
-    épülnek - így laponként folytatható, és nem írja újra lapról lapra az egészet. A nagy elem (kb.
+    (kurzor, `complete`, a részek verziói, a CAS-token). Minden lap, ami nem zárja a futást (az első
+    szinkron és az újrakezdési kör lapjai, és egy teljes tükrön a több lapos delta is), egy
+    hozzáfűzött **gyűjtő-rekordba** ír; a részeket a futás záró lapja építi fel egyszer, és utána
+    nem marad gyűjtő-rekord - így laponként folytatható, és nem írja újra lapról lapra az
+    egészet. A nagy elem (kb.
     64 KB fölött) saját rekordot kap. AAD a 6.5 szerint, a verziókkal. Miért nem a korábbi terv
     (sűrű vödrök + egy manifest): az minden lapnál a TELJES manifestet írta volna újra (50 000
     elemnél MB-ok egy egyelemes deltánál is), a vödrei a létrehozás ideje szerint csoportosítottak
@@ -1102,6 +1106,41 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
       arany boríték köti a szerveren tárolt alakhoz (a backend befagyasztott vektora,
       `quoteContent.test.ts`), szerződés-teszt a mentés-visszafejtő címkéjéhez
       (`frontendContract.test.js`: a mentésfájl neve = `Quotes.exportName`).
+    - **✅ Az IndexedDB-tár - KÉSZ (2026-12-02), NEM élesítve.** `sync/idb.ts`: egy írás KÉSZ
+      műveletlista (adat, nem callback) egyetlen tranzakcióban, a kriptó mind előtte - a tranzakció
+      így nem záródhat be egy várakozás alatt -, feltétellel (CAS) egy rekord tokenjére; a kimenet
+      sikeres, ütközés vagy elérhetetlen (a tele kvóta is), a programozói hiba hangos.
+      `sync/indexedDbStore.ts`: a fenti C+ szerkezet, a rekordok kulcsában a szekció címkéjével. Egy
+      írás feltétele a meta-rekord KORSZAKA (egy törlés újat ad) és a szekció fejének tokenje. A
+      meta az ujjlenyomatot is hordozza, és a tár csak a saját kulcsainak adatbázisán dolgozik: egy
+      régi kulcsú lap a más kulcsú rekordokat nem nézheti sérültnek, és nem „javíthatja ki" őket. A
+      metát megnyitáskor a `prepareDatabase` készíti elő, zár nélkül, feltételes írással. A betöltés
+      mindent ellenőriz (GCM, a fej verziói, séma); egy hibás rekord elemei kiesnek, a szekció a
+      túlélőkből újraíródik kurzor nélkül, és a teljes újraszinkron dönt a többiről. A tár tükre
+      változtathatatlan (mélyen fagyasztva), így a hívó sem írhatja át a tárolt elemet; a
+      fagyasztás a betöltés legfeljebb 7%-a. **A gyűjtő-szabály MÉRVE:** öt lap ezer-ezer változással (egy
+      másik eszközön végzett tömeges szerkesztés vagy import) laponként az egész tárat írta volna
+      újra; a záró lapig gyűjtve 4× fojtással 8,2 s helyett 2,0 s. **MÉRVE (50 000 idézet, a valódi
+      tár és kulcsok, 2026-12-01/02; a mérőszkriptek a repón kívül élnek):**
+
+      | | telefon (célkészülék, Chrome) | laptop 1× / 4× (Chrome) | Pi 4: Chromium / Firefox / WebKit |
+      |---|---|---|---|
+      | első teljes szinkron, 50 lap (mag + tár, hálózat és borítékok nélkül) | 2,3 s | 1,6 / 4,6 s | 8,2 / 11,5 / 9,6 s |
+      | hideg betöltés | 0,48 s | 0,35 / 1,29 s | 2,8 / 3,3 / 3,0 s |
+      | 1 elemes delta | 30 ms | 12 / 18 ms | 28 / 31 / 27 ms |
+      | 1000 elemes delta, egy lapon | 0,46 s | 0,39 / 1,57 s | 3,5 / 4,8 / 3,9 s |
+      | 5 lapos delta, laponként 1000 változással | 0,69 s | 0,63 / 2,0 s | 4,1 / 6,0 / 4,6 s |
+      | újrakezdési kör | 3,9 s | 2,4 / 7,5 s | 12,5 / 16,5 / 15,6 s |
+
+      A tükör 81 MB a JS-kupacban (Chromium). A Pi CPU-jában nincs AES-utasítás, ott a visszafejtés
+      1,0-1,3 s a betöltésből (a telefonon 22 ms): a Pi a gyenge, AES-gyorsítás nélküli eszköz
+      pesszimista mintája. A telefonon a betöltés felét maga az IndexedDB-olvasás adja (258 ms); ott
+      a mérőlap a két fázist egy lapon belül futtatta, böngésző-újraindítás nélkül. A lemezen (a
+      profil valódi fájlmérete; az élő adat 31,5 MB) a Chromium-profil 34-42 MB, a Firefox és a
+      WebKit (SQLite) a felszabadult helyet nem adja vissza azonnal: 63-95 MB; a böngésző becslése
+      (`navigator.storage.estimate()`) ettől eltér, WebKitben többszörösen. Az újrakezdési kör
+      jelölő lapja (4×-en 1,9 s, és a lemezen +31,5 MB) az F3b-3-ban utasítássá válik, és nem másolja le a
+      meglévő elemeket (a user döntése, 2026-12-01).
   - **F3b-3 - a szinkron-motor.** `fetch` - az axios csak a teljes törzs után tér vissza, a
     lap-átfedéshez viszont a fejléc kell előbb; a 401-, időtúllépés- és szerződés-hiba-szabályok
     közös segédből, hogy ne csússzanak el a `handleAxios`-tól. Legfeljebb 2 úton lévő kérés,
