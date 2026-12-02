@@ -141,6 +141,12 @@ flowchart LR
   disk (measured), so deleting the bytes is not enough. The keys the server holds for a client
   (the wrapped master key, the per-device secrets, the draft key) are themselves stored sealed
   with a server-side pepper, so a leaked database dump alone does not reveal them.
+- **What a copy of the device's disk still shows: names, not content.** The browser writes every
+  visited address to its history, including the ones the app changes without a page load
+  (measured in Chrome), and a web page cannot switch that off. The addresses name the
+  section, a to-do category or colour, and the id of an opened item. The app itself keeps two
+  such names in local storage: the last opened section, and while a failed save is kept as a
+  draft, a storage key with the draft's section and item id (the draft itself is encrypted).
 - **Least privilege on the host.** The app runs as its own service user, every systemd unit
   is sandboxed, the units that only send mail run as dynamic users, and scripts run by root
   or a system user get their secrets as systemd credentials instead of sourcing a file. The

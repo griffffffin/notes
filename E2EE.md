@@ -80,6 +80,12 @@ VPS-szolgáltató memória-hozzáférése) ellen véd. Ezután a szerver csak **
   - **a vágólap**: ami az appból kimásolódik, a rendszer vágólapjára (és a billentyűzet vagy az
     operációs rendszer vágólap-előzményébe, akár felhős szinkronjába) kerül, a titkosításunkon
     kívül;
+  - **a böngészési előzmények**: a böngésző minden meglátogatott címet a profiljába ír, azt is,
+    amit az app oldalbetöltés nélkül vált (MÉRVE, Chrome, friss profil: a `pushState`-tel
+    nyitott `/quotes/update/<id>` és `/to-dos/category/<név>` bekerült a History adatbázisba); a
+    Chromium alapból 90 napig őrzi, és a Chrome-szinkron, ha be van kapcsolva, a Google-hoz is
+    elviszi. A címekben a szekció neve, a to-do kategóriák és színek neve, valamint a megnyitott
+    elemek azonosítója áll, a tartalom nem. Lapból nem tiltható; a privát ablak nem ír előzményt;
   - a Chrome **AI-alapú előzmény-keresése**, ha a felhasználó bekapcsolja, a látott oldalak
     szövegéből részleteket tárol a profilban; lap-szintű tiltását nem találtuk, és titkosítani
     sem lehet előle, mert a végpont maga a böngésző: amit a felhasználó olvas, azt a böngésző
@@ -87,6 +93,12 @@ VPS-szolgáltató memória-hozzáférése) ellen véd. Ezután a szerver csak **
     képernyőolvasót, a másolást és a keresést rontaná el);
   - a felhasználó saját választásai: bővítmények, jelszókezelő-szinkron, felhős billentyűzet,
     összeomlás-jelentések.
+
+  Amit maga az app hagy NYÍLTAN a lemezen (a localStorage-ban): az utolsó megnyitott szekció
+  útját (`lastSection`, hogy a gyökér oda nyíljon), és amíg egy sikertelen mentés piszkozata él,
+  a piszkozat kulcsát, ami a szekció nevét és az elem azonosítóját tartalmazza
+  (`notes-draft:quotes:<id>`; maga a piszkozat titkosított). Ezek ugyanazt árulják el, mint a
+  fenti előzmények, csak a törlésüket nem követik.
 
 ## 2. Élesítés-előfeltétel: HTTPS (ingyen), NEM a fizetős domain
 
