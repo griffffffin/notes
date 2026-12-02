@@ -14,14 +14,25 @@
      eszköz-titokból: ezek a titok lekérése ELŐTT kellenek (az azonosítóval kérjük le), és
      egy titok-csere után is ugyanazok maradnak - különben a régi adatbázis árván maradna a
      lemezen.
-   - Az ESZKÖZ-TITOK (32 bájt a szervertől, F3b-1) adja a kulcs-ujjlenyomatot, a vödör- és a
-     manifest-kulcsot. A titok tartósan csak a szerveren él: ha ott törlődik (kijelentkezés
-     máshol, 7 nap távollét), a lemezen maradt tár az MK ismeretében sem nyitható.
+   - Az ESZKÖZ-TITOK (32 bájt a szervertől, F3b-1) adja a kulcs-ujjlenyomatot és a tár három
+     kulcsát. A titok tartósan csak a szerveren él: ha ott törlődik (kijelentkezés máshol, 7 nap
+     távollét), a lemezen maradt tár az MK ismeretében sem nyitható.
+
+   A TÁR HÁROM KULCSA - a tár szerkezetéről nevezve (E2EE.md 6.6 F3b-2, „C+"):
+   - a FEJ-KULCS a szekciónkénti kis fej-rekordot titkosítja (kurzor, teljesség, a többi rekord
+     verziói - a szekció bizalmi gyökere);
+   - az ELEM-KULCS mindent, ami elem-adatot hordoz: a részeket (az elemek metaadata és tartalma
+     együtt), a tömeges betöltés gyűjtő-rekordjait és a nagy elemek saját rekordjait;
+   - a CÍMKE-KULCS nem titkosít, hanem a szekció NEVE helyett álló címkét számolja (HMAC, lent):
+     a lemezen a rekordok kulcsában így nem a „quotes" áll.
+   Célonként külön kulcs, mert így egy rekordfajta titkos szövege egy másik fajta kulcsával
+   soha nem nyílik - akkor sem, ha a rekordot a helyéhez kötő hitelesített adat (AAD)
+   összeállításában egyszer hiba volna. Ez a második, független réteg az AAD mellett.
 
    AZ UJJLENYOMAT NYÍLT, a tár mellett áll. Arra kell, hogy szétválassza a két esetet, ami
    különben ugyanúgy nézne ki: ha eltér, az eszköz-titok cserélődött (csendes törlés és
    újraszinkron); ha egyezik, és mégis bukik a GCM, az integritás-hiba (jelentés is jár
-   mellé). Próbakövet nem ad: bármelyik titkosított vödör ugyanannyit árul el a kulcsról.
+   mellé). Próbakövet nem ad: bármelyik titkosított rekord ugyanannyit árul el a kulcsról.
 
    A KULCSOK NEM KINYERHETŐK (`extractable: false`), és csak a memóriában élnek: a JS-ből
    sem lehet kiolvasni a bájtjaikat, csak titkosítani és visszafejteni velük. Lemezre a nem
@@ -41,6 +52,9 @@ const DEVICE_ID_BYTES = 16;
 export const DEVICE_SECRET_BYTES = 32;
 const DATABASE_NAME_BYTES = 16;
 const FINGERPRINT_BYTES = 16;
+/* A szekció-címke hossza: 128 bit bőven elég ahhoz, hogy két szekció címkéje ne ütközzön, és a
+   rekord-kulcsok rövidek maradjanak. */
+const SECTION_TAG_BYTES = 16;
 
 const INFO_PREFIX = "notes/local/v1/";
 const DATABASE_PREFIX = "notes-local-";
@@ -88,7 +102,10 @@ export async function deriveBrowserIdentity(masterKey: Uint8Array<ArrayBuffer>,
     return {deviceId: toBase64Url(deviceId), databaseName: DATABASE_PREFIX + toHex(databaseName)};
 }
 
-export type LocalKeys = {fingerprint: string; bucketKey: CryptoKey; manifestKey: CryptoKey};
+export type LocalKeys = {fingerprint: string; headKey: CryptoKey; itemKey: CryptoKey; sectionTagKey: CryptoKey};
+
+const AES_256_GCM: AesKeyGenParams = {name: "AES-GCM", length: 256};
+const HMAC_SHA_256: HmacImportParams = {name: "HMAC", hash: "SHA-256", length: 256};
 
 /* A nyers eszköz-titokra a levezetés után nincs többé szükség: a hívó, akié a puffer, utána
    nullákkal felülírja (E2EE.md 1.: ami a memóriában sincs, azt a swap sem viheti lemezre). */
@@ -96,13 +113,25 @@ export async function deriveLocalKeys(masterKey: Uint8Array<ArrayBuffer>,
                                       deviceSecret: Uint8Array<ArrayBuffer>): Promise<LocalKeys> {
     requireLength(deviceSecret, DEVICE_SECRET_BYTES, "eszköz-titok");
     const ikm = await importMasterKey(masterKey);
-    const aesKey = (purpose: string): Promise<CryptoKey> => crypto.subtle.deriveKey(
-        {name: "HKDF", hash: "SHA-256", salt: deviceSecret, info: info(purpose)}, ikm,
-        {name: "AES-GCM", length: 256}, false, ["encrypt", "decrypt"]);
-    const [fingerprint, bucketKey, manifestKey] = await Promise.all([
+    const derive = (purpose: string, algorithm: AesKeyGenParams | HmacImportParams, usages: KeyUsage[]): Promise<CryptoKey> =>
+        crypto.subtle.deriveKey({name: "HKDF", hash: "SHA-256", salt: deviceSecret, info: info(purpose)}, ikm,
+            algorithm, false, usages);
+    const [fingerprint, headKey, itemKey, sectionTagKey] = await Promise.all([
         hkdfBytes(ikm, deviceSecret, info("fingerprint"), FINGERPRINT_BYTES),
-        aesKey("buckets"),
-        aesKey("manifest"),
+        derive("head", AES_256_GCM, ["encrypt", "decrypt"]),
+        derive("items", AES_256_GCM, ["encrypt", "decrypt"]),
+        derive("section-tag", HMAC_SHA_256, ["sign"]),
     ]);
-    return {fingerprint: toHex(fingerprint), bucketKey, manifestKey};
+    return {fingerprint: toHex(fingerprint), headKey, itemKey, sectionTagKey};
+}
+
+/* A SZEKCIÓ CÍMKÉJE: a helyi tár ezzel jelöli a szekció rekordjait a lemezen, a neve helyett.
+   HMAC-SHA-256 a címke-kulccsal (kulcsos ujjlenyomat: a kulcs nélkül a címkéből nem derül ki,
+   melyik szekció, és nem is számolható ki egy névhez), az első 16 bájt hexában. Szekciónként
+   állandó, amíg az eszköz-titok ugyanaz; titok-csere után más - de akkor a tár amúgy is
+   törlődik (az ujjlenyomat eltér, l. fent). Ami a címke mellett a lemezen marad: a szekciónkénti
+   rekordszám és -méret, és hogy mi tartozik össze - a név nem (E2EE.md 6.5). */
+export async function sectionTag(sectionTagKey: CryptoKey, sectionName: string): Promise<string> {
+    const mac = await crypto.subtle.sign("HMAC", sectionTagKey, new TextEncoder().encode(sectionName));
+    return toHex(new Uint8Array(mac, 0, SECTION_TAG_BYTES));
 }

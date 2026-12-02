@@ -1,13 +1,14 @@
 import {describe, expect, it} from "vitest";
-import {BROWSER_SALT_BYTES, DEVICE_SECRET_BYTES, deriveBrowserIdentity, deriveLocalKeys, hkdfBytes}
+import {BROWSER_SALT_BYTES, DEVICE_SECRET_BYTES, deriveBrowserIdentity, deriveLocalKeys, hkdfBytes, sectionTag}
     from "./localKeys";
 
-/* A HELYI TÁR KULCSAINAK tesztjei - valódi Chromiumban (vitest.config.js, `chromium` projekt),
+/* A HELYI TÁR KULCSAINAK tesztjei - valódi böngészőkben (vitest.config.js, `browser` projekt),
    mert éles használatban a böngésző WebCrypto-ja számol, nem a Node-é.
 
-   AZ ARANY VEKTOROK egy FÜGGETLEN implementációból jönnek: a Node beépített HKDF-jéből és
-   AES-GCM-jéből (crypto.hkdfSync, createCipheriv), ugyanezekkel a bemenetekkel (a Pi-n
-   számolva, 2026-10-23). Két dolgot rögzítenek egyszerre: hogy a böngésző ugyanazt számolja,
+   AZ ARANY VEKTOROK egy FÜGGETLEN implementációból jönnek: a Node beépített HKDF-, AES-GCM- és
+   HMAC-függvényeiből (crypto.hkdfSync, createCipheriv, createHmac), ugyanezekkel a bemenetekkel (a
+   Pi-n számolva, 2026-10-23; a fej-, az elem- és a címke-kulcsé 2026-11-26-án, amikor a tár C+
+   szerkezete szerint új cél-címkéket kaptak - a számoló a régi vektorokat bájtra visszaadta). Két dolgot rögzítenek egyszerre: hogy a böngésző ugyanazt számolja,
    mint egy másik implementáció, és hogy a származtatás (cél-címke, hossz, kódolás) nem
    változott csendben - az a régi helyi adatbázist árván hagyná (localKeys.ts). */
 
@@ -70,31 +71,51 @@ describe("deriveBrowserIdentity - eszköz-azonosító és adatbázis-név a bön
     });
 });
 
-describe("deriveLocalKeys - ujjlenyomat, vödör- és manifest-kulcs az eszköz-titokból", () => {
-    it("az arany vektort adja: az ujjlenyomatot és a két kulcs titkosítását", async () => {
+describe("deriveLocalKeys - ujjlenyomat, fej-, elem- és címke-kulcs az eszköz-titokból", () => {
+    it("az arany vektort adja: az ujjlenyomatot, a két titkosító kulcs kimenetét és a címkéket", async () => {
         const keys = await deriveLocalKeys(MASTER_KEY, DEVICE_SECRET);
 
         expect(keys.fingerprint).toBe("9d5b49dbc53493f69690d668117be413");
-        expect(await encryptProbe(keys.bucketKey)).toBe("787250b2e3b56f0ec1708878f12aad7d8d524cde26");
-        expect(await encryptProbe(keys.manifestKey)).toBe("ac5cc23b3b70bc0c0b1c2b06b4c1dd17f19d38386f");
+        expect(await encryptProbe(keys.headKey)).toBe("d50351c12e160357166b83c3c5c5c0ac4d7ae4b45f");
+        expect(await encryptProbe(keys.itemKey)).toBe("2ddd79c9c4478c308b18576e5c385d29e1d60c3dcf");
+        expect(await sectionTag(keys.sectionTagKey, "quotes")).toBe("272f28f7f87affd11f84645141ad9daf");
+        expect(await sectionTag(keys.sectionTagKey, "contract-test")).toBe("37c9c0eb0c2332c48dc0e8bffe8b96b1");
     });
 
-    it("a kulcsok nem kinyerhető AES-256-GCM kulcsok, csak titkosításra és visszafejtésre", async () => {
-        const {bucketKey, manifestKey} = await deriveLocalKeys(MASTER_KEY, DEVICE_SECRET);
+    it("a titkosító kulcsok nem kinyerhető AES-256-GCM kulcsok, csak titkosításra és visszafejtésre", async () => {
+        const {headKey, itemKey} = await deriveLocalKeys(MASTER_KEY, DEVICE_SECRET);
 
-        for (const key of [bucketKey, manifestKey]) {
+        for (const key of [headKey, itemKey]) {
             expect(key.extractable).toBe(false);
             expect(key.algorithm).toEqual({name: "AES-GCM", length: 256});
             expect([...key.usages].sort()).toEqual(["decrypt", "encrypt"]);
         }
-        await expect(crypto.subtle.exportKey("raw", bucketKey)).rejects.toThrow();
+        await expect(crypto.subtle.exportKey("raw", itemKey)).rejects.toThrow();
     });
 
-    it("új eszköz-titokkal más az ujjlenyomat - ebből látszik a titok cseréje", async () => {
+    it("a címke-kulcs nem kinyerhető HMAC-SHA-256 kulcs, csak aláírásra (címke-számolásra)", async () => {
+        const {sectionTagKey} = await deriveLocalKeys(MASTER_KEY, DEVICE_SECRET);
+
+        expect(sectionTagKey.extractable).toBe(false);
+        expect(sectionTagKey.algorithm).toEqual({name: "HMAC", hash: {name: "SHA-256"}, length: 256});
+        expect([...sectionTagKey.usages]).toEqual(["sign"]);
+        await expect(crypto.subtle.exportKey("raw", sectionTagKey)).rejects.toThrow();
+    });
+
+    it("a címke 32 hexa-jegy, szekciónként más, és nem a szekció neve", async () => {
+        const {sectionTagKey} = await deriveLocalKeys(MASTER_KEY, DEVICE_SECRET);
+        const quotes = await sectionTag(sectionTagKey, "quotes");
+
+        expect(quotes).toMatch(/^[0-9a-f]{32}$/);
+        expect(await sectionTag(sectionTagKey, "to-dos")).not.toBe(quotes);
+    });
+
+    it("új eszköz-titokkal más az ujjlenyomat - ebből látszik a titok cseréje -, és más a címke is", async () => {
         const before = await deriveLocalKeys(MASTER_KEY, DEVICE_SECRET);
         const after = await deriveLocalKeys(MASTER_KEY, sequence(65));
 
         expect(after.fingerprint).not.toBe(before.fingerprint);
+        expect(await sectionTag(after.sectionTagKey, "quotes")).not.toBe(await sectionTag(before.sectionTagKey, "quotes"));
     });
 
     it("rossz hosszú eszköz-titokra hangosan dob", async () => {

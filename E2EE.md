@@ -851,10 +851,10 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
 **Az ajánlott O3 + O6 részletei:**
 - **Kulcs-származtatás:** HKDF-SHA-256 a natív WebCrypto-ból (auditált, nem saját):
   IKM = MK, só = az eszköz-titok (O6), info = `notes/local/v1/<cél>` - célonként külön kulcs
-  (vödrök, manifest, index). Az adatbázis NEVE is származtatott (hexa), de a böngésző-sóból
-  (6.6 F3b-2), nem az eszköz-titokból: a titok lekérése előtt kell, és egy titok-csere után is
-  ugyanaz marad - különben a régi adatbázis árván maradna. A lemezen nem látszik a fióknév, két
-  fiók egy böngészőben nem keveredik. (Fogalom: a *HKDF* egy
+  (a szekció feje, az elem-adat, a szekció-címke, az index). Az adatbázis NEVE is származtatott
+  (hexa), de a böngésző-sóból (6.6 F3b-2), nem az eszköz-titokból: a titok lekérése előtt kell, és
+  egy titok-csere után is ugyanaz marad - különben a régi adatbázis árván maradna. A lemezen nem
+  látszik a fióknév, két fiók egy böngészőben nem keveredik. (Fogalom: a *HKDF* egy
   erős kulcsból több, egymástól független alkulcsot csinál; nem lassú, mert a bemenete nem
   jelszó.)
 - **Titkosítás:** AES-256-GCM, blobonként friss 96 bites IV (a véletlen-IV ütközés a várható
@@ -1057,7 +1057,11 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
     = HKDF(MK, böngésző-só) - fiókonként más ugyanabban a böngészőben, tehát a szerver nem tudja
     összekapcsolni a két fiókot, amelyik egy böngészőt használ (a böngészőnként egyetlen
     véletlen azonosító ezt elárulná); *adatbázis-név* ugyanígy (hexa, a fióknév nem látszik);
-    *vödör- és manifest-kulcs* = HKDF(MK, só = eszköz-titok), célonként külön info. Egy nyílt
+    *fej-, elem- és címke-kulcs* = HKDF(MK, só = eszköz-titok), célonként külön info: a fej-kulcs
+    a szekció kis fejét titkosítja, az elem-kulcs mindent, ami elem-adatot hordoz (a részeket, a
+    gyűjtő-rekordokat, a nagy elemek rekordjait), a címke-kulcs pedig HMAC-cal a szekció NEVE
+    helyett álló címkét számolja - a lemezen a rekordok kulcsában így nem a szekció neve áll
+    (`e2ee/localKeys.ts`; a nevek a C+ szerkezetéből, 2026-11-26). Egy nyílt
     **kulcs-ujjlenyomat** (külön HKDF-cél) választja szét a két esetet, ami különben ugyanúgy
     nézne ki: eltér = az eszköz-titok cserélődött (kijelentkezés máshol, 7 nap) → csendes
     törlés + újraszinkron; egyezik, de a GCM bukik = integritás-hiba → törlés + újraszinkron +
