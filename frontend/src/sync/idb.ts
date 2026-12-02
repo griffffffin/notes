@@ -50,8 +50,8 @@
    önmagában ép állapot marad, és a következő szinkron onnan pótol. (Hogy a tár egy ilyen régebbi
    pillanatképet hibátlanul betölt, azt a tár tesztje méri.)
 
-   A `strict` annak jár, aminek az elvesztése nem pótolható a szerverről - a böngésző-sója ilyen:
-   ha elveszne, új adatbázis-név és teljes újraszinkron lenne a vége. */
+   A `strict` annak jár, aminek az elvesztése nem pótolható a szerverről - a böngésző-sója ilyen
+   (browserSalt.ts): ha elveszne, új adatbázis-név és teljes újraszinkron lenne a vége. */
 type Durability = "relaxed" | "strict";
 
 /* MEDDIG VÁRUNK EGY BLOKKOLT MEGNYITÁSRA VAGY TÖRLÉSRE. Egy verzióváltó megnyitás vagy egy törlés

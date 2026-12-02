@@ -851,8 +851,10 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
 **Az ajánlott O3 + O6 részletei:**
 - **Kulcs-származtatás:** HKDF-SHA-256 a natív WebCrypto-ból (auditált, nem saját):
   IKM = MK, só = az eszköz-titok (O6), info = `notes/local/v1/<cél>` - célonként külön kulcs
-  (vödrök, manifest, index, adatbázis-név). Az adatbázis NEVE is származtatott (hexa): a
-  lemezen nem látszik a fióknév, két fiók egy böngészőben nem keveredik. (Fogalom: a *HKDF* egy
+  (vödrök, manifest, index). Az adatbázis NEVE is származtatott (hexa), de a böngésző-sóból
+  (6.6 F3b-2), nem az eszköz-titokból: a titok lekérése előtt kell, és egy titok-csere után is
+  ugyanaz marad - különben a régi adatbázis árván maradna. A lemezen nem látszik a fióknév, két
+  fiók egy böngészőben nem keveredik. (Fogalom: a *HKDF* egy
   erős kulcsból több, egymástól független alkulcsot csinál; nem lassú, mert a bemenete nem
   jelszó.)
 - **Titkosítás:** AES-256-GCM, blobonként friss 96 bites IV (a véletlen-IV ütközés a várható
@@ -1048,7 +1050,10 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
     (32 bájt) hossza; a végpont 401-e a munkamenet végét jelenti, a 429-e és a hálózati hibája
     memória-módot (6.5).
   - **F3b-2 - a helyi tár (O3 + O6), React nélkül.** Kulcsok HKDF-fel (natív WebCrypto) az
-    MK-ból: *böngésző-só* (32 véletlen bájt a `localStorage`-ban, nem titok); *eszköz-azonosító*
+    MK-ból: *böngésző-só* (32 véletlen bájt a saját IndexedDB-adatbázisában, `notes-browser`; nem
+    titok, de állandónak kell lennie: egy böngésző-szintű zár (Web Locks) alatt születik, hogy
+    egyszerre nyíló lapok se szülhessenek kettőt, és `strict` tartóssággal íródik -
+    `sync/browserSalt.ts`); *eszköz-azonosító*
     = HKDF(MK, böngésző-só) - fiókonként más ugyanabban a böngészőben, tehát a szerver nem tudja
     összekapcsolni a két fiókot, amelyik egy böngészőt használ (a böngészőnként egyetlen
     véletlen azonosító ezt elárulná); *adatbázis-név* ugyanígy (hexa, a fióknév nem látszik);
