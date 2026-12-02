@@ -5,12 +5,14 @@ A tartalom (jegyzet, idézet, film, to-do…) úgy tárolódjon a szerveren, hog
 pozicionálásának belépője. Ez a dokumentum a
 megvalósítás terve; a fázisok külön menetekben, teszttel és mutáció-próbával mennek.
 
-> **Állapot (2026-11-19):** F1 (kriptó-mag, beiratkozás/feloldás, quotes-boríték), F2 (offline
+> **Állapot (2026-12-02):** F1 (kriptó-mag, beiratkozás/feloldás, quotes-boríték), F2 (offline
 > mentés-visszafejtő + beiratkozás-mentés), F3-0 (ritka sorszám) és F3a (backend-szinkron) KÉSZ
 > és commitolva, NEM élesítve. Folyamatban az **F3b** (kliens-szinkron + helyi tár): kész az
 > F3b-0 (böngésző-szintű, csak helyben záró tétlenség), az F3b-1 (eszköz-titok), és az F3b-2-ből
-> a helyi kulcsok (HKDF), az eszköz-titok kliense, valamint a tiszta mag a memória-tárral;
-> következik az IndexedDB-tár (6.6). Az F4 előtt a to-do is E2EE-t kap (9.). Az **élesítés a
+> a helyi kulcsok (HKDF), az eszköz-titok kliense, a tiszta mag a memória-tárral, valamint a
+> titkosított IndexedDB-tár a nyitójával (Chromiumban, Firefoxban és WebKitben tesztelve); az
+> F3b-2-ből hátra van a kulcsbájtok felülírása, utána a szinkron-motor (F3b-3) jön (6.6). Az F4
+> előtt a to-do is E2EE-t kap (9.). Az **élesítés a
 > HTTPS-en múlik** (l. lent), de a HTTPS ingyenes, nem a fizetős domainen. A repó angol
 > README-je ugyanezt az állapotot mutatja: a kettő együtt mozog.
 
@@ -1141,6 +1143,20 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
       (`navigator.storage.estimate()`) ettől eltér, WebKitben többszörösen. Az újrakezdési kör
       jelölő lapja (4×-en 1,9 s, és a lemezen +31,5 MB) az F3b-3-ban utasítássá válik, és nem másolja le a
       meglévő elemeket (a user döntése, 2026-12-01).
+    - **✅ A nyitó - KÉSZ (2026-12-02), NEM élesítve.** `sync/openLocalStore.ts` köti össze a láncot:
+      kapu (biztonságos kontextus, IndexedDB, Web Locks) → böngésző-só → eszköz-azonosító és
+      adatbázis-név → eszköz-titok → helyi kulcsok (a titok bájtjai utána nullázva, hibánál is) →
+      adatbázis → a meta előkészítése. A kimenet: lemezes tár (és hogy az előkészítés üresen
+      kezdett-e: új adatbázis, kicserélt kulcsok vagy rossz alakú meta), memória-tár az okával
+      (hiányzó képesség; elérhetetlen só, eszköz-titok vagy adatbázis; nyitás közben elvesztett
+      kapcsolat), a munkamenet vége (a titok-végpont 401-e), vagy lemondás. Az elvesztett kapcsolat
+      jelzése csak egy már átadott tárra szól. Egy régebbi app-verzió az újabb formátumú adatbázist
+      nem nyitja meg, tehát nem is írja: memória-módban fut. Az F3b-2 3. pontjának mutáció-próbái
+      (a tranzakciós réteg, a só és a kulcsok, a tár, a fagyasztás, a nyitó a meta-ellenőrzéssel, a
+      gyűjtő-szabály) összesen 118 mutánssal futottak. Hat ekvivalens volt (azonos viselkedés, vagy
+      csak a sebesség, illetve a memória más), három pedig tesztrést mutatott, és ezekre teszt
+      került: a só ki nem írt születése, egy gyűjtő-rekordban álló nagy-hivatkozás, és egy nagy elem
+      séma-hibája, amit a tár rész-hibának jelenthetett volna. A többit a tesztek elkapták.
   - **F3b-3 - a szinkron-motor.** `fetch` - az axios csak a teljes törzs után tér vissza, a
     lap-átfedéshez viszont a fejléc kell előbb; a 401-, időtúllépés- és szerződés-hiba-szabályok
     közös segédből, hogy ne csússzanak el a `handleAxios`-tól. Legfeljebb 2 úton lévő kérés,

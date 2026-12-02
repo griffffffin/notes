@@ -43,7 +43,7 @@ function newDatabaseName(): string {
     return name;
 }
 
-/* Egy friss helyi adatbázis a meta-rekorddal - ahogy a nyitó hagyja. */
+/* Egy friss helyi adatbázis a meta-rekorddal - ahogy a nyitó hagyja (openLocalStore.ts). */
 async function freshDatabase(): Promise<string> {
     const name = newDatabaseName();
     const connection = await connect(name);

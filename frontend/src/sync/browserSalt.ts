@@ -19,7 +19,7 @@
 
    SOSEM DOB A KÖRNYEZET MIATT. Ha az IndexedDB nem érhető el, vagy a zár nem jön meg időben, a kimenet
    `unavailable`, és a hívó memória-módba lép (E2EE.md 6.5 „Kiürítés kezelése" (3)). Hogy a böngésző
-   egyáltalán ismeri-e a Web Locks API-t, azt a hívónak kell megnéznie - itt a hiánya
+   egyáltalán ismeri-e a Web Locks API-t, azt a hívó kapuja nézi meg (openLocalStore.ts) - itt a hiánya
    programozói hiba volna, mint egy rossz kulcs vagy egy ismeretlen tároló: hangos, mint az idb.ts-ben. */
 
 import {BROWSER_SALT_BYTES} from "../e2ee/localKeys";

@@ -24,8 +24,10 @@ Raspberry Pi 4B.
 | More sections (movies, series, books, notes, bookmarks) | Planned |
 
 F3b so far: a browser-wide idle lock, a per-device secret issued by the server, HKDF key
-derivation for the local cache, and the pure sync core with an in-memory store. Next: the
-IndexedDB store, the sync engine, and serving the quote list from the local mirror.
+derivation for the local cache, the pure sync core with an in-memory store, and the encrypted
+IndexedDB cache with its opener, tested in Chromium, Firefox and WebKit. Next: overwriting key
+bytes in memory on sign-out and idle lock, the sync engine, and serving the quote list from the
+local mirror.
 
 The project started as a port of my 2022 thesis project, a React + Express + MongoDB to-do
 app. It kept the old design, most of the components and the Express + Mongoose backend, then

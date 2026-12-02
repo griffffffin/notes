@@ -39,7 +39,7 @@
    A META-REKORD (adatbázisonként egy): a korszak és a kulcsok ujjlenyomata. A tár csak olyan adatbázison
    dolgozik, amelynek a meta-rekordja a SAJÁT kulcsaié (`MetaState`): ha az eszköz-titok közben cserélődött,
    és egy másik lap már az új kulcsokkal nyitott, ez a tár félreáll, és nem nézi a másik rekordjait
-   sérülésnek. A meta-rekordot a nyitáskor a `prepareDatabase` teszi rendbe.
+   sérülésnek. A meta-rekordot a nyitáskor a `prepareDatabase` teszi rendbe (openLocalStore.ts).
 
    A TÁR SAJÁT TÜKRE. A következő írás számolásához a tár memóriában tartja a szekció tükrét - UGYANAZT
    az objektumot, amit a hívónak adott, nem másolatot: 50 000 elemnél egy másolat tíz megabájtokkal
@@ -580,7 +580,7 @@ function stageJson(change: Change<unknown>): string {
    A NYITÁSKORI ELŐKÉSZÍTÉS */
 
 /* Mi történt a régi tartalommal: `undefined` = maradt; különben mind törlődött, és ez az oka (l. `MetaState`). */
-type DatabaseReset = "missing" | "replaced" | "malformed";
+export type DatabaseReset = "missing" | "replaced" | "malformed";
 
 type PrepareOutcome =
     | {readonly kind: "ready"; readonly reset: DatabaseReset | undefined}
@@ -599,7 +599,7 @@ function resetCondition(meta: Exclude<MetaState, {readonly kind: "current"}>): E
     }
 }
 
-/* AZ ADATBÁZIS ELŐKÉSZÍTÉSE A NYITÁSKOR: a meta-rekordnak a mi kulcsaink
+/* AZ ADATBÁZIS ELŐKÉSZÍTÉSE A NYITÁSKOR (openLocalStore.ts): a meta-rekordnak a mi kulcsaink
    ujjlenyomatát kell hordoznia. Ha nem így van - új adatbázis, cserélt eszköz-titok, sérült meta -,
    minden rekord törlődik, és új korszak indul, egy tranzakcióban. Hogy mi volt, az a kimenetben áll: a
    hívó dönti el, mit jelent (E2EE.md 6.6 F3b-2: a cserélt titok csendes, a sérült meta jelentendő).
@@ -626,7 +626,7 @@ export async function prepareDatabase(connection: Connection, fingerprint: strin
 /* ------------------------------------------------------------------------------------------------
    A TÁR */
 
-/* @param connection   a helyi adatbázis kapcsolata - a nyitó adja, miután a meta-rekordot
+/* @param connection   a helyi adatbázis kapcsolata - a nyitó adja (openLocalStore.ts), miután a meta-rekordot
                        rendbe tette (`prepareDatabase`);
    @param keys         a fej-, elem- és címke-kulcs (localKeys.ts) - a lezárás elengedi őket;
    @param fingerprint  a kulcsok ujjlenyomata: a tár csak olyan adatbázison dolgozik, amelynek a
