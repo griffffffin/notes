@@ -25,7 +25,8 @@ Raspberry Pi 4B.
 
 F3b so far: a browser-wide idle lock, a per-device secret issued by the server, HKDF key
 derivation for the local cache, the pure sync core with an in-memory store, and the encrypted
-IndexedDB cache with its opener, tested in Chromium, Firefox and WebKit. Next: overwriting key
+IndexedDB cache with its opener and partial reloads (a tab rereads only the records another tab
+changed), tested in Chromium, Firefox and WebKit. Next: overwriting key
 bytes in memory on sign-out and idle lock, the sync engine, and serving the quote list from the
 local mirror.
 

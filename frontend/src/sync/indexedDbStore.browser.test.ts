@@ -856,3 +856,605 @@ describe("ha a tár nem írható", () => {
         expect((await store.clearAll()).kind).toBe("unavailable");
     });
 });
+
+/* ------------------------------------------------------------------------------------------------
+   RÉSZLEGES BETÖLTÉS (indexedDbStore.ts fejkommentje): egy már betöltött kezelő csak a változást olvassa. A
+   mérce mindenütt egy friss példány TELJES betöltése - a részleges út csak gyorsabb lehet, más nem. */
+
+type Reads = {readonly ranges: number; readonly keys: readonly unknown[]; readonly decrypts: number};
+
+/* Mit olvasott a munka: a tartomány-olvasások (`getAll`) száma, a kulcs szerinti olvasások kulcsai és a
+   visszafejtések száma - a böngésző saját IndexedDB- és WebCrypto-hívásain mérve. */
+async function readsDuring<R>(work: () => Promise<R>): Promise<{readonly result: R; readonly reads: Reads}> {
+    const getAll = vi.spyOn(IDBObjectStore.prototype, "getAll");
+    const get = vi.spyOn(IDBObjectStore.prototype, "get");
+    const decrypt = vi.spyOn(SubtleCrypto.prototype, "decrypt");
+    try {
+        const result = await work();
+        return {result, reads: {ranges: getAll.mock.calls.length, keys: get.mock.calls.map(([key]) => key), decrypts: decrypt.mock.calls.length}};
+    } finally {
+        getAll.mockRestore();
+        get.mockRestore();
+        decrypt.mockRestore();
+    }
+}
+
+const indexOf = (key: unknown): unknown => (Array.isArray(key) ? key[2] : undefined);
+/* Egy rekordfajta kulcs szerinti olvasásai, a sorszámukkal (a nagy rekordnál az azonosítójával). */
+const readOf = (reads: Reads, kind: string): unknown[] => reads.keys.filter((key) => kindOf(key) === kind).map(indexOf);
+
+/* Két lap ugyanazon az adatbázison, mindkettő betöltve: A ír, B újratölt. */
+async function twoTabs(name: string): Promise<{a: SectionStore<QuoteContent>; b: SectionStore<QuoteContent>}> {
+    const a = await quotesOn(name);
+    const b = await quotesOn(name);
+    loaded(await a.load());
+    loaded(await b.load());
+    return {a, b};
+}
+
+/* Egy írás a kezelő friss verziójára (előtte betölt: egy másik lap közben írhatott). */
+async function write(store: SectionStore<QuoteContent>, change: Change<QuoteContent>): Promise<StoreVersion> {
+    return committed(await store.commit(loaded(await store.load()).version, change));
+}
+
+/* B RÉSZLEGES betöltése: ép, és tartomány-olvasás nélkül - különben a teljes út futott, és egy egyezés semmit
+   nem bizonyítana. */
+async function partialLoad(b: SectionStore<QuoteContent>): Promise<{mirror: Mirror<QuoteContent>; version: StoreVersion; reads: Reads}> {
+    const {result, reads} = await readsDuring(() => b.load());
+    const {mirror, version, integrity} = loaded(result);
+    expect(integrity).toStrictEqual({kind: "intact"});
+    expect(reads.ranges).toBe(0);
+    return {mirror, version, reads};
+}
+
+/* AZ EGYENÉRTÉKŰSÉG: B részleges betöltése = egy friss példány teljes betöltése. És B állapota (a részek, a nagy
+   rekordok és a gyűjtő-rekordok verziói) a további írásra is jó: B egy saját írása után a lemez épen = B tükre +
+   a változás. */
+async function expectEquivalent(name: string, b: SectionStore<QuoteContent>, followUp: Change<QuoteContent>): Promise<Mirror<QuoteContent>> {
+    const {mirror, version} = await partialLoad(b);
+    const full = loaded(await loadFresh(name));
+    expect(full.integrity).toStrictEqual({kind: "intact"});
+    expect(mirror).toStrictEqual(full.mirror);
+    committed(await b.commit(version, followUp));
+    const after = loaded(await loadFresh(name));
+    expect(after.integrity).toStrictEqual({kind: "intact"});
+    expect(after.mirror).toStrictEqual(applyChange(mirror, followUp));
+    return mirror;
+}
+
+/* Egy elem, ami a megadottak egyikével sem esik egy részbe (vagy - `same` - ami az elsővel egy részbe esik). */
+function otherThan(numbers: readonly number[], same = false): number {
+    const taken = new Set(numbers.map((n) => chunkOf(itemId(n))));
+    const found = Array.from({length: 5000}, (_, index) => index + 1000)
+        .find((m) => (same ? chunkOf(itemId(m)) === chunkOf(itemId(numbers[0] ?? 0)) : !taken.has(chunkOf(itemId(m)))));
+    if (found === undefined) throw new Error("Nincs ilyen elem.");
+    return found;
+}
+
+describe("részleges betöltés: egy már betöltött kezelő csak a változást olvassa", () => {
+    it("az első betöltés teljes (tartomány-olvasás); utána, ha semmi nem változott: ugyanaz az objektum, visszafejtés nélkül", async () => {
+        const {name} = await filled(300);
+        const b = await quotesOn(name);
+        const first = await readsDuring(() => b.load());
+        expect(first.reads.ranges).toBe(1);
+        const {mirror, reads} = await partialLoad(b);
+        expect(mirror).toBe(loaded(first.result).mirror);
+        expect(reads.decrypts).toBe(0);
+        // Csak a meta-rekord és a fej (a kulcsok érték nélkül, `getAllKeys`-szel jönnek).
+        expect(reads.keys.map(kindOf)).toStrictEqual([undefined, "head"]);
+        // A saját írás után is: a kiírt fej bájtjait a kezelő megtartja, nincs mit visszafejteni.
+        const version = committed(await b.commit(loaded(first.result).version, changeOf("c2", [item(7, 700)])));
+        const own = await partialLoad(b);
+        expect(own.version.matches(version)).toBe(true);
+        expect(own.reads.decrypts).toBe(0);
+    });
+
+    it("egy másik lap egyelemes írása után: B csak azt az egy részt olvassa, két visszafejtéssel, és csak az az elem új", async () => {
+        const {name} = await filled(600);
+        const {a, b} = await twoTabs(name);
+        const before = loaded(await b.load()).mirror;
+        const changed = item(7, 700, {content: quoteCase.content(707)});
+        await write(a, changeOf("c2", [changed]));
+
+        const {mirror, reads} = await partialLoad(b);
+        expect(readOf(reads, "chunk")).toStrictEqual([chunkOf(itemId(7))]);
+        expect(readOf(reads, "head")).toHaveLength(2);
+        expect(reads.decrypts).toBe(2);
+        expect(mirror).toStrictEqual(loaded(await loadFresh(name)).mirror);
+        expect(mirror.items.get(itemId(7))).toStrictEqual(changed);
+        for (const [index, part] of mirror.items.chunks.entries())
+            if (index !== chunkOf(itemId(7))) expect(part).toBe(before.items.chunks[index]);
+        // Az újraolvasott részben is: a változatlan elem a régi objektum.
+        for (const one of before.items.chunks[chunkOf(itemId(7))]?.values() ?? [])
+            if (one._id !== itemId(7)) expect(mirror.items.get(one._id)).toBe(one);
+    });
+
+    it("törlés, és egy rész utolsó elemének törlése (a rész rekordja megszűnik): egyenértékű", async () => {
+        const name = await freshDatabase();
+        const {a, b} = await twoTabs(name);
+        const lonely = otherThan([1, 2, 4, 5]);
+        await write(a, changeOf("c1", [item(1, 1), item(2, 2), item(lonely, 3)]));
+        await expectEquivalent(name, b, changeOf("b1", [item(4, 4)]));
+        await write(a, changeOf("c2", [], [itemId(lonely)]));
+        const mirror = await expectEquivalent(name, b, changeOf("b2", [item(5, 5)], [itemId(1)]));
+        expect(mirror.items.has(itemId(lonely))).toBe(false);
+    });
+
+    it("nagy elem: a szomszéd változásakor B a nagy rekordot nem olvassa újra; a cseréjekor az újat olvassa; a törlése után is egyenértékű", async () => {
+        const neighbour = otherThan([1], true);
+        const name = await freshDatabase();
+        const {a, b} = await twoTabs(name);
+        await write(a, changeOf("c1", [item(1, 1, {content: quoteCase.big(1)}), item(neighbour, 2)]));
+        const first = await partialLoad(b);
+        expect(readOf(first.reads, "large")).toHaveLength(1);
+
+        await write(a, changeOf("c2", [item(neighbour, 3, {content: quoteCase.content(33)})]));
+        const second = await partialLoad(b);
+        expect(readOf(second.reads, "large")).toStrictEqual([]);
+        expect(second.mirror.items.get(itemId(1))).toBe(first.mirror.items.get(itemId(1)));
+        expect(second.mirror).toStrictEqual(loaded(await loadFresh(name)).mirror);
+
+        await write(a, changeOf("c3", [item(1, 4, {content: quoteCase.big(10)})]));
+        const third = await partialLoad(b);
+        expect(readOf(third.reads, "large")).toHaveLength(1);
+        expect(third.mirror).toStrictEqual(loaded(await loadFresh(name)).mirror);
+
+        await write(a, changeOf("c4", [], [itemId(1)]));
+        await expectEquivalent(name, b, changeOf("b1", [item(neighbour, 5, {content: quoteCase.big(11)})]));
+    });
+
+    it("gyűjtő-rekordok: B a futás folytatásából csak az új gyűjtő-rekordot olvassa (részt nem); a lezárás után egyenértékű", async () => {
+        const {name} = await filled(200);
+        const {a, b} = await twoTabs(name);
+        const before = loaded(await b.load()).mirror;
+        /* A lap egy VÁLTOZATLAN elemet is hoz (3), és egy itt nem is létező törlését (a szerver egy sírkövet akkor is
+           küld, ha az elemet ez az eszköz soha nem látta): egyik sem új objektum, és az utóbbi része sem másolódik. */
+        const touched = new Set([1, 2, 3].map((n) => chunkOf(itemId(n))));
+        // Egy NEM ÜRES, a lap által különben nem érintett részbe essen (egy üres rész „másolata" is üres maradna).
+        const absent = Array.from({length: 5000}, (_, index) => index + 1000)
+            .find((m) => !touched.has(chunkOf(itemId(m))) && before.items.chunks[chunkOf(itemId(m))] !== undefined);
+        if (absent === undefined) throw new Error("Nincs ilyen elem.");
+        await write(a, changeOf("d1", [item(1, 101, {content: quoteCase.content(501)}), item(3, 3)], [itemId(2), itemId(absent)], true, false));
+        const opened = await partialLoad(b);
+        expect(readOf(opened.reads, "stage")).toStrictEqual([0]);
+        expect(readOf(opened.reads, "chunk")).toStrictEqual([]);
+        expect(opened.mirror).toStrictEqual(loaded(await loadFresh(name)).mirror);
+        expect(opened.mirror.items.get(itemId(3))).toBe(before.items.get(itemId(3)));
+        expect(opened.mirror.items.chunks[chunkOf(itemId(absent))]).toBe(before.items.chunks[chunkOf(itemId(absent))]);
+
+        // B is ír a futásba (ő is gyűjtő-rekordot), aztán A folytatja: B a folytatásból csak az újat olvassa.
+        committed(await b.commit(opened.version, changeOf("d2", [item(3, 103)], [], true, false)));
+        await write(a, changeOf("d3", [item(4, 104)], [], true, false));
+        const continued = await partialLoad(b);
+        expect(readOf(continued.reads, "stage")).toStrictEqual([2]);
+        expect(readOf(continued.reads, "chunk")).toStrictEqual([]);
+        expect(continued.mirror).toStrictEqual(loaded(await loadFresh(name)).mirror);
+
+        // A lezárja a futást: a részek felépülnek, a gyűjtő-rekordok törlődnek.
+        await write(a, changeOf("d4", [item(5, 105)], [], true, true));
+        await expectEquivalent(name, b, changeOf("b1", [item(6, 106)]));
+    });
+
+    it("ÉLES ESET: a futás egy részbe csak gyűjtött elemet hozott, és a záró lap törölte - a résznek előtte-utána sincs rekordja, B mégsem tartja meg", async () => {
+        /* A rész verziója ilyenkor „nem változott" (előtte és utána sincs rekordja), B tükrében viszont ott állt
+           az elem: a lezárult futás után B-nek a SAJÁT gyűjtő-rekordjai által érintett részeket is újra kell
+           építenie (indexedDbStore.ts `reload`). */
+        const name = await freshDatabase();
+        const {a, b} = await twoTabs(name);
+        const other = otherThan([1]);
+        await write(a, changeOf("p1", [item(1, 1), item(other, 2)], [], false, false));
+        const during = await partialLoad(b);
+        expect(during.mirror.items.has(itemId(1))).toBe(true);
+        await write(a, changeOf("done", [], [itemId(1)], true, true));
+        expect(await recordsOf(name, "chunk")).toHaveLength(1);
+        const mirror = await expectEquivalent(name, b, changeOf("b1", [item(3, 3)]));
+        expect(mirror.items.has(itemId(1))).toBe(false);
+        expect(mirror.items.has(itemId(other))).toBe(true);
+    });
+
+    it("üres záró lap függő gyűjtő-rekordokkal: egyenértékű, és a részbe átkerült elem a régi objektum marad", async () => {
+        const {name} = await filled(50);
+        const {a, b} = await twoTabs(name);
+        await write(a, changeOf("d1", [item(1, 101, {content: quoteCase.content(77)})], [], true, false));
+        const during = await partialLoad(b);
+        await write(a, changeOf("d1", [], [], true, true));
+        const {mirror} = await partialLoad(b);
+        expect(mirror.items.get(itemId(1))).toBe(during.mirror.items.get(itemId(1)));
+        await expectEquivalent(name, b, changeOf("b1", [item(60, 60)]));
+    });
+
+    it("újrakezdési kör (mark-and-sweep) egy másik lapon: B minden ponton egyenértékű", async () => {
+        const {name} = await filled(100);
+        const {a, b} = await twoTabs(name);
+        await write(a, changeOf("r1", Array.from({length: 100}, (_, index) => item(index + 1, index + 1, {confirmed: false})), [], false, false));
+        await expectEquivalent(name, b, changeOf("r1b", [item(150, 150)], [], false, false));
+        await write(a, changeOf("r2", [item(1, 201), item(2, 202)], Array.from({length: 98}, (_, index) => itemId(index + 3)), true, true));
+        await expectEquivalent(name, b, changeOf("b1", [item(300, 300)]));
+    });
+
+    it("egy másik lap clearAll-ja után: B a más korszakot látja, és teljes betöltéssel üres szekciót kap", async () => {
+        const {name} = await filled(30);
+        const b = await quotesOn(name);
+        loaded(await b.load());
+        expect(await (await storeOn(name)).clearAll()).toStrictEqual({kind: "cleared"});
+        const {result, reads} = await readsDuring(() => b.load());
+        expect(reads.ranges).toBe(1);
+        expect(loaded(result).mirror).toStrictEqual(emptyMirror());
+    });
+
+    it("egy másik lap clearAll-ja, és egy írás már az új korszakban: B teljes betöltéssel azt kapja, és utána írni is tud", async () => {
+        /* A fej itt létezik (az új korszakban íródott): ha B a korszakot nem nézné, a régi korszakkal építene
+           állapotot, és minden írása conflictot kapna. */
+        const {name} = await filled(30);
+        const b = await quotesOn(name);
+        loaded(await b.load());
+        expect(await (await storeOn(name)).clearAll()).toStrictEqual({kind: "cleared"});
+        await write(await quotesOn(name), changeOf("n1", [item(9, 9)]));
+        const {result, reads} = await readsDuring(() => b.load());
+        expect(reads.ranges).toBe(1);
+        const after = loaded(result);
+        expect(after.mirror).toStrictEqual(loaded(await loadFresh(name)).mirror);
+        committed(await b.commit(after.version, changeOf("b1", [item(10, 10)])));
+    });
+
+    it("a korszak megváltozott, de a szekció rekordjai bájtra a régiek (egy törlés után visszaírva): B teljes betöltést végez, és utána írni is tud", async () => {
+        /* Ha B csak a fej bájtjait nézné, a régi korszakkal maradna: minden írása conflictot kapna (a feltétel a
+           korszak is), az újratöltés pedig megint „változatlant" látna - B soha többé nem írhatna. */
+        const {name} = await filled(30);
+        const b = await quotesOn(name);
+        loaded(await b.load());
+        const records = await rawRecords(name);
+        expect(await (await storeOn(name)).clearAll()).toStrictEqual({kind: "cleared"});
+        await rawWrite(name, records.map(({key, value}) => ({op: "put" as const, store: RECORD_STORE, key: validKey(key), value})));
+        const {result, reads} = await readsDuring(() => b.load());
+        expect(reads.ranges).toBe(1);
+        committed(await b.commit(loaded(result).version, changeOf("b1", [item(40, 40)])));
+    });
+
+    it("lépésenként csak egy mező változik (a tartalom, a sorrend, a sérülés-jelölő, a megerősítettség, a sorszám): B egyenértékű", async () => {
+        /* A tár nem építhet arra, hogy egy változásnál a sorszám is lép (az a szerver szabálya, nem a táré): minden
+           mezőt magának kell összevetnie. */
+        const {name} = await filled(100);
+        const {a, b} = await twoTabs(name);
+        const changed = quoteCase.content(707);
+        const steps = [
+            item(7, 7, {content: changed}),
+            item(7, 7, {content: changed, order: 7000}),
+            item(7, 7, {content: changed, order: 7000, damage: "gcm"}),
+            item(7, 7, {content: changed, order: 7000, damage: "gcm", confirmed: false}),
+            item(7, 8, {content: changed, order: 7000, damage: "gcm", confirmed: false}),
+        ];
+        for (const [index, step] of steps.entries()) {
+            await write(a, changeOf(`c${index + 2}`, [step]));
+            await expectEquivalent(name, b, changeOf(`b${index}`, [item(50 + index, 50 + index)]));
+        }
+    });
+
+    it("egy másik lap írt, de a tükör értékre ugyanaz lett: B ugyanazt az objektumot adja", async () => {
+        const {name} = await filled(100);
+        const {a, b} = await twoTabs(name);
+        const before = loaded(await b.load()).mirror;
+        await write(a, changeOf("c2", [item(7, 700)]));
+        await write(a, changeOf("c1", [item(7, 7)]));
+        const {mirror} = await partialLoad(b);
+        expect(mirror).toBe(before);
+    });
+
+    it("egy másik lap javítása után (a sérült rész kiesett, minden újraíródott): B egyenértékű", async () => {
+        const {name} = await filled(60);
+        const b = await quotesOn(name);
+        loaded(await b.load());
+        const [victim] = await recordsOf(name, "chunk");
+        if (victim === undefined) throw new Error("Nincs rész.");
+        await rawWrite(name, [{op: "put", store: RECORD_STORE, key: validKey(victim.key), value: flipped(victim.value)}]);
+        expect(failuresOf(await loadFresh(name))).toStrictEqual([{record: "chunk", problem: "gcm"}]);
+        await expectEquivalent(name, b, changeOf("b1", [item(70, 70)]));
+    });
+
+    it("B saját írása conflictot kap (A közben írt): az állapota megmarad, és az újratöltés is részleges", async () => {
+        const {name} = await filled(100);
+        const {a, b} = await twoTabs(name);
+        const stale = loaded(await b.load()).version;
+        await write(a, changeOf("c2", [item(1, 501)]));
+        expect(await b.commit(stale, changeOf("b1", [item(2, 502)]))).toStrictEqual({kind: "conflict"});
+        await expectEquivalent(name, b, changeOf("b2", [item(2, 502)]));
+    });
+});
+
+/* Egy fej-rekord részei, nyersen (a teszt a token cseréjéhez bontja szét). */
+function headParts(value: unknown): {token: string; iv: Uint8Array; data: ArrayBuffer} {
+    if (typeof value !== "object" || value === null || !("token" in value) || !("iv" in value) || !("data" in value)
+        || typeof value.token !== "string" || !(value.iv instanceof Uint8Array) || !(value.data instanceof ArrayBuffer))
+        throw new Error("Nem fej-rekord.");
+    return {token: value.token, iv: value.iv, data: value.data};
+}
+
+/* Egy VÁLTOZATLAN rész (nem az `avoid` eleméé) egy bájtjának átírása a lemezen; a rész sorszáma. */
+async function tamperUnchangedChunk(name: string, avoid: number): Promise<number> {
+    const victim = (await recordsOf(name, "chunk")).find(({key}) => indexOf(key) !== chunkOf(itemId(avoid)));
+    const index = indexOf(victim?.key);
+    if (victim === undefined || typeof index !== "number") throw new Error("Nincs rész.");
+    await rawWrite(name, [{op: "put", store: RECORD_STORE, key: validKey(victim.key), value: flipped(victim.value)}]);
+    return index;
+}
+
+/* A fej visszafejtése, átírása és újra-titkosítása a teszt kulcsaival, új tokennel - azt utánozza, amit csak a mi
+   kódunk írhatna (például egy jövőbeli hibája). */
+async function forgeHead(name: string, edit: (payload: Record<string, unknown>) => Record<string, unknown>): Promise<void> {
+    const [head] = await recordsOf(name, "head");
+    if (head === undefined) throw new Error("Nincs fej.");
+    const {token, iv, data} = headParts(head.value);
+    const {headKey} = await keys;
+    const aad = (value: string): Uint8Array<ArrayBuffer> => encoder.encode(`notes-local|v1|${section.name}|head|${value}`);
+    const plain: unknown = JSON.parse(new TextDecoder().decode(
+        await crypto.subtle.decrypt({name: "AES-GCM", iv: new Uint8Array(iv), additionalData: aad(token)}, headKey, data)));
+    if (typeof plain !== "object" || plain === null) throw new Error("Rossz fej.");
+    const next = edit(Object.fromEntries(Object.entries(plain)));
+    const fresh = newToken();
+    const freshIv = crypto.getRandomValues(new Uint8Array(12));
+    const sealed = await crypto.subtle.encrypt({name: "AES-GCM", iv: freshIv, additionalData: aad(fresh)}, headKey,
+        encoder.encode(JSON.stringify(next)));
+    await rawWrite(name, [{op: "put", store: RECORD_STORE, key: validKey(head.key), value: {token: fresh, iv: freshIv, data: sealed}}]);
+}
+
+describe("részleges betöltés és a lemezre író", () => {
+    /* A MÉRLEG (indexedDbStore.ts fejkommentje, a user döntése 2026-12-03): kimondott viselkedés - ha bármelyik
+       irányba változik, a következő két tesztnek kell bukni. */
+    it("A MÉRLEG (1): egy VÁLTOZATLAN rész átírását a részleges betöltés nem veszi észre (az elemei a hiteles memóriából jönnek), a következő teljes betöltés igen", async () => {
+        const {name, mirror: original} = await filled(600);
+        const {a, b} = await twoTabs(name);
+        const victim = await tamperUnchangedChunk(name, 7);
+        await write(a, changeOf("c2", [item(7, 700)]));
+        const {mirror} = await partialLoad(b);
+        expect(mirror.items.get(itemId(7))?.seq).toBe(700);
+        for (const one of original.items.chunks[victim]?.values() ?? []) expect(mirror.items.get(one._id)).toStrictEqual(one);
+        expect(failuresOf(await loadFresh(name))).toStrictEqual([{record: "chunk", problem: "gcm"}]);
+    });
+
+    it("A MÉRLEG (2): B egy saját írása a rontott részt a hiteles tartalommal felülírja - jelentés nélkül, és utána a lemez ép", async () => {
+        const {name} = await filled(600);
+        const {a, b} = await twoTabs(name);
+        const victim = await tamperUnchangedChunk(name, 7);
+        await write(a, changeOf("c2", [item(7, 700)]));
+        const {mirror, version} = await partialLoad(b);
+        const [resident] = mirror.items.chunks[victim]?.values() ?? [];
+        if (resident === undefined) throw new Error("Üres rész.");
+        const change = changeOf("b1", [{...resident, seq: resident.seq + 1000}]);
+        committed(await b.commit(version, change));
+        const after = loaded(await loadFresh(name));
+        expect(after.integrity).toStrictEqual({kind: "intact"});
+        expect(after.mirror).toStrictEqual(applyChange(mirror, change));
+    });
+
+    it("a fej NYÍLT tokenje visszaírva a régire (a bájtjai az újak): B nem hiszi el, hogy semmi nem változott - a hamis fej bukik, és jelentés készül", async () => {
+        /* Ha az „(a) semmi nem változott" ág a nyílt tokenen múlna, B a régi tükrét adná vissza épként, és A
+           írását nem látná. A fej-rekord bájtra vett összevetése ezt kizárja: a hamis fej a visszafejtésen bukik. */
+        const {name} = await filled(60);
+        const {a, b} = await twoTabs(name);
+        const [oldHead] = await recordsOf(name, "head");
+        await write(a, changeOf("c2", [item(7, 700)]));
+        const [newHead] = await recordsOf(name, "head");
+        if (oldHead === undefined || newHead === undefined) throw new Error("Nincs fej.");
+        await rawWrite(name, [{op: "put", store: RECORD_STORE, key: validKey(newHead.key),
+            value: {...headParts(newHead.value), token: headParts(oldHead.value).token}}]);
+        expect(failuresOf(await b.load())).toStrictEqual([{record: "head", problem: "gcm"}]);
+    });
+
+    it("egy régi, VALÓDI fej visszatétele: B a régi, de valódi állapotán marad; A következő írása észreveszi, és a teljes betöltés javít", async () => {
+        /* A korlát (indexedDbStore.ts fejkommentje): egy régi, valódi állapotot megbízható számláló nélkül egyetlen
+           helyi tár sem különböztet meg a mostanitól - rontott tartalom így sem kerül be, és a következő írás
+           feltétele (a fej tokenje) észreveszi. */
+        const {name, mirror: original} = await filled(60);
+        const {a, b} = await twoTabs(name);
+        const [oldHead] = await recordsOf(name, "head");
+        if (oldHead === undefined) throw new Error("Nincs fej.");
+        const version = await write(a, changeOf("c2", [item(7, 700)]));
+        await rawWrite(name, [{op: "put", store: RECORD_STORE, key: validKey(oldHead.key), value: oldHead.value}]);
+
+        const {mirror, reads} = await partialLoad(b);
+        expect(mirror).toStrictEqual(original);
+        expect(reads.decrypts).toBe(0);
+        expect(await a.commit(version, changeOf("c3", [item(8, 800)]))).toStrictEqual({kind: "conflict"});
+        expect(failuresOf(await a.load())).toStrictEqual([{record: "chunk", problem: "version"}]);
+    });
+
+    it("egy fölös (árva) rekord a lemezen: B nem hiheti változatlannak - teljes betöltés, jelentés, javítás", async () => {
+        const {name} = await filled(20);
+        const {b} = await twoTabs(name);
+        const [head] = await recordsOf(name, "head");
+        if (head === undefined || !Array.isArray(head.key)) throw new Error("Nincs fej.");
+        const tag: unknown = head.key[0];
+        if (typeof tag !== "string") throw new Error("Rossz címke.");
+        await rawWrite(name, [{op: "put", store: RECORD_STORE, key: [tag, "large", newToken()],
+            value: {version: newToken(), iv: new Uint8Array(12), data: new ArrayBuffer(32)}}]);
+        expect(failuresOf(await b.load())).toStrictEqual([{record: "large", problem: "orphan"}]);
+        expect(await recordsOf(name, "large")).toStrictEqual([]);
+    });
+
+    it("egy ismeretlen kulcsú rekord a szekció tartományában: B nem hiheti változatlannak - teljes betöltés, jelentés, javítás", async () => {
+        const {name} = await filled(20);
+        const {b} = await twoTabs(name);
+        const [head] = await recordsOf(name, "head");
+        if (head === undefined || !Array.isArray(head.key)) throw new Error("Nincs fej.");
+        const tag: unknown = head.key[0];
+        if (typeof tag !== "string") throw new Error("Rossz címke.");
+        await rawWrite(name, [{op: "put", store: RECORD_STORE, key: [tag, "ismeretlen", 1], value: {}}]);
+        expect(failuresOf(await b.load())).toStrictEqual([{record: "unknown", problem: "malformed"}]);
+        expect(await recordsOf(name, "ismeretlen")).toStrictEqual([]);
+    });
+
+    it("egy változással EGYÜTT megjelenő árva rekord: B a változást olvasva sem fogadja el - teljes betöltés, jelentés", async () => {
+        const {name} = await filled(20);
+        const {a, b} = await twoTabs(name);
+        await write(a, changeOf("c2", [item(7, 700)]));
+        const [head] = await recordsOf(name, "head");
+        if (head === undefined || !Array.isArray(head.key)) throw new Error("Nincs fej.");
+        const tag: unknown = head.key[0];
+        if (typeof tag !== "string") throw new Error("Rossz címke.");
+        await rawWrite(name, [{op: "put", store: RECORD_STORE, key: [tag, "large", newToken()],
+            value: {version: newToken(), iv: new Uint8Array(12), data: new ArrayBuffer(32)}}]);
+        expect(failuresOf(await b.load())).toStrictEqual([{record: "large", problem: "orphan"}]);
+    });
+
+    it("a fej hiányzik, a részek megvannak: B nem hiheti változatlannak - teljes betöltés, jelentés", async () => {
+        const {name} = await filled(30);
+        const {b} = await twoTabs(name);
+        const [head] = await recordsOf(name, "head");
+        if (head === undefined) throw new Error("Nincs fej.");
+        await rawWrite(name, [{op: "delete", store: RECORD_STORE, key: validKey(head.key)}]);
+        expect(failuresOf(await b.load())).toStrictEqual([{record: "head", problem: "missing"}]);
+    });
+
+    it("a beolvasott rész a saját részén KÍVÜLI elemet hordoz (a mi kódunk hibája lenne): B nem fogadja el - teljes betöltés, jelentés", async () => {
+        const {name} = await filled(60);
+        const {a, b} = await twoTabs(name);
+        await write(a, changeOf("c2", [item(7, 700)]));
+        const target = (await recordsOf(name, "chunk")).find(({key}) => indexOf(key) === chunkOf(itemId(7)));
+        if (target === undefined) throw new Error("Nincs rész.");
+        const stranger = otherThan([7]);
+        const forged = await sealLike(`chunk-${chunkOf(itemId(7))}`, versionOfRecord(target.value),
+            [{_id: itemId(stranger), order: 1, seq: 1, confirmed: true, content: quoteCase.content(1)}]);
+        await rawWrite(name, [{op: "put", store: RECORD_STORE, key: validKey(target.key), value: forged}]);
+        expect(failuresOf(await b.load())).toStrictEqual([{record: "chunk", problem: "schema"}]);
+    });
+
+    it("a beolvasott gyűjtő-rekord nagy-elem HIVATKOZÁST hordoz (a mi kódunk ott mindig a tartalmat írja): B nem fogadja el", async () => {
+        const name = await freshDatabase();
+        const {a, b} = await twoTabs(name);
+        await write(a, changeOf("c1", [item(1, 1, {content: quoteCase.big(1)})]));
+        await partialLoad(b);
+        await write(a, changeOf("r1", [item(2, 2)], [], false));
+        const [large] = await recordsOf(name, "large");
+        const [stage] = await recordsOf(name, "stage");
+        if (large === undefined || stage === undefined || !Array.isArray(large.key)) throw new Error("Hiányzó rekord.");
+        const ref: unknown = large.key[2];
+        if (typeof ref !== "string") throw new Error("Rossz hivatkozás.");
+        const forged = await sealLike("stage-0", versionOfRecord(stage.value), {cursor: "r1", complete: false, remove: [],
+            put: [{_id: itemId(2), order: 2, seq: 2, confirmed: true, large: [ref, versionOfRecord(large.value)]}]});
+        await rawWrite(name, [{op: "put", store: RECORD_STORE, key: validKey(stage.key), value: forged}]);
+        expect(failuresOf(await b.load())).toStrictEqual([{record: "stage", problem: "schema"}]);
+    });
+
+    it("a futás folytatódik, de a fej szerint közben egy rész is változott (lehetetlen - a mi kódunk hibája lenne): teljes betöltés, jelentés", async () => {
+        const {name} = await filled(60);
+        const {a, b} = await twoTabs(name);
+        await write(a, changeOf("d1", [item(1, 101)], [], true, false));
+        await partialLoad(b);
+        await write(a, changeOf("d2", [item(2, 102)], [], true, false));
+        // A fej a teszt kulcsaival újra titkosítva: a gyűjtő-lista folytatás, de az első rész verziója más.
+        await forgeHead(name, (payload) => {
+            const chunks: unknown = payload["chunks"];
+            if (!Array.isArray(chunks)) throw new Error("Nincs rész-lista.");
+            const list: unknown[] = chunks;
+            const [first, ...rest] = list;
+            if (!Array.isArray(first)) throw new Error("Rossz rész-bejegyzés.");
+            const entry: unknown[] = first;
+            return {...payload, chunks: [[entry[0], newToken()], ...rest]};
+        });
+        expect(failuresOf(await b.load())).toStrictEqual([{record: "chunk", problem: "version"}]);
+    });
+
+    it("egy hiányzó rész: B nem hiheti változatlannak - teljes betöltés, jelentés", async () => {
+        const {name} = await filled(60);
+        const {b} = await twoTabs(name);
+        const [victim] = await recordsOf(name, "chunk");
+        if (victim === undefined) throw new Error("Nincs rész.");
+        await rawWrite(name, [{op: "delete", store: RECORD_STORE, key: validKey(victim.key)}]);
+        expect(failuresOf(await b.load())).toStrictEqual([{record: "chunk", problem: "missing"}]);
+    });
+
+    it("a beolvasott (változott) rész sérült: teljes betöltés, jelentés", async () => {
+        const {name} = await filled(60);
+        const {a, b} = await twoTabs(name);
+        await write(a, changeOf("c2", [item(7, 700)]));
+        const target = (await recordsOf(name, "chunk")).find(({key}) => indexOf(key) === chunkOf(itemId(7)));
+        if (target === undefined) throw new Error("Nincs rész.");
+        await rawWrite(name, [{op: "put", store: RECORD_STORE, key: validKey(target.key), value: flipped(target.value)}]);
+        expect(failuresOf(await b.load())).toStrictEqual([{record: "chunk", problem: "gcm"}]);
+    });
+});
+
+describe("részleges betöltés: írás a két olvasás között", () => {
+    /* B kapcsolata: B minden RÖVID olvasása (meta, kulcsok, fej - a részleges betöltés első lépése) után a teszt
+       közbeírhat. A teljes betöltés olvasása (`getAll`) nem ilyen, abba nem szúr közbe. */
+    async function tabWithHook(name: string, after: () => Promise<void>): Promise<{b: SectionStore<QuoteContent>; shortReads: () => number}> {
+        const base = await connect(name);
+        let count = 0;
+        const connection: Connection = {
+            ...base,
+            read: async (requests) => {
+                const result = await base.read(requests);
+                if (requests.length === 3 && requests[1]?.op === "getAllKeys" && requests[2]?.op === "get") {
+                    count++;
+                    await after();
+                }
+                return result;
+            },
+        };
+        const {headKey, itemKey, sectionTagKey} = await keys;
+        return {b: createIndexedDbStore(connection, {headKey, itemKey, sectionTagKey}, "test").section(section), shortReads: () => count};
+    }
+
+    it("A a két olvasás között ír: B újrakezdi, és a végén egyenértékű - A mindkét írását látja", async () => {
+        const {name} = await filled(200);
+        const a = await quotesOn(name);
+        loaded(await a.load());
+        let pending: (() => Promise<unknown>) | undefined;
+        const {b, shortReads} = await tabWithHook(name, async () => {
+            const step = pending;
+            pending = undefined;
+            await step?.();
+        });
+        loaded(await b.load());
+        await write(a, changeOf("c2", [item(7, 700)]));
+        pending = () => write(a, changeOf("c3", [item(8, 800)]));
+        const {mirror} = await partialLoad(b);
+        expect(shortReads()).toBe(2);
+        expect(mirror).toStrictEqual(loaded(await loadFresh(name)).mirror);
+        expect(mirror.items.get(itemId(8))?.seq).toBe(800);
+    });
+
+    it("a két olvasás között törlés és bájtra azonos visszaírás (új korszak): B teljes betöltést végez, és utána írni is tud", async () => {
+        const {name} = await filled(60);
+        const a = await quotesOn(name);
+        loaded(await a.load());
+        let pending: (() => Promise<unknown>) | undefined;
+        const {b} = await tabWithHook(name, async () => {
+            const step = pending;
+            pending = undefined;
+            await step?.();
+        });
+        loaded(await b.load());
+        // Egy változás előre, hogy B a második olvasásig jusson.
+        await write(a, changeOf("c2", [item(7, 700)]));
+        pending = async () => {
+            const records = await rawRecords(name);
+            expect(await (await storeOn(name)).clearAll()).toStrictEqual({kind: "cleared"});
+            await rawWrite(name, records.map(({key, value}) => ({op: "put" as const, store: RECORD_STORE, key: validKey(key), value})));
+        };
+        const reloaded = loaded(await b.load());
+        expect(reloaded.integrity).toStrictEqual({kind: "intact"});
+        committed(await b.commit(reloaded.version, changeOf("b1", [item(70, 70)])));
+    });
+
+    it("A minden rövid olvasás után ír: háromszori újrakezdés után teljes betöltés - és az is pontos", async () => {
+        const {name} = await filled(100);
+        const a = await quotesOn(name);
+        loaded(await a.load());
+        let active = false;
+        let next = 1000;
+        const {b, shortReads} = await tabWithHook(name, async () => {
+            if (active) await write(a, changeOf(`w${next}`, [item(1, next++)]));
+        });
+        loaded(await b.load());
+        /* Egy írás előre, hogy B minden kísérlete a második olvasásig jusson (változatlan fejnél az első olvasás
+           pillanatában semmi nem változott, és B joggal a meglévő tükrét adja). */
+        await write(a, changeOf("c2", [item(7, 700)]));
+        active = true;
+        const {result, reads} = await readsDuring(() => b.load());
+        active = false;
+        expect(shortReads()).toBe(3);
+        expect(reads.ranges).toBe(1);
+        expect(loaded(result).mirror).toStrictEqual(loaded(await loadFresh(name)).mirror);
+    });
+});

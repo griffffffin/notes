@@ -44,26 +44,22 @@ export function createMemoryStore(): LocalStore {
     const versionOf = (revision: number): StoreVersion => new StoreVersion(`${epoch}.${revision}`);
 
     function section<T>(descriptor: SectionDescriptor<T>): SectionStore<T> {
-        let stored: {readonly revision: number; readonly mirror: Mirror<T>} | undefined;
+        /* Az üres tükör is egyszer készül: két betöltés írás nélkül UGYANAZT az objektumot adja (store.ts). */
+        const empty = (): {readonly revision: number; readonly mirror: Mirror<T>} => ({revision: 0, mirror: emptyMirror<T>()});
+        let stored = empty();
         registry.register(descriptor.name, () => {
-            stored = undefined;
+            stored = empty();
         });
         return {
             load: () => later(() => {
                 if (closed) return CLOSED;
-                return {
-                    kind: "loaded",
-                    mirror: stored?.mirror ?? emptyMirror<T>(),
-                    version: versionOf(stored?.revision ?? 0),
-                    integrity: INTACT,
-                } as const;
+                return {kind: "loaded", mirror: stored.mirror, version: versionOf(stored.revision), integrity: INTACT} as const;
             }),
             commit: (expected: StoreVersion, change: Change<T>) => later(() => {
                 if (closed) return CLOSED;
-                const revision = stored?.revision ?? 0;
+                const {revision, mirror: before} = stored;
                 const version = versionOf(revision);
                 if (!expected.matches(version)) return {kind: "conflict"} as const;
-                const before = stored?.mirror ?? emptyMirror<T>();
                 const mirror = applyChange(before, {...change, put: change.put.map(immutableItem)});
                 // A semmit nem érintő változás nem ír (applyChange ilyenkor ugyanazt a tükröt adja).
                 if (mirror === before) return {kind: "committed", version} as const;

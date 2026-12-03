@@ -5,12 +5,13 @@ A tartalom (jegyzet, idézet, film, to-do…) úgy tárolódjon a szerveren, hog
 pozicionálásának belépője. Ez a dokumentum a
 megvalósítás terve; a fázisok külön menetekben, teszttel és mutáció-próbával mennek.
 
-> **Állapot (2026-12-02):** F1 (kriptó-mag, beiratkozás/feloldás, quotes-boríték), F2 (offline
+> **Állapot (2026-12-03):** F1 (kriptó-mag, beiratkozás/feloldás, quotes-boríték), F2 (offline
 > mentés-visszafejtő + beiratkozás-mentés), F3-0 (ritka sorszám) és F3a (backend-szinkron) KÉSZ
 > és commitolva, NEM élesítve. Folyamatban az **F3b** (kliens-szinkron + helyi tár): kész az
 > F3b-0 (böngésző-szintű, csak helyben záró tétlenség), az F3b-1 (eszköz-titok), és az F3b-2-ből
 > a helyi kulcsok (HKDF), az eszköz-titok kliense, a tiszta mag a memória-tárral, valamint a
-> titkosított IndexedDB-tár a nyitójával (Chromiumban, Firefoxban és WebKitben tesztelve); az
+> titkosított IndexedDB-tár a nyitójával és a részleges betöltéssel (egy lap csak azt olvassa
+> újra, amit egy másik lap változtatott; Chromiumban, Firefoxban és WebKitben tesztelve); az
 > F3b-2-ből hátra van a kulcsbájtok felülírása, utána a szinkron-motor (F3b-3) jön (6.6). Az F4
 > előtt a to-do is E2EE-t kap (9.). Az **élesítés a
 > HTTPS-en múlik** (l. lent), de a HTTPS ingyenes, nem a fizetős domainen. A repó angol
@@ -1132,11 +1133,11 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
       írás feltétele a meta-rekord KORSZAKA (egy törlés újat ad) és a szekció fejének tokenje. A
       meta az ujjlenyomatot is hordozza, és a tár csak a saját kulcsainak adatbázisán dolgozik: egy
       régi kulcsú lap a más kulcsú rekordokat nem nézheti sérültnek, és nem „javíthatja ki" őket. A
-      metát megnyitáskor a `prepareDatabase` készíti elő, zár nélkül, feltételes írással. A betöltés
-      mindent ellenőriz (GCM, a fej verziói, séma); egy hibás rekord elemei kiesnek, a szekció a
-      túlélőkből újraíródik kurzor nélkül, és a teljes újraszinkron dönt a többiről. A tár tükre
-      változtathatatlan (mélyen fagyasztva), így a hívó sem írhatja át a tárolt elemet; a
-      fagyasztás a betöltés legfeljebb 7%-a. **A gyűjtő-szabály MÉRVE:** öt lap ezer-ezer változással (egy
+      metát megnyitáskor a `prepareDatabase` készíti elő, zár nélkül, feltételes írással. Egy
+      szekció első betöltése mindent ellenőriz (GCM, a fej verziói, séma); egy hibás rekord elemei
+      kiesnek, a szekció a túlélőkből újraíródik kurzor nélkül, és a teljes újraszinkron dönt a
+      többiről. A tár tükre változtathatatlan (mélyen fagyasztva), így a hívó sem írhatja át a
+      tárolt elemet; a fagyasztás a betöltés legfeljebb 7%-a. **A gyűjtő-szabály MÉRVE:** öt lap ezer-ezer változással (egy
       másik eszközön végzett tömeges szerkesztés vagy import) laponként az egész tárat írta volna
       újra; a záró lapig gyűjtve 4× fojtással 8,2 s helyett 2,0 s. **MÉRVE (50 000 idézet, a valódi
       tár és kulcsok, 2026-12-01/02; a mérőszkriptek a repón kívül élnek):**
@@ -1173,6 +1174,49 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
       csak a sebesség, illetve a memória más), három pedig tesztrést mutatott, és ezekre teszt
       került: a só ki nem írt születése, egy gyűjtő-rekordban álló nagy-hivatkozás, és egy nagy elem
       séma-hibája, amit a tár rész-hibának jelenthetett volna. A többit a tesztek elkapták.
+    - **✅ A részleges betöltés - KÉSZ (2026-12-03), NEM élesítve.** Az F3b-3 terve szerint egy
+      szekciót egy lap szinkronizál, a többi „a szekció előrelépett" jelzésre a tárból olvas - eddig
+      minden távoli változás után minden más lapban egy teljes betöltéssel (a telefonon ~0,6 s,
+      4×-en ~1,2 s). Egy már betöltött szekció újratöltése ezért csak a változást olvassa
+      (`sync/indexedDbStore.ts`). Előbb a meta-rekordot, a szekció kulcsait (érték nélkül) és a
+      fejet: ha a fej BÁJTRA ugyanaz, mint amit a lap legutóbb ellenőrzött vagy írt, és a kulcsok a
+      vártak, ugyanaz a tükör-objektum jön vissza, visszafejtés nélkül (a felület így nem rajzol
+      újra). Nem a fej nyílt tokenje dönt: azt bárki visszaírhatná, aki a lemezre ír, és így egy
+      változást elrejthetne egy másik lap elől. Különben a visszafejtett fej verzióiból kiderül, mely
+      részek és gyűjtő-rekordok változtak; egy második olvasás csak azokat hozza (a fejjel együtt:
+      ha az közben megint változott, elölről), ugyanúgy teljesen ellenőrizve, és a változatlan elemek
+      a régi objektumok maradnak - csak az érintett kártya rajzolódik újra. Egy lezárult futás után a
+      lap a saját gyűjtő-rekordjai által érintett részeket is újraépíti: azokban a tükre gyűjtött
+      elemeket hordozott, a lemezen pedig a rész verziója akkor sem változik, ha előtte és utána sincs
+      rekordja. Bármi váratlan (más korszak, ismeretlen, hiányzó vagy fölös rekord, hiba abban, amit
+      olvasott) teljes betöltést indít, ami a szokott módon javít és jelent. Egy szekció első
+      betöltése egy lapban mindig teljes; a zároláskor lezárt tár (`close`) feloldás után újranyílik,
+      tehát újra teljesen tölt be. **A mérleg (a user döntése, 2026-12-03):** a változatlan rekordot a
+      részleges út nem ellenőrzi újra. Egy lemezen átírt változatlan rész a következő teljes
+      betöltésen derül ki, vagy egy saját írás a hiteles memóriabeli tartalommal jelentés nélkül
+      felülírja. Rontott tartalom így sem kerül be, és elbújni csak a futó böngésző profiljába írva
+      tud - az ilyen író a lap memóriáját is olvashatja (1., kliens-oldali kompromittálás). **Teszt:**
+      a mérce mindenütt egy friss példány teljes betöltése egy másik lap írásai után (törlés, nagy
+      elem, gyűjtő-rekordok és lezárásuk, újrakezdési kör, törlés és javítás egy másik lapon, írás a
+      két olvasás között, a lemezre író esetei), és a lap utána helyesen ír tovább. A mutáció-próba 33
+      mutánsából egy ekvivalens (a nyílt verzió vizsgálata csak korai kilépés: a verziót az AAD is
+      köti), a többit a hozzá írt teszt fogja. **MÉRVE (50 000 idézet, a valódi tár, 2026-12-03; egy
+      lap ír, egy másik újratölt; a mérőszkriptek a repón kívül élnek):**
+
+      | | telefon (Chrome) | laptop 1× / 4× (Chrome) | Pi 4: Chromium / Firefox / WebKit |
+      |---|---|---|---|
+      | újratöltés, ha semmi nem változott | 2,6 ms | 1,3 / 2,2 ms | 7,6 / 53 / 9 ms |
+      | egyelemes változás után | 9 ms | 4,4 / 12 ms | 30 / 118 / 32 ms |
+      | tízelemes változás után | 28 ms | 16 / 59 ms | 123 / 257 / 130 ms |
+      | ezerelemes változás után | 0,54 s | 0,35 / 1,39 s | 2,95 / 3,50 / 2,87 s |
+      | a régi út: teljes betöltés ugyanott | 0,58 s | 0,31 / 1,17 s | 2,73 / 2,95 / 2,80 s |
+      | több lapos delta, egy nem záró lap után | 27-35 ms | 14-16 / 53-63 ms | 86-96 / 197-230 / 74-91 ms |
+
+      Ezer véletlen elem a 256 részből ~251-et érint: ott a részleges út a teljessel nagyjából
+      egyforma (a telefonon 6%-kal gyorsabb, a laptopon 4×-en és Firefoxban 19%-kal lassabb - az
+      elem-szintű összevetés ára, Firefoxban a kulcsonkénti olvasásé is). Ritka eset (tömeges
+      szerkesztés, import, szerver-oldali újrakezdés), és ott is csak a változott ~1000 kártya
+      rajzolódik újra. Firefoxban a Pi-n már a változatlan eset egyetlen rövid olvasása is ~50 ms.
   - **F3b-3 - a szinkron-motor.** `fetch` - az axios csak a teljes törzs után tér vissza, a
     lap-átfedéshez viszont a fejléc kell előbb; a 401-, időtúllépés- és szerződés-hiba-szabályok
     közös segédből, hogy ne csússzanak el a `handleAxios`-tól. Legfeljebb 2 úton lévő kérés,

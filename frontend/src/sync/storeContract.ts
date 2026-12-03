@@ -191,6 +191,31 @@ function describeSection<T>(makeStore: () => Promise<LocalStore>, fixture: Secti
             expect(next.matches((await load(store)).version)).toBe(true);
         });
 
+        it("két betöltés írás nélkül UGYANAZT a tükör-objektumot adja - az üres szekcióé is (a felület így nem rajzol újra)", async () => {
+            const store = (await makeStore()).section(section);
+            const empty = await load(store);
+            expect((await load(store)).mirror).toBe(empty.mirror);
+            committed(await store.commit(empty.version, changeOf("c1", mixed(), [], true)));
+            const written = (await load(store)).mirror;
+            expect((await load(store)).mirror).toBe(written);
+        });
+
+        it("egy írás után a betöltésben csak az érintett elem és része új: a többi rész és elem a régi objektum", async () => {
+            const store = (await makeStore()).section(section);
+            const many = Array.from({length: 600}, (_, index) => item(index + 1, index + 1));
+            committed(await store.commit((await load(store)).version, changeOf("c1", many, [], true)));
+            const before = await load(store);
+            const target = itemId(7);
+            const changed = item(7, 700, {content: content(707)});
+            committed(await store.commit(before.version, changeOf("c2", [changed], [], true)));
+            const after = (await load(store)).mirror;
+            expect(after.items.get(target)).toStrictEqual(changed);
+            for (const [index, part] of after.items.chunks.entries())
+                if (index !== chunkOf(target)) expect(part).toBe(before.mirror.items.chunks[index]);
+            for (const one of before.mirror.items.values())
+                if (one._id !== target) expect(after.items.get(one._id)).toBe(one);
+        });
+
         it("üres változás (semmi nem változik, a kurzor sem): nem ír, a verzió marad", async () => {
             const store = (await makeStore()).section(section);
             const version = committed(await store.commit((await load(store)).version, changeOf("c1", [item(1, 11)], [], true)));

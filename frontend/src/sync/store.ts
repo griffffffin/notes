@@ -101,7 +101,11 @@ export type ClearResult = {readonly kind: "cleared"} | Unavailable;
    a paramétert a fordító csak az egyik irányban fogadja el (`strictFunctionTypes`), tehát a kezelő nem
    szélesíthető. Ezt teszt rögzíti (storeContract.ts). */
 export type SectionStore<T> = {
-    /* A szekció tükre és a verziója. Ami még soha nem íródott, az üres tükör (kurzor nélkül). */
+    /* A szekció tükre és a verziója. Ami még soha nem íródott, az üres tükör (kurzor nélkül).
+       AZONOSSÁG, SZÁNDÉKOSAN (mint mirror.ts `applyChange`-nél): ha a szekció a legutóbbi betöltés vagy írás óta
+       nem változott, UGYANAZ a tükör-objektum jön vissza; ha változott, a változatlan részek és elemek a régi
+       objektumok maradnak. A felület az objektum-azonosságból tudja, mit nem kell újrarajzolni - egy másik lap
+       írása után is csak az érintett kártyát (E2EE.md 6.6 F3b-3: a nem szinkronizáló lapok a tárból olvasnak). */
     readonly load: () => Promise<LoadResult<T>>;
     /* Mind-vagy-semmi: a változás egésze íródik be, vagy semmi. Csak akkor, ha `expected` a szekció
        mostani verziója (CAS); a szekciók egymástól függetlenek. Ha a változás semmit nem érint (sem
