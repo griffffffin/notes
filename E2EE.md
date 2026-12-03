@@ -1145,7 +1145,7 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
       | | telefon (célkészülék, Chrome) | laptop 1× / 4× (Chrome) | Pi 4: Chromium / Firefox / WebKit |
       |---|---|---|---|
       | első teljes szinkron, 50 lap (mag + tár, hálózat és borítékok nélkül) | 2,3 s | 1,6 / 4,6 s | 8,2 / 11,5 / 9,6 s |
-      | hideg betöltés | 0,48 s | 0,35 / 1,29 s | 2,8 / 3,3 / 3,0 s |
+      | hideg betöltés | 0,48 s (a Chrome újraindítása után 0,60 s) | 0,35 / 1,29 s | 2,8 / 3,3 / 3,0 s |
       | 1 elemes delta | 30 ms | 12 / 18 ms | 28 / 31 / 27 ms |
       | 1000 elemes delta, egy lapon | 0,46 s | 0,39 / 1,57 s | 3,5 / 4,8 / 3,9 s |
       | 5 lapos delta, laponként 1000 változással | 0,69 s | 0,63 / 2,0 s | 4,1 / 6,0 / 4,6 s |
@@ -1153,8 +1153,21 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
 
       A tükör 81 MB a JS-kupacban (Chromium). A Pi CPU-jában nincs AES-utasítás, ott a visszafejtés
       1,0-1,3 s a betöltésből (a telefonon 22 ms): a Pi a gyenge, AES-gyorsítás nélküli eszköz
-      pesszimista mintája. A telefonon a betöltés felét maga az IndexedDB-olvasás adja (258 ms); ott
-      a mérőlap a két fázist egy lapon belül futtatta, böngésző-újraindítás nélkül. A lemezen (a
+      pesszimista mintája. A telefonon a betöltés felét maga az IndexedDB-olvasás adja (258 ms; a
+      korábbi elrendezés 98 vödrének olvasása 139 ms volt). **Mitől - MÉRVE (2026-12-03):** ugyanannyi
+      (~31 MB) véletlen bájtot különböző rekordszámmal olvasva Chromiumban a rekordok SZÁMA a költség,
+      nem a bájtoké: 98 rekord a telefonon 110 ms, 256 rekord 250 ms (laptopon 1×-en 81 / 120 ms, a
+      Pi-n 414 / 732 ms); Firefoxban és WebKitben (SQLite) a különbség legfeljebb 10%. A Chromium a
+      64 KB fölötti értéket külön fájlba írja (a 256 rész ilyen), de nem a fájl a drága: a 64 KB
+      alatti, az adatbázisba írt 512 és 1024 rekord sem gyorsabb a 256-nál (a laptopon és a Pi-n
+      lassabb). A törölt gyűjtő-rekordok sírkövei és egy perc üresjárat (a háttér-tömörítésnek) nem
+      számít, és a Chrome újraindítása után is ugyanez jön ki. Kevesebb, nagyobb rész gyorsabban
+      olvasódna, de egy egyelemes változás nagyobb részt írna és olvasna újra: ez a C+ elrendezés
+      kérdése, külön döntés. **A fejjel kezdő, kulcsonkénti hideg olvasás** Chromiumban és WebKitben
+      gyorsabb (a Pi-n 28 / 35%-kal, a telefonon 37%-kal), Firefoxban viszont 68-81%-kal lassabb; az
+      előre rögzített mérce szerint (a telefonon vagy 4×-en legalább 10%-kal gyorsabb, és egyik
+      motoron sem lassabb 5%-nál többel - a user döntése, 2026-12-03) a hideg betöltés
+      tartomány-olvasás marad. 10 000 idézet hideg betöltése 4×-en 0,33 s. A lemezen (a
       profil valódi fájlmérete; az élő adat 31,5 MB) a Chromium-profil 34-42 MB, a Firefox és a
       WebKit (SQLite) a felszabadult helyet nem adja vissza azonnal: 63-95 MB; a böngésző becslése
       (`navigator.storage.estimate()`) ettől eltér, WebKitben többszörösen. Az újrakezdési kör
