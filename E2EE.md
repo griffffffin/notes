@@ -1110,8 +1110,12 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
       és sírkőre, sérült elem az utolsó ép példánnyal, újrakezdés „mark-and-sweep"-pel - l. F3b-3 -,
       `complete`, elemszám); a kimenet ADAT (`Change` + az új tükör), a tár csak tárol.
       `sync/store.ts`: a felület, átlátszatlan verzióval, ami korszakot is hordoz - egy törlés előtti
-      verzió a törlés után sem ír (ABA-őr). `sync/memoryStore.ts` + `sync/storeContract.ts` (két
-      szekcióval). **MÉRVE (a Pi-n, 50 000 elem, ~középkategóriás telefon):** egy sima `Map`
+      verzió a törlés után sem ír (ABA-őr). A tárból szekciónként egy TÍPUSOS kezelő kérhető
+      (`SectionStore`, névenként egy): a szekció tükrét ez tartja, így a tartalom típusa nem vész el
+      egy közös térképben (a TypeScript típusa futáskor nem létezik, a hívónak csak `as`-szal lehetne
+      visszaadni), és a `commit` nem szélesíthető. A régi felületen egy ismeretlen alakú változás az
+      idézet-szekcióba gond nélkül lefordult (fordító-próba, 2026-12-02); most a fordító elutasítja, és
+      ezt fordítási teszt őrzi. `sync/memoryStore.ts` + `sync/storeContract.ts` (két szekcióval). **MÉRVE (a Pi-n, 50 000 elem, ~középkategóriás telefon):** egy sima `Map`
       lapról lapra másolása 64-172 ms, tehát egy egyelemes delta is ennyibe került volna. A tükör
       ezért szerkezetileg megosztott térképen él (`sync/itemMap.ts`: 256 rész az azonosító hash-e
       szerint, egy lap csak az érintett részeket másolja): 1-10 elemes delta 1-5 ms, üres delta 0 ms,

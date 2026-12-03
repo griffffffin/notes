@@ -7,7 +7,7 @@ import {deleteDatabase, openDatabase, type Connection} from "./idb";
 import {createIndexedDbStore, LOCAL_SCHEMA, META_KEY, META_STORE, newToken, prepareDatabase, RECORD_STORE} from "./indexedDbStore";
 import {chunkOf} from "./itemMap";
 import {applyChange, emptyMirror, type Change, type Mirror, type MirrorItem} from "./mirror";
-import type {IntegrityFailure, LoadResult, LocalStore, StoreVersion} from "./store";
+import type {IntegrityFailure, LoadResult, LocalStore, SectionStore, StoreVersion} from "./store";
 import {describeStoreContract} from "./storeContract";
 
 /* AZ INDEXEDDB-TÁR tesztjei - valódi böngészőkben (vitest.config.js, `browser` projekt). Előbb a közös
@@ -60,6 +60,11 @@ async function storeOn(name: string): Promise<LocalStore> {
 }
 
 describeStoreContract("IndexedDB", async () => storeOn(await freshDatabase()));
+
+/* Az idézet-szekció kezelője egy új tár-példányon (egy újratöltött lap). */
+async function quotesOn(name: string): Promise<SectionStore<QuoteContent>> {
+    return (await storeOn(name)).section(quoteCase.section);
+}
 
 /* ------------------------------------------------------------------------------------------------ */
 
@@ -128,7 +133,7 @@ const versionOfRecord = (value: unknown): string => {
 
 /* ------------------------------------------------------------------------------------------------ */
 
-const committed = (result: Awaited<ReturnType<LocalStore["commit"]>>): StoreVersion => {
+const committed = (result: Awaited<ReturnType<SectionStore<unknown>["commit"]>>): StoreVersion => {
     if (result.kind !== "committed") throw new Error(`A commitnak sikerülnie kellett volna: ${result.kind}`);
     return result.version;
 };
@@ -152,15 +157,15 @@ const ids = (mirror: Mirror<unknown>): string[] => [...mirror.items.keys()].sort
 /* Egy adatbázis, benne egy teljes, `count` elemes idézet-szekció. */
 async function filled(count: number): Promise<{name: string; mirror: Mirror<unknown>}> {
     const name = await freshDatabase();
-    const store = await storeOn(name);
+    const store = await quotesOn(name);
     const change = changeOf("c1", Array.from({length: count}, (_, index) => item(index + 1, index + 1)));
-    committed(await store.commit(section, loaded(await store.load(section)).version, change));
+    committed(await store.commit(loaded(await store.load()).version, change));
     return {name, mirror: applyChange(emptyMirror(), change)};
 }
 
 /* Egy új példány (egy újratöltött lap) betöltése - mindig a lemezről. */
 async function loadFresh(name: string): Promise<LoadResult<QuoteContent>> {
-    return (await storeOn(name)).load(section);
+    return (await quotesOn(name)).load();
 }
 
 /* ------------------------------------------------------------------------------------------------ */
@@ -169,10 +174,12 @@ describe("mi látszik a lemezen", () => {
     it("sem a szekció neve, sem a tartalom, sem az elemek azonosítója nem olvasható; nyíltan csak token, verzió, IV", async () => {
         const name = await freshDatabase();
         const store = await storeOn(name);
-        committed(await store.commit(section, loaded(await store.load(section)).version,
+        const quotes = store.section(section);
+        committed(await quotes.commit(loaded(await quotes.load()).version,
             changeOf("c1", [item(1, 1), item(2, 2, {content: quoteCase.big(2)})])));
         const other = testCase.section;
-        committed(await store.commit(other, loaded(await store.load(other)).version,
+        const others = store.section(other);
+        committed(await others.commit(loaded(await others.load()).version,
             changeOf("t1", [{_id: itemId(3), order: 3, seq: 3, content: testCase.content(3), damage: undefined, confirmed: true}])));
 
         const records = await rawRecords(name);
@@ -256,11 +263,11 @@ describe("sérült rekord: csak az esik ki, a többi megmarad, és a lemez rendb
 
     it("egy rész régi változata (visszagörgetés): kiesik", async () => {
         const {name} = await filled(60);
-        const store = await storeOn(name);
-        const {version} = loaded(await store.load(section));
+        const store = await quotesOn(name);
+        const {version} = loaded(await store.load());
         const before = await recordsOf(name, "chunk");
         const target = item(1, 500, {content: quoteCase.content(501)});
-        committed(await store.commit(section, version, changeOf("c2", [target])));
+        committed(await store.commit(version, changeOf("c2", [target])));
         const old = before.find(({key}) => Array.isArray(key) && key[2] === chunkOf(itemId(1)));
         if (old === undefined) throw new Error("Nincs régi rész.");
         await rawWrite(name, [{op: "put", store: RECORD_STORE, key: validKey(old.key), value: old.value}]);
@@ -296,8 +303,8 @@ describe("sérült rekord: csak az esik ki, a többi megmarad, és a lemez rendb
 
     it("egy nagy elem rekordja sérült: csak az az elem esik ki", async () => {
         const name = await freshDatabase();
-        const store = await storeOn(name);
-        committed(await store.commit(section, loaded(await store.load(section)).version,
+        const store = await quotesOn(name);
+        committed(await store.commit(loaded(await store.load()).version,
             changeOf("c1", [item(1, 1, {content: quoteCase.big(1)}), item(2, 2), item(3, 3)])));
         const [large] = await recordsOf(name, "large");
         if (large === undefined) throw new Error("Nincs nagy rekord.");
@@ -310,8 +317,8 @@ describe("sérült rekord: csak az esik ki, a többi megmarad, és a lemez rendb
 
     it("egy nagy elem tartalma hitelesen visszafejthető, de nem illik a sémára: a nagy rekord hibája, csak az az elem esik ki", async () => {
         const name = await freshDatabase();
-        const store = await storeOn(name);
-        committed(await store.commit(section, loaded(await store.load(section)).version,
+        const store = await quotesOn(name);
+        committed(await store.commit(loaded(await store.load()).version,
             changeOf("c1", [item(1, 1, {content: quoteCase.big(1)}), item(2, 2)])));
         const [large] = await recordsOf(name, "large");
         if (large === undefined) throw new Error("Nincs nagy rekord.");
@@ -345,10 +352,10 @@ describe("sérült rekord: csak az esik ki, a többi megmarad, és a lemez rendb
 
     it("egy gyűjtő-rekord sérült egy félbeszakadt körben: a többi lap megmarad", async () => {
         const name = await freshDatabase();
-        const store = await storeOn(name);
-        let version = loaded(await store.load(section)).version;
-        version = committed(await store.commit(section, version, changeOf("p1", [item(1, 1), item(2, 2)], [], false)));
-        committed(await store.commit(section, version, changeOf("p2", [item(3, 3)], [], false)));
+        const store = await quotesOn(name);
+        let version = loaded(await store.load()).version;
+        version = committed(await store.commit(version, changeOf("p1", [item(1, 1), item(2, 2)], [], false)));
+        committed(await store.commit(version, changeOf("p2", [item(3, 3)], [], false)));
         const [first] = await recordsOf(name, "stage");
         if (first === undefined) throw new Error("Nincs gyűjtő-rekord.");
         await rawWrite(name, [{op: "put", store: RECORD_STORE, key: validKey(first.key), value: flipped(first.value)}]);
@@ -376,11 +383,10 @@ describe("sérült rekord: csak az esik ki, a többi megmarad, és a lemez rendb
 
     it("egy korábbi app-verzió más alakú tartalmat írt: csak az az elem esik ki (séma), a többi megmarad", async () => {
         const name = await freshDatabase();
-        const store = await storeOn(name);
         // Ugyanaz a szekció (név), de a tartalmat egy korábbi, más sémájú verzió írta.
-        const older = {name: section.name, content: v.unknown()};
+        const older = (await storeOn(name)).section({name: section.name, content: v.unknown()});
         const change = changeOf<unknown>("c1", [{...item(1, 1), content: {quote: 5}}, item(2, 2), item(3, 3)]);
-        committed(await store.commit(older, loaded(await store.load(older)).version, change));
+        committed(await older.commit(loaded(await older.load()).version, change));
 
         const result = await loadFresh(name);
         expect(failuresOf(result)).toStrictEqual([{record: "chunk", problem: "schema"}]);
@@ -389,13 +395,13 @@ describe("sérült rekord: csak az esik ki, a többi megmarad, és a lemez rendb
 
     it("egy előző kör gyűjtő-rekordja visszacsempészve: kiesik - a fej másik verziót vár", async () => {
         const name = await freshDatabase();
-        const store = await storeOn(name);
-        let version = committed(await store.commit(section, loaded(await store.load(section)).version,
+        const store = await quotesOn(name);
+        let version = committed(await store.commit(loaded(await store.load()).version,
             changeOf("p1", [item(1, 1)], [], false)));
         const [oldStage] = await recordsOf(name, "stage");
         if (oldStage === undefined) throw new Error("Nincs gyűjtő-rekord.");
-        version = committed(await store.commit(section, version, changeOf("done", [item(2, 2)])));
-        committed(await store.commit(section, version, changeOf("r1", [item(3, 3)], [], false)));
+        version = committed(await store.commit(version, changeOf("done", [item(2, 2)])));
+        committed(await store.commit(version, changeOf("r1", [item(3, 3)], [], false)));
         await rawWrite(name, [{op: "put", store: RECORD_STORE, key: validKey(oldStage.key), value: oldStage.value}]);
 
         expect(failuresOf(await loadFresh(name))).toStrictEqual([{record: "stage", problem: "version"}]);
@@ -403,10 +409,10 @@ describe("sérült rekord: csak az esik ki, a többi megmarad, és a lemez rendb
 
     it("egy gyűjtő-rekord nagy-elem HIVATKOZÁST hordoz (a mi kódunk ott mindig a tartalmat írja): kiesik", async () => {
         const name = await freshDatabase();
-        const store = await storeOn(name);
-        let version = committed(await store.commit(section, loaded(await store.load(section)).version,
+        const store = await quotesOn(name);
+        let version = committed(await store.commit(loaded(await store.load()).version,
             changeOf("c1", [item(1, 1, {content: quoteCase.big(1)})])));
-        version = committed(await store.commit(section, version, changeOf("r1", [item(2, 2)], [], false)));
+        version = committed(await store.commit(version, changeOf("r1", [item(2, 2)], [], false)));
         const [large] = await recordsOf(name, "large");
         const [stage] = await recordsOf(name, "stage");
         if (large === undefined || stage === undefined || !Array.isArray(large.key)) throw new Error("Hiányzó rekord.");
@@ -424,8 +430,8 @@ describe("sérült rekord: csak az esik ki, a többi megmarad, és a lemez rendb
 
     it("árva gyűjtő-rekord (a fej listáján túl): jelentve és kitakarítva", async () => {
         const name = await freshDatabase();
-        const store = await storeOn(name);
-        committed(await store.commit(section, loaded(await store.load(section)).version, changeOf("p1", [item(1, 1)], [], false)));
+        const store = await quotesOn(name);
+        committed(await store.commit(loaded(await store.load()).version, changeOf("p1", [item(1, 1)], [], false)));
         const [stage] = await recordsOf(name, "stage");
         if (stage === undefined || !Array.isArray(stage.key)) throw new Error("Nincs gyűjtő-rekord.");
         const tag: unknown = stage.key[0];
@@ -554,21 +560,22 @@ describe("a nyitáskori előkészítés (prepareDatabase)", () => {
 describe("cserélt kulcsok: egy másik lap már az új eszköz-titokkal nyitott", () => {
     it("a régi kulcsú tár nem olvas, nem ír és nem töröl; az új kulcsú tár tartalma ép marad", async () => {
         const {name} = await filled(5);
-        const old = await storeOn(name);
-        const {version} = loaded(await old.load(section));
+        const oldStore = await storeOn(name);
+        const old = oldStore.section(section);
+        const {version} = loaded(await old.load());
 
         const connection = await connect(name);
         expect(await prepareDatabase(connection, "other")).toStrictEqual({kind: "ready", reset: "replaced"});
         const {headKey, itemKey, sectionTagKey} = await replacedKeys;
-        const current = createIndexedDbStore(connection, {headKey, itemKey, sectionTagKey}, "other");
-        committed(await current.commit(section, loaded(await current.load(section)).version, changeOf("n1", [item(9, 9)])));
+        const current = createIndexedDbStore(connection, {headKey, itemKey, sectionTagKey}, "other").section(section);
+        committed(await current.commit(loaded(await current.load()).version, changeOf("n1", [item(9, 9)])));
 
         /* A régi kulcsokkal az új rekordok sérültnek látszanának, és a „javításuk" törölné őket - ehelyett
            a régi tár félreáll. */
-        expect(await old.load(section)).toStrictEqual({kind: "unavailable", reason: "meta-replaced"});
-        expect(await old.commit(section, version, changeOf("o1", [item(1, 99)]))).toStrictEqual({kind: "conflict"});
-        expect(await old.clearAll()).toStrictEqual({kind: "unavailable", reason: "meta-replaced"});
-        expect(ids(loaded(await current.load(section)).mirror)).toStrictEqual([itemId(9)]);
+        expect(await old.load()).toStrictEqual({kind: "unavailable", reason: "meta-replaced"});
+        expect(await old.commit(version, changeOf("o1", [item(1, 99)]))).toStrictEqual({kind: "conflict"});
+        expect(await oldStore.clearAll()).toStrictEqual({kind: "unavailable", reason: "meta-replaced"});
+        expect(ids(loaded(await current.load()).mirror)).toStrictEqual([itemId(9)]);
         expect(await metaOf(name)).toMatchObject({fingerprint: "other"});
     });
 
@@ -612,8 +619,8 @@ describe("áramszünet: egy teljes, régebbi pillanatkép", () => {
     it("teljes tükör: az utolsó írás előtti állapot ép, a régi kurzorral", async () => {
         const {name, mirror} = await filled(40);
         const snapshot = await snapshotOf(name);
-        const store = await storeOn(name);
-        committed(await store.commit(section, loaded(await store.load(section)).version, changeOf("c2", [item(1, 99)], [itemId(2)])));
+        const store = await quotesOn(name);
+        committed(await store.commit(loaded(await store.load()).version, changeOf("c2", [item(1, 99)], [itemId(2)])));
         await restore(name, snapshot);
 
         const result = await loadFresh(name);
@@ -623,11 +630,11 @@ describe("áramszünet: egy teljes, régebbi pillanatkép", () => {
 
     it("félbeszakadt kör közben: a korábbi gyűjtő-állapot ép, a régi kurzorral", async () => {
         const name = await freshDatabase();
-        const store = await storeOn(name);
+        const store = await quotesOn(name);
         const first = changeOf("p1", [item(1, 1), item(2, 2)], [], false);
-        const version = committed(await store.commit(section, loaded(await store.load(section)).version, first));
+        const version = committed(await store.commit(loaded(await store.load()).version, first));
         const snapshot = await snapshotOf(name);
-        committed(await store.commit(section, version, changeOf("p2", [item(3, 3)], [], false)));
+        committed(await store.commit(version, changeOf("p2", [item(3, 3)], [], false)));
         await restore(name, snapshot);
 
         const result = await loadFresh(name);
@@ -637,11 +644,11 @@ describe("áramszünet: egy teljes, régebbi pillanatkép", () => {
 
     it("egy több lapos delta közben (teljes tükrön): a korábbi állapot ép, a régi kurzorral és teljesként", async () => {
         const {name, mirror} = await filled(40);
-        const store = await storeOn(name);
+        const store = await quotesOn(name);
         const first = changeOf("d1", [item(1, 101), item(2, 102)], [itemId(3)], true, false);
-        const version = committed(await store.commit(section, loaded(await store.load(section)).version, first));
+        const version = committed(await store.commit(loaded(await store.load()).version, first));
         const snapshot = await snapshotOf(name);
-        committed(await store.commit(section, version, changeOf("d2", [item(4, 104)], [], true, false)));
+        committed(await store.commit(version, changeOf("d2", [item(4, 104)], [], true, false)));
         await restore(name, snapshot);
 
         const result = await loadFresh(name);
@@ -663,24 +670,24 @@ describe("hogyan ír", () => {
 
     it("nem teljes tükörbe a lapok gyűjtő-rekordba kerülnek (rész nem íródik), a záró lap után nem marad gyűjtő-rekord", async () => {
         const name = await freshDatabase();
-        const store = await storeOn(name);
-        let version = loaded(await store.load(section)).version;
+        const store = await quotesOn(name);
+        let version = loaded(await store.load()).version;
         const pages = [changeOf("p1", Array.from({length: 30}, (_, index) => item(index + 1, index + 1)), [], false),
             changeOf("p2", [item(31, 31)], [itemId(5)], false)];
         let expected = emptyMirror<unknown>();
         for (const page of pages) {
-            version = committed(await store.commit(section, version, page));
+            version = committed(await store.commit(version, page));
             expected = applyChange(expected, page);
         }
         expect(await recordsOf(name, "chunk")).toStrictEqual([]);
         expect(await recordsOf(name, "stage")).toHaveLength(2);
 
         // Újratöltés (új példány): a kör a gyűjtő-rekordokból folytatható.
-        const reloaded = await storeOn(name);
-        const resumed = loaded(await reloaded.load(section));
+        const reloaded = await quotesOn(name);
+        const resumed = loaded(await reloaded.load());
         expect(resumed.mirror).toStrictEqual(expected);
         const closing = changeOf("done", [item(32, 32)]);
-        committed(await reloaded.commit(section, resumed.version, closing));
+        committed(await reloaded.commit(resumed.version, closing));
         expect(await recordsOf(name, "stage")).toStrictEqual([]);
         expect((await recordsOf(name, "chunk")).length).toBeGreaterThan(0);
         expect(loaded(await loadFresh(name)).mirror).toStrictEqual(applyChange(expected, closing));
@@ -688,8 +695,8 @@ describe("hogyan ír", () => {
 
     it("teljes tükrön a több lapos delta nem záró lapjai csak gyűjtő-rekordot írnak; a záró lap egyszer építi a részeket", async () => {
         const {name, mirror} = await filled(600);
-        const store = await storeOn(name);
-        let version = loaded(await store.load(section)).version;
+        const store = await quotesOn(name);
+        let version = loaded(await store.load()).version;
         const chunksBefore = await recordsOf(name, "chunk");
         // Két nem záró lap, ami SOK részt érint (mindegyik 300 elemet módosít) - ma ez laponként szinte minden részt újraírna.
         const pages = [0, 1].map((page) => changeOf(`d${page + 1}`,
@@ -699,7 +706,7 @@ describe("hogyan ír", () => {
         const puts: unknown[] = [];
         for (const page of pages) {
             puts.push(...await putsDuring(async () => {
-                version = committed(await store.commit(section, version, page));
+                version = committed(await store.commit(version, page));
             }));
             expected = applyChange(expected, page);
         }
@@ -708,15 +715,15 @@ describe("hogyan ír", () => {
         expect(await recordsOf(name, "chunk")).toStrictEqual(chunksBefore);
 
         // Újratöltés a futás közepén: a teljes tükörre a gyűjtő-rekordok visszajátszódnak.
-        const reloaded = await storeOn(name);
-        const resumed = loaded(await reloaded.load(section));
+        const reloaded = await quotesOn(name);
+        const resumed = loaded(await reloaded.load());
         expect(resumed.integrity).toStrictEqual({kind: "intact"});
         expect(resumed.mirror).toStrictEqual(expected);
 
         /* A záró lap (egy új elemmel) a futás által érintett összes részt egyszer építi fel. (Törlés nincs
            benne: egy rész, amelyből az utolsó eleme is kikerül, nem íródik, hanem törlődik.) */
         const closing = changeOf("d3", [item(601, 2000)]);
-        const closingPuts = await putsDuring(() => reloaded.commit(section, resumed.version, closing));
+        const closingPuts = await putsDuring(() => reloaded.commit(resumed.version, closing));
         const touched = new Set([...pages.flatMap((page) => page.put.map(({_id}) => chunkOf(_id))), chunkOf(itemId(601))]);
         expect(closingPuts.map(kindOf).filter((kind) => kind === "chunk")).toHaveLength(touched.size);
         expect(closingPuts.map(kindOf).at(-1)).toBe("head");
@@ -726,12 +733,12 @@ describe("hogyan ír", () => {
 
     it("üres záró lap függő gyűjtő-rekordokkal: a részek felépülnek, és nem marad gyűjtő-rekord", async () => {
         const {name, mirror} = await filled(50);
-        const store = await storeOn(name);
+        const store = await quotesOn(name);
         const open = changeOf("d1", [item(1, 101, {content: quoteCase.content(77)})], [], true, false);
-        const version = committed(await store.commit(section, loaded(await store.load(section)).version, open));
+        const version = committed(await store.commit(loaded(await store.load()).version, open));
         expect(await recordsOf(name, "stage")).toHaveLength(1);
 
-        const closed = committed(await store.commit(section, version, changeOf("d1", [], [], true, true)));
+        const closed = committed(await store.commit(version, changeOf("d1", [], [], true, true)));
         expect(closed.matches(version)).toBe(false);
         expect(await recordsOf(name, "stage")).toStrictEqual([]);
         expect(loaded(await loadFresh(name)).mirror).toStrictEqual(applyChange(mirror, open));
@@ -739,9 +746,9 @@ describe("hogyan ír", () => {
 
     it("teljes tükrön egy egyelemes változás pontosan egy részt és a fejet írja", async () => {
         const {name} = await filled(200);
-        const store = await storeOn(name);
-        const {version} = loaded(await store.load(section));
-        const puts = await putsDuring(() => store.commit(section, version, changeOf("c2", [item(7, 700)])));
+        const store = await quotesOn(name);
+        const {version} = loaded(await store.load());
+        const puts = await putsDuring(() => store.commit(version, changeOf("c2", [item(7, 700)])));
         // A sorrend is rögzített: előbb az elem-adat, a fej az utolsó.
         expect(puts.map(kindOf)).toStrictEqual(["chunk", "head"]);
     });
@@ -751,18 +758,18 @@ describe("hogyan ír", () => {
         const neighbour = Array.from({length: 5000}, (_, index) => index + 2).find((n) => chunkOf(itemId(n)) === chunkOf(itemId(1)));
         if (neighbour === undefined) throw new Error("Nincs szomszéd.");
         const name = await freshDatabase();
-        const store = await storeOn(name);
-        let version = committed(await store.commit(section, loaded(await store.load(section)).version,
+        const store = await quotesOn(name);
+        let version = committed(await store.commit(loaded(await store.load()).version,
             changeOf("c1", [item(1, 1, {content: quoteCase.big(1)}), item(neighbour, 2)])));
         const [large] = await recordsOf(name, "large");
 
         const puts = await putsDuring(async () => {
-            version = committed(await store.commit(section, version, changeOf("c2", [item(neighbour, 3, {content: quoteCase.content(77)})])));
+            version = committed(await store.commit(version, changeOf("c2", [item(neighbour, 3, {content: quoteCase.content(77)})])));
         });
         expect(puts.map(kindOf)).toStrictEqual(["chunk", "head"]);
         expect(await recordsOf(name, "large")).toStrictEqual([large]);
 
-        committed(await store.commit(section, version, changeOf("c3", [], [itemId(1)])));
+        committed(await store.commit(version, changeOf("c3", [], [itemId(1)])));
         expect(await recordsOf(name, "large")).toStrictEqual([]);
     });
 });
@@ -770,16 +777,16 @@ describe("hogyan ír", () => {
 describe("több lap, egy adatbázis", () => {
     it("két példány: az egyik írása után a másik régi verziója conflict, újraolvasás után ír", async () => {
         const name = await freshDatabase();
-        const one = await storeOn(name);
-        const two = await storeOn(name);
-        const fromOne = loaded(await one.load(section)).version;
-        const fromTwo = loaded(await two.load(section)).version;
-        committed(await one.commit(section, fromOne, changeOf("a", [item(1, 1)])));
-        expect(await two.commit(section, fromTwo, changeOf("b", [item(2, 2)]))).toStrictEqual({kind: "conflict"});
-        const fresh = loaded(await two.load(section));
+        const one = await quotesOn(name);
+        const two = await quotesOn(name);
+        const fromOne = loaded(await one.load()).version;
+        const fromTwo = loaded(await two.load()).version;
+        committed(await one.commit(fromOne, changeOf("a", [item(1, 1)])));
+        expect(await two.commit(fromTwo, changeOf("b", [item(2, 2)]))).toStrictEqual({kind: "conflict"});
+        const fresh = loaded(await two.load());
         expect(ids(fresh.mirror)).toStrictEqual([itemId(1)]);
-        committed(await two.commit(section, fresh.version, changeOf("b", [item(2, 2)])));
-        expect(ids(loaded(await one.load(section)).mirror)).toStrictEqual([itemId(1), itemId(2)]);
+        committed(await two.commit(fresh.version, changeOf("b", [item(2, 2)])));
+        expect(ids(loaded(await one.load()).mirror)).toStrictEqual([itemId(1), itemId(2)]);
     });
 });
 
@@ -798,10 +805,10 @@ describe("ABA két lap között", () => {
     it("a másik lap clearAll-ja után a régi verzió sem ír - az üres szekcióé sem, aminek nincs feje", async () => {
         const name = await freshDatabase();
         const one = await storeOn(name);
-        const two = await storeOn(name);
-        const stale = loaded(await two.load(section)).version;
+        const two = await quotesOn(name);
+        const stale = loaded(await two.load()).version;
         expect(await one.clearAll()).toStrictEqual({kind: "cleared"});
-        expect(await two.commit(section, stale, changeOf("c1", [item(1, 1)]))).toStrictEqual({kind: "conflict"});
+        expect(await two.commit(stale, changeOf("c1", [item(1, 1)]))).toStrictEqual({kind: "conflict"});
         expect(loaded(await loadFresh(name)).mirror).toStrictEqual(emptyMirror());
     });
 });
@@ -809,13 +816,13 @@ describe("ABA két lap között", () => {
 describe("ha a tár nem írható", () => {
     it("tele a kvóta íráskor: unavailable, és a lemezen a korábbi állapot marad", async () => {
         const {name, mirror} = await filled(20);
-        const store = await storeOn(name);
-        const {version} = loaded(await store.load(section));
+        const store = await quotesOn(name);
+        const {version} = loaded(await store.load());
         const spy = vi.spyOn(IDBObjectStore.prototype, "put").mockImplementationOnce(() => {
             throw new DOMException("A kvóta betelt (utánzat).", "QuotaExceededError");
         });
         try {
-            expect(await store.commit(section, version, changeOf("c2", [item(1, 99)])))
+            expect(await store.commit(version, changeOf("c2", [item(1, 99)])))
                 .toStrictEqual({kind: "unavailable", reason: "QuotaExceededError"});
         } finally {
             spy.mockRestore();
@@ -840,11 +847,12 @@ describe("ha a tár nem írható", () => {
     it("a kapcsolat elveszett (egy másik lap verzióváltása): minden művelet unavailable", async () => {
         const {name} = await filled(5);
         const store = await storeOn(name);
-        const {version} = loaded(await store.load(section));
+        const quotes = store.section(section);
+        const {version} = loaded(await quotes.load());
         const newer = await openDatabase(name, {version: 2, stores: [META_STORE, RECORD_STORE]}, () => {});
         if (newer.kind === "open") newer.connection.close();
-        expect((await store.load(section)).kind).toBe("unavailable");
-        expect((await store.commit(section, version, changeOf("c2", [item(1, 99)]))).kind).toBe("unavailable");
+        expect((await quotes.load()).kind).toBe("unavailable");
+        expect((await quotes.commit(version, changeOf("c2", [item(1, 99)]))).kind).toBe("unavailable");
         expect((await store.clearAll()).kind).toBe("unavailable");
     });
 });

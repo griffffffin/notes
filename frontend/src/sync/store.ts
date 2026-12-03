@@ -78,18 +78,63 @@ export type CommitResult =
 
 export type ClearResult = {readonly kind: "cleared"} | Unavailable;
 
-export type LocalStore = {
+/* EGY SZEKCIÓ A TÁRBAN: a típusos kezelő (`LocalStore.section`).
+
+   MIÉRT KEZELŐ, ÉS NEM A LEÍRÓ MINDEN HÍVÁSBAN. A tár szekciónként a memóriában tartja a szekció tükrét (a
+   lemezes tár a következő írás számolásához, indexedDbStore.ts). Ha ezeket egyetlen, név szerinti térképben
+   tartaná, a tartalom típusa elveszne: a `T` csak a fordításkor létezik (a futó kódban nyoma sincs - ez a
+   típus-törlés), egy több szekciót tartó térképben a tükör tehát csak `Mirror<unknown>` lehet, és a hívónak
+   `Mirror<T>`-ként visszaadni csak `as`-szal lehetne, ami nem ellenőrzés (CLAUDE.md). A kezelő a saját
+   szekciója tükrét TÍPUSOSAN tartja: ami benne áll, azt vagy a szekció sémáján át olvasta be, vagy egy
+   `Change<T>`-ből számolta.
+
+   EGY NÉV, EGY KEZELŐ - tárolónként, a tár egész életére; a második kérés hangos hiba. Két okból: (1) az
+   állapot a kezelőé - egy második kezelő nem tudna az első írásairól, és a commitjai `conflict`-ot kapnának;
+   (2) a típus: egy más `T`-vel kért második kezelő az első által írt tartalmat a saját típusaként adná
+   vissza. (Egy `unknown`-ra szélesített leíróval kért kezelő lehetséges, de őszinte: `unknown` tartalmat ad
+   és fogad - a lemezről olvasva a szekció sémája akkor is szűr.)
+
+   A `commit` SZÁNDÉKOSAN függvény-típusú tulajdonság, nem metódus. A TypeScript a metódus paramétereit
+   mindkét irányban elfogadja (bivariancia), így metódusként egy `SectionStore<QuoteContent>` értékül adható
+   volna egy `SectionStore<unknown>` változónak, és azon át egy ismeretlen alakú változás is lefordulna (MÉRVE
+   2026-12-02: a régi felületen egy `Change<unknown>` az idézet-szekcióba gond nélkül lefordult). Tulajdonságként
+   a paramétert a fordító csak az egyik irányban fogadja el (`strictFunctionTypes`), tehát a kezelő nem
+   szélesíthető. Ezt teszt rögzíti (storeContract.ts). */
+export type SectionStore<T> = {
     /* A szekció tükre és a verziója. Ami még soha nem íródott, az üres tükör (kurzor nélkül). */
-    load<T>(section: SectionDescriptor<T>): Promise<LoadResult<T>>;
+    readonly load: () => Promise<LoadResult<T>>;
     /* Mind-vagy-semmi: a változás egésze íródik be, vagy semmi. Csak akkor, ha `expected` a szekció
        mostani verziója (CAS); a szekciók egymástól függetlenek. Ha a változás semmit nem érint (sem
        elemet, sem a kurzort, sem a teljességet), nem ír, és a verzió marad - egy kivétellel: a lemezes tár
        egy záró lappal (`done`) a függő gyűjtő-rekordjait ilyenkor is beépíti (indexedDbStore.ts), és ettől
        új verziót ad. */
-    commit<T>(section: SectionDescriptor<T>, expected: StoreVersion, change: Change<T>): Promise<CommitResult>;
-    /* Minden szekció törlése, új korszakkal: a korábbi verziók ezután egyik szekcióra sem írhatnak. */
+    readonly commit: (expected: StoreVersion, change: Change<T>) => Promise<CommitResult>;
+};
+
+export type LocalStore = {
+    /* A szekció kezelője (l. `SectionStore`). Egy szekció-névre tárolónként egyszer kérhető, a második kérés
+       dob: az programozói hiba, nem futásidejű állapot. Egy lezárt tár kezelőjének minden művelete
+       `unavailable`. */
+    readonly section: <T>(descriptor: SectionDescriptor<T>) => SectionStore<T>;
+    /* Minden szekció törlése, új korszakkal: a korábbi verziók ezután egyik szekcióra sem írhatnak. A
+       kezelők megmaradnak, és ezután üres szekciót látnak. */
     clearAll(): Promise<ClearResult>;
     /* A tár lezárása (zároláskor, kijelentkezéskor): elengedi a kapcsolatot és a kulcsokat, és utána
        minden művelet `unavailable`. A lemezen lévő adatot nem törli. */
     close(): void;
 };
+
+/* AZ „EGY NÉV, EGY KEZELŐ" SZABÁLY (l. `SectionStore`) - mindkét háttér ezzel jegyzi be a kezelőit. A
+   bejegyzés a kezelő felejtő függvénye: a `clearAll` és a `close` ezen át dobja el minden kezelő állapotát. */
+export class SectionRegistry {
+    readonly #forgetters = new Map<string, () => void>();
+
+    register(name: string, forget: () => void): void {
+        if (this.#forgetters.has(name)) throw new Error(`A(z) „${name}" szekciónak már van kezelője ebben a tárban.`);
+        this.#forgetters.set(name, forget);
+    }
+
+    forgetAll(): void {
+        for (const forget of this.#forgetters.values()) forget();
+    }
+}

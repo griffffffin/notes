@@ -8,7 +8,7 @@ import {deleteDatabase, openDatabase, type Connection} from "./idb";
 import {LOCAL_SCHEMA, META_KEY, META_STORE} from "./indexedDbStore";
 import {emptyMirror, type Change, type MirrorItem} from "./mirror";
 import {openLocalStore, type LocalStoreOutcome} from "./openLocalStore";
-import type {LoadResult, LocalStore, StoreVersion} from "./store";
+import type {LoadResult, LocalStore, SectionStore, StoreVersion} from "./store";
 
 /* A HELYI TÁR NYITÓJA - valódi böngészőkben (vitest.config.js, `browser` projekt). A szerver válaszát (az
    eszköz-titkot) a teszt adja; minden más valódi: a böngésző-só, a kulcsok levezetése és az IndexedDB.
@@ -121,13 +121,26 @@ function loaded<T>(result: LoadResult<T>): Extract<LoadResult<T>, {kind: "loaded
     return result;
 }
 
+/* Egy tár idézet-kezelője. Tárolónként egy kezelő lehet (store.ts `SectionStore`), ezért a tesztek a tárhoz
+   tartozót innen kérik, nem újat minden hívásnál. */
+const handles = new WeakMap<LocalStore, SectionStore<QuoteContent>>();
+function quotesOf(store: LocalStore): SectionStore<QuoteContent> {
+    let handle = handles.get(store);
+    if (handle === undefined) {
+        handle = store.section(section);
+        handles.set(store, handle);
+    }
+    return handle;
+}
+
 async function write(store: LocalStore, put: MirrorItem<QuoteContent>[]): Promise<StoreVersion> {
-    const result = await store.commit(section, loaded(await store.load(section)).version, changeOf(put));
+    const quotes = quotesOf(store);
+    const result = await quotes.commit(loaded(await quotes.load()).version, changeOf(put));
     if (result.kind !== "committed") throw new Error(`A commitnak sikerülnie kellett volna: ${result.kind}`);
     return result.version;
 }
 
-const ids = async (store: LocalStore): Promise<string[]> => [...loaded(await store.load(section)).mirror.items.keys()];
+const ids = async (store: LocalStore): Promise<string[]> => [...loaded(await quotesOf(store).load()).mirror.items.keys()];
 
 describe("a lánc: só, azonosító, eszköz-titok, kulcsok, adatbázis", () => {
     it("első nyitás: lemezes tár egy új adatbázisban; a titkot a sóból és a mesterkulcsból számolt azonosítóval kéri", async () => {
@@ -162,8 +175,8 @@ describe("a lánc: só, azonosító, eszköz-titok, kulcsok, adatbázis", () => 
         serverGives(secretBytes(2));
         const renewed = disk(await open(masterKey));
         expect(renewed.reset).toBe("replaced");
-        expect(loaded(await renewed.store.load(section)).mirror).toStrictEqual(emptyMirror());
-        expect(await old.store.load(section)).toStrictEqual({kind: "unavailable", reason: "meta-replaced"});
+        expect(loaded(await quotesOf(renewed.store).load()).mirror).toStrictEqual(emptyMirror());
+        expect(await quotesOf(old.store).load()).toStrictEqual({kind: "unavailable", reason: "meta-replaced"});
     });
 
     /* A kiadott titkok listája: a teszt a nyitó után megnézi, mi maradt a bájtjaikban. */
@@ -320,6 +333,6 @@ describe("a kapcsolat elvesztése", () => {
         const {store} = disk(await open(masterKey, undefined, onLost));
         await newerTabOpens(databaseName);
         expect(onLost).toHaveBeenCalledOnce();
-        expect((await store.load(section)).kind).toBe("unavailable");
+        expect((await quotesOf(store).load()).kind).toBe("unavailable");
     });
 });

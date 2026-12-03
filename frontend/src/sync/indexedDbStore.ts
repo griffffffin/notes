@@ -41,12 +41,12 @@
    és egy másik lap már az új kulcsokkal nyitott, ez a tár félreáll, és nem nézi a másik rekordjait
    sérülésnek. A meta-rekordot a nyitáskor a `prepareDatabase` teszi rendbe (openLocalStore.ts).
 
-   A TÁR SAJÁT TÜKRE. A következő írás számolásához a tár memóriában tartja a szekció tükrét - UGYANAZT
-   az objektumot, amit a hívónak adott, nem másolatot: 50 000 elemnél egy másolat tíz megabájtokkal
-   növelné a memória-igényt. Ez azért biztonságos, mert a tükör változtathatatlan, és ezt nem a jóhiszeműség
-   tartja: minden elem és tartalom fagyasztott, egy írható hívói objektumot pedig a tár lemásol (mirror.ts,
-   „A tükör változtathatatlan"). A betöltés viszont mindig a lemezről olvas, mert egy másik lap közben
-   írhatott: a lemez az igazság.
+   A KEZELŐ SAJÁT TÜKRE. A következő írás számolásához a szekció kezelője (store.ts `SectionStore`) a
+   memóriában tartja a szekció tükrét, típusosan - UGYANAZT az objektumot, amit a hívónak adott, nem
+   másolatot: 50 000 elemnél egy másolat tíz megabájtokkal növelné a memória-igényt. Ez azért biztonságos,
+   mert a tükör változtathatatlan, és ezt nem a jóhiszeműség tartja: minden elem és tartalom fagyasztott,
+   egy írható hívói objektumot pedig a tár lemásol (mirror.ts, „A tükör változtathatatlan"). A betöltés
+   viszont mindig a lemezről olvas, mert egy másik lap közben írhatott: a lemez az igazság.
 
    SÉRÜLT REKORD (E2EE.md 6.5 „Kiürítés kezelése" (2), a user döntése 2026-11-05): csak a bukott rekord
    esik ki. Ami hitelesen visszafejthető, azt csak a kulcs birtokosa, vagyis a mi kódunk írhatta, tehát
@@ -62,6 +62,7 @@ import {CHUNKS, chunkOf, ItemMap} from "./itemMap";
 import {applyChange, DAMAGES, immutableContent, immutableItem, type Change, type Mirror, type MirrorItem} from "./mirror";
 import type {SectionDescriptor} from "./section";
 import {
+    SectionRegistry,
     StoreVersion,
     type ClearResult,
     type CommitResult,
@@ -69,6 +70,7 @@ import {
     type LoadResult,
     type LocalIntegrity,
     type LocalStore,
+    type SectionStore,
 } from "./store";
 
 export const META_STORE = "meta";
@@ -286,16 +288,16 @@ function storedJson(item: MirrorItem<unknown>, contentJson: string | undefined, 
 }
 
 /* ------------------------------------------------------------------------------------------------
-   A SZEKCIÓ ÁLLAPOTA A MEMÓRIÁBAN (a tár saját tükre, l. fent) */
+   A SZEKCIÓ ÁLLAPOTA A MEMÓRIÁBAN (a kezelő saját tükre, l. fent) */
 
 type LargeRef = {readonly ref: string; readonly version: string; readonly content: unknown};
 
-type SectionState = {
+type SectionState<T> = {
     readonly tag: string;
     readonly epoch: string;
     /* A fej tokenje a lemezen; `undefined`: a szekciónak még nincs feje. */
     readonly token: string | undefined;
-    readonly mirror: Mirror<unknown>;
+    readonly mirror: Mirror<T>;
     readonly chunks: ReadonlyMap<number, string>;
     readonly stages: readonly string[];
     /* A gyűjtő-rekordokba írt lapok által érintett részek: a kör záró lapja ezeket építi fel. */
@@ -305,7 +307,7 @@ type SectionState = {
     readonly large: ReadonlyMap<string, LargeRef>;
 };
 
-const versionOf = (state: SectionState): StoreVersion => new StoreVersion(`${state.epoch}:${state.token ?? "none"}`);
+const versionOf = <T>(state: SectionState<T>): StoreVersion => new StoreVersion(`${state.epoch}:${state.token ?? "none"}`);
 
 /* ------------------------------------------------------------------------------------------------
    OLVASÁS: a lemez rekordjaiból a tükör, a hibák listájával */
@@ -634,24 +636,14 @@ export async function prepareDatabase(connection: Connection, fingerprint: strin
                        ezt viszi. */
 export function createIndexedDbStore(connection: Connection, keys: StoreKeys, fingerprint: string): LocalStore {
     let open: StoreKeys | undefined = keys;
-    const states = new Map<string, SectionState>();
-    const tags = new Map<string, Promise<string>>();
-
-    const tagOf = (current: StoreKeys, name: string): Promise<string> => {
-        let tag = tags.get(name);
-        if (tag === undefined) {
-            tag = sectionTag(current.sectionTagKey, name);
-            tags.set(name, tag);
-        }
-        return tag;
-    };
+    const registry = new SectionRegistry();
 
     /* A sérült szekció újraírása a megmaradt tükörből: minden rekordja törlődik, és a tükör friss
        részekbe, nagy rekordokba és fejbe kerül (kurzor nélkül, nem teljesként). A feltétel a korszak és -
        ha a fej alakja ép volt - a fej tokenje; egy rossz alakú fejnek nincs tokenje, ott a korszak
        egyedül: az újraírás az egész szekciót cseréli, tehát egy közben író másik lappal sem keveredhet. */
     async function repair<T>(section: SectionDescriptor<T>, current: StoreKeys, tag: string, epoch: string,
-                             decoded: Decoded<T>): Promise<{readonly kind: "repaired"; readonly state: SectionState} | typeof CONFLICT | {readonly kind: "unavailable"; readonly reason: string}> {
+                             decoded: Decoded<T>): Promise<{readonly kind: "repaired"; readonly state: SectionState<T>} | typeof CONFLICT | {readonly kind: "unavailable"; readonly reason: string}> {
         const indices = decoded.mirror.items.chunks.flatMap((part, index) => part === undefined ? [] : [index]);
         const plan = await planChunks(section.name, current, tag, decoded.mirror, indices, {chunks: new Map(), large: new Map()});
         const token = newToken();
@@ -668,98 +660,110 @@ export function createIndexedDbStore(connection: Connection, keys: StoreKeys, fi
             dirty: new Set(), large: plan.large}};
     }
 
-    async function load<T>(section: SectionDescriptor<T>): Promise<LoadResult<T>> {
-        for (let attempt = 0; attempt < ATTEMPTS_ON_CONFLICT; attempt++) {
+    /* Egy szekció kezelője (store.ts `SectionStore`): az állapota (a tükör és a lemez verziói) a sajátja. */
+    function section<T>(descriptor: SectionDescriptor<T>): SectionStore<T> {
+        let state: SectionState<T> | undefined;
+        registry.register(descriptor.name, () => {
+            state = undefined;
+        });
+        /* A kulcsos címke (localKeys.ts `sectionTag`): kezelőnként egyszer számoljuk. */
+        let cachedTag: Promise<string> | undefined;
+        const tagOf = (current: StoreKeys): Promise<string> => (cachedTag ??= sectionTag(current.sectionTagKey, descriptor.name));
+
+        async function load(): Promise<LoadResult<T>> {
+            for (let attempt = 0; attempt < ATTEMPTS_ON_CONFLICT; attempt++) {
+                const current = open;
+                if (current === undefined) return CLOSED;
+                const tag = await tagOf(current);
+                const read = await connection.read([
+                    META_READ,
+                    {op: "getAllKeys", store: RECORD_STORE, range: sectionRange(tag)},
+                    {op: "getAll", store: RECORD_STORE, range: sectionRange(tag)},
+                ]);
+                if (read.kind !== "read") return read;
+                /* A meta-rekordot a nyitó írja (`prepareDatabase`). Ha hiányzik vagy rossz, a tár nem ismeri a
+                   korszakát; ha más kulcsoké, a rekordok sem a mieink - a dekódolásig el sem jutunk, mert az a
+                   másik kulcskészlet minden rekordját sérültnek látná, és „kijavítaná". */
+                const meta = readMeta(read.results[0], fingerprint);
+                if (meta.kind !== "current") return metaUnavailable(meta);
+                const {epoch} = meta;
+                const decoded = await decode(descriptor, current, tag, read.results[1], read.results[2]);
+                if (decoded.failures.length === 0) {
+                    state = {tag: tag, epoch, token: decoded.headToken ?? undefined, mirror: decoded.mirror,
+                        chunks: decoded.chunks, stages: decoded.stages, dirty: decoded.dirty, large: decoded.large};
+                    return {kind: "loaded", mirror: decoded.mirror, version: versionOf(state), integrity: INTACT};
+                }
+                const repaired = await repair(descriptor, current, tag, epoch, decoded);
+                if (repaired.kind === "conflict") continue;
+                if (repaired.kind === "unavailable") return repaired;
+                state = repaired.state;
+                return {kind: "loaded", mirror: decoded.mirror, version: versionOf(repaired.state),
+                    integrity: {kind: "repaired", failures: decoded.failures}};
+            }
+            return {kind: "unavailable", reason: "repair-conflict"};
+        }
+
+        async function commit(expected: StoreVersion, change: Change<T>): Promise<CommitResult> {
             const current = open;
             if (current === undefined) return CLOSED;
-            const tag = await tagOf(current, section.name);
-            const read = await connection.read([
-                META_READ,
-                {op: "getAllKeys", store: RECORD_STORE, range: sectionRange(tag)},
-                {op: "getAll", store: RECORD_STORE, range: sectionRange(tag)},
-            ]);
-            if (read.kind !== "read") return read;
-            /* A meta-rekordot a nyitó írja (`prepareDatabase`). Ha hiányzik vagy rossz, a tár nem ismeri a
-               korszakát; ha más kulcsoké, a rekordok sem a mieink - a dekódolásig el sem jutunk, mert az a
-               másik kulcskészlet minden rekordját sérültnek látná, és „kijavítaná". */
-            const meta = readMeta(read.results[0], fingerprint);
-            if (meta.kind !== "current") return metaUnavailable(meta);
-            const {epoch} = meta;
-            const decoded = await decode(section, current, tag, read.results[1], read.results[2]);
-            if (decoded.failures.length === 0) {
-                const state: SectionState = {tag, epoch, token: decoded.headToken ?? undefined, mirror: decoded.mirror,
-                    chunks: decoded.chunks, stages: decoded.stages, dirty: decoded.dirty, large: decoded.large};
-                states.set(section.name, state);
-                return {kind: "loaded", mirror: decoded.mirror, version: versionOf(state), integrity: INTACT};
-            }
-            const repaired = await repair(section, current, tag, epoch, decoded);
-            if (repaired.kind === "conflict") continue;
-            if (repaired.kind === "unavailable") return repaired;
-            states.set(section.name, repaired.state);
-            return {kind: "loaded", mirror: decoded.mirror, version: versionOf(repaired.state),
-                integrity: {kind: "repaired", failures: decoded.failures}};
-        }
-        return {kind: "unavailable", reason: "repair-conflict"};
-    }
+            const before = state;
+            // A verzió csak abból az állapotból jöhet, amit ez a kezelő adott: ha nincs vagy más, a hívó régi
+            // állapotból számolt - olvasson újra.
+            if (before === undefined || !expected.matches(versionOf(before))) return CONFLICT;
+            /* A hívó eleme csak akkor kerül a kezelő saját tükrébe változatlanul, ha változtathatatlan (a mag minden
+               elemet fagyasztva gyárt); egy írható objektumot lemásolunk (mirror.ts `immutableItem`). */
+            const safe: Change<T> = {...change, put: change.put.map(immutableItem)};
+            const next = applyChange(before.mirror, safe);
+            /* A semmit nem érintő változás nem ír - kivéve a záró lapot, ha függő gyűjtő-rekordokat talál: azokat
+               üresen is beépíti, így egy záró lap után soha nem marad gyűjtő-rekord. */
+            if (next === before.mirror && !(change.done && before.stages.length > 0)) return {kind: "committed", version: versionOf(before)};
 
-    async function commit<T>(section: SectionDescriptor<T>, expected: StoreVersion, change: Change<T>): Promise<CommitResult> {
-        const current = open;
-        if (current === undefined) return CLOSED;
-        const state = states.get(section.name);
-        // A verzió csak abból az állapotból jöhet, amit ez a tár adott: ha nincs vagy más, a hívó régi
-        // állapotból számolt - olvasson újra.
-        if (state === undefined || !expected.matches(versionOf(state))) return CONFLICT;
-        /* A hívó eleme csak akkor kerül a tár saját tükrébe változatlanul, ha változtathatatlan (a mag minden
-           elemet fagyasztva gyárt); egy írható objektumot lemásolunk (mirror.ts `immutableItem`). */
-        const safe: Change<T> = {...change, put: change.put.map(immutableItem)};
-        const next = applyChange(state.mirror, safe);
-        /* A semmit nem érintő változás nem ír - kivéve a záró lapot, ha függő gyűjtő-rekordokat talál: azokat
-           üresen is beépíti, így egy záró lap után soha nem marad gyűjtő-rekord. */
-        if (next === state.mirror && !(change.done && state.stages.length > 0)) return {kind: "committed", version: versionOf(state)};
-
-        const touched = new Set([...change.put.map(({_id}) => chunkOf(_id)), ...change.remove.map(chunkOf)]);
-        const ops: WriteOp[] = [];
-        let {chunks, large, stages, dirty} = state;
-        if (!change.done) {
-            /* NEM ZÁRÓ LAP (a szerver szerint jön még lap): egy új gyűjtő-rekordba - az első szinkron és az
-               újrakezdési kör lapjai, és egy teljes tükrön a több lapos delta is. A részeket a futás záró lapja
-               építi fel egyszer: enélkül egy több lapos delta, ami laponként sok részt érint (1000 véletlen elem
-               a 256-ból kb. 251-et), laponként az egész tárat újraírná (MÉRVE 2026-12-01, 50 000 idézet, öt lap
-               ezer-ezer változással: laponként ~1,5 s 4× fojtással). `add`, nem `put`: egy ott álló rekordot
-               (ami a fej szerint nem létezhet) nem írunk felül - conflict. */
-            const index = state.stages.length;
-            const version = newToken();
-            const sealed = await seal(current.itemKey, aadOf(section.name, {kind: "stage", index}, version), stageJson(safe));
-            ops.push({op: "add", store: RECORD_STORE, key: keyOf(state.tag, {kind: "stage", index}), value: {version, ...sealed}});
-            stages = [...state.stages, version];
-            dirty = new Set([...state.dirty, ...touched]);
-        } else {
-            // Záró lap: az érintett részek - a futás gyűjtő-rekordjai által érintettek is - újraírva.
-            const plan = await planChunks(section.name, current, state.tag, next, new Set([...state.dirty, ...touched]), state);
-            ops.push(...plan.ops);
-            for (const index of state.stages.keys())
-                ops.push({op: "delete", store: RECORD_STORE, key: keyOf(state.tag, {kind: "stage", index})});
-            ({chunks, large} = plan);
-            stages = [];
-            dirty = new Set();
-        }
-        const token = newToken();
-        ops.push(await headOp(section.name, current, state.tag, token, next, chunks, stages));
-        const outcome = await connection.write(
-            [metaExpectation(state.epoch), {store: RECORD_STORE, key: keyOf(state.tag, HEAD), token: state.token}], ops);
-        switch (outcome.kind) {
-            case "committed": {
-                const written: SectionState = {...state, token, mirror: next, chunks, stages, dirty, large};
-                states.set(section.name, written);
-                return {kind: "committed", version: versionOf(written)};
+            const touched = new Set([...change.put.map(({_id}) => chunkOf(_id)), ...change.remove.map(chunkOf)]);
+            const ops: WriteOp[] = [];
+            let {chunks, large, stages, dirty} = before;
+            if (!change.done) {
+                /* NEM ZÁRÓ LAP (a szerver szerint jön még lap): egy új gyűjtő-rekordba - az első szinkron és az
+                   újrakezdési kör lapjai, és egy teljes tükrön a több lapos delta is. A részeket a futás záró lapja
+                   építi fel egyszer: enélkül egy több lapos delta, ami laponként sok részt érint (1000 véletlen elem
+                   a 256-ból kb. 251-et), laponként az egész tárat újraírná (MÉRVE 2026-12-01, 50 000 idézet, öt lap
+                   ezer-ezer változással: laponként ~1,5 s 4× fojtással). `add`, nem `put`: egy ott álló rekordot
+                   (ami a fej szerint nem létezhet) nem írunk felül - conflict. */
+                const index = before.stages.length;
+                const version = newToken();
+                const sealed = await seal(current.itemKey, aadOf(descriptor.name, {kind: "stage", index}, version), stageJson(safe));
+                ops.push({op: "add", store: RECORD_STORE, key: keyOf(before.tag, {kind: "stage", index}), value: {version, ...sealed}});
+                stages = [...before.stages, version];
+                dirty = new Set([...before.dirty, ...touched]);
+            } else {
+                // Záró lap: az érintett részek - a futás gyűjtő-rekordjai által érintettek is - újraírva.
+                const plan = await planChunks(descriptor.name, current, before.tag, next, new Set([...before.dirty, ...touched]), before);
+                ops.push(...plan.ops);
+                for (const index of before.stages.keys())
+                    ops.push({op: "delete", store: RECORD_STORE, key: keyOf(before.tag, {kind: "stage", index})});
+                ({chunks, large} = plan);
+                stages = [];
+                dirty = new Set();
             }
-            case "conflict":
-                // Más írt közben: a tár saját tükre elavult, a hívó újraolvas.
-                states.delete(section.name);
-                return CONFLICT;
-            case "unavailable":
-                return outcome;
+            const token = newToken();
+            ops.push(await headOp(descriptor.name, current, before.tag, token, next, chunks, stages));
+            const outcome = await connection.write(
+                [metaExpectation(before.epoch), {store: RECORD_STORE, key: keyOf(before.tag, HEAD), token: before.token}], ops);
+            switch (outcome.kind) {
+                case "committed": {
+                    const written: SectionState<T> = {...before, token, mirror: next, chunks, stages, dirty, large};
+                    state = written;
+                    return {kind: "committed", version: versionOf(written)};
+                }
+                case "conflict":
+                    // Más írt közben: a kezelő saját tükre elavult, a hívó újraolvas.
+                    state = undefined;
+                    return CONFLICT;
+                case "unavailable":
+                    return outcome;
+            }
         }
+
+        return {load, commit};
     }
 
     /* A törlés feltétele a meta-rekord korszaka: ha közben egy másik lap is törölt (új korszak), újraolvasunk
@@ -774,7 +778,7 @@ export function createIndexedDbStore(connection: Connection, keys: StoreKeys, fi
             if (meta.kind !== "current") return metaUnavailable(meta);
             const outcome = await connection.write([metaExpectation(meta.epoch)], resetOps(fingerprint));
             if (outcome.kind === "committed") {
-                states.clear();
+                registry.forgetAll();
                 return {kind: "cleared"};
             }
             if (outcome.kind === "unavailable") return outcome;
@@ -783,13 +787,11 @@ export function createIndexedDbStore(connection: Connection, keys: StoreKeys, fi
     }
 
     return {
-        load,
-        commit,
+        section,
         clearAll,
         close: () => {
             open = undefined;
-            states.clear();
-            tags.clear();
+            registry.forgetAll();
             connection.close();
         },
     };
