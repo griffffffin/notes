@@ -16,6 +16,7 @@ import {hasDraftKey} from "../draftCrypto";
 import {reloadToRoot} from "../reload";
 import {lastBrowserActivity, noteActivity, restartActivityClock} from "../browserActivity";
 import {until} from "../test/realTime";
+import type {SessionSignal} from "../sessionBroadcast";
 
 /* Az axios AUTOMOCKOLVA: a modul minden exportja kémmé válik, tehát valódi
    hálózat nincs, de az AuthProvider (és benne a handleAxios) a maga teljes
@@ -36,27 +37,32 @@ vi.mock(import("axios"));
    (l. reload.ts). */
 vi.mock(import("../reload"));
 
-/* A LAPOK KÖZTI KIJELENTKEZÉS csatornáját kiváltjuk: a `broadcastLogout` kém, a
-   `subscribeRemoteLogout` pedig eltárolja a feliratkozót, hogy a teszt egy "másik lap
-   kilépését" a `fire()`-rel elő tudja idézni - valódi BroadcastChannel-időzítés nélkül.
-   A `vi.hoisted` kell, mert a mock-gyár a fájl tetejére emelődik. */
+/* A LAPOK KÖZTI KIJELENTKEZÉS csatornáját kiváltjuk: a két küldő (`broadcastLogout`, a kézi
+   kilépésé, és `broadcastRejection`, a 401-é) kém, a `subscribeRemoteLogout` pedig eltárolja a
+   feliratkozót, hogy a teszt egy "másik lap" jelzését a `fire()`-rel elő tudja idézni - valódi
+   BroadcastChannel-időzítés nélkül. A `vi.hoisted` kell, mert a mock-gyár a fájl tetejére
+   emelődik. */
 const remoteLogout = vi.hoisted(() => {
-    const listeners: (() => void)[] = [];
+    const listeners: ((signal: SessionSignal) => void)[] = [];
     return {
         broadcastLogout: vi.fn(),
-        subscribeRemoteLogout: vi.fn((listener: () => void) => {
+        broadcastRejection: vi.fn<(sentAt: number) => void>(),
+        subscribeRemoteLogout: vi.fn((listener: (signal: SessionSignal) => void) => {
             listeners.push(listener);
             return () => {
                 const index = listeners.indexOf(listener);
                 if (index >= 0) listeners.splice(index, 1);
             };
         }),
-        fire: () => { listeners.slice().forEach((listener) => { listener(); }); },
+        fire: (signal: SessionSignal = {kind: "logout"}) => {
+            listeners.slice().forEach((listener) => { listener(signal); });
+        },
         reset: () => { listeners.length = 0; },
     };
 });
 vi.mock(import("../sessionBroadcast"), () => ({
     broadcastLogout: remoteLogout.broadcastLogout,
+    broadcastRejection: remoteLogout.broadcastRejection,
     subscribeRemoteLogout: remoteLogout.subscribeRemoteLogout,
 }));
 
@@ -175,6 +181,7 @@ const isEndpoint = (url: unknown, endpoint: string) =>
 beforeEach(() => {
     postSpy().mockReset();
     remoteLogout.broadcastLogout.mockClear();
+    remoteLogout.broadcastRejection.mockClear();
     remoteLogout.reset();
     clearMasterKey.mockClear();
     stopSharingMasterKey.mockClear();
@@ -811,6 +818,7 @@ describe("Tétlenség több lappal: a tétlen lap nem léptethet ki mindenhonnan
         expect(logoutCalls(), "a tétlenség a fiók MINDEN munkamenetét visszavonná").toHaveLength(0);
         expect(remoteLogout.broadcastLogout,
             "a többi lap a közös órából maga dönt, és a saját mentését maga várja meg").not.toHaveBeenCalled();
+        expect(remoteLogout.broadcastRejection, "a tétlenség nem 401: nincs miről szólni").not.toHaveBeenCalled();
     });
 
     it("a megújítás VÁLASZA nem aktivitás: egy késve érkező válasz nem tolja ki a tétlenségi határt", async () => {
@@ -1207,11 +1215,33 @@ describe("Lapok közti kijelentkezés", () => {
         await userEvent.click(screen.getByRole("button", {name: "kilépés"}));
     }
 
-    it("a SIKERES visszavonás után szól a többi lapnak", async () => {
+    it("a SIKERES visszavonás után szól a többi lapnak - feltétel nélkül", async () => {
         await loginThenLogout();
 
         await waitFor(() => { expect(logoutCalls()).toHaveLength(1); });
         await waitFor(() => { expect(remoteLogout.broadcastLogout).toHaveBeenCalledTimes(1); });
+        expect(remoteLogout.broadcastRejection, "a visszavonás mindenkire vonatkozik, nem csak a régebbi belépésekre")
+            .not.toHaveBeenCalled();
+    });
+
+    it("ha a /logout 401-et kap, a 401-jelzéssel szól, a /logout indulásának idejével", async () => {
+        /* Ez a 401 nem vont vissza semmit, csak kiderítette, hogy a munkamenet már nem él - egy
+           azóta belépett lapot nem érint (contexts/auth.tsx, endRejectedSession). */
+        postSpy().mockImplementation((url) => isEndpoint(url, ENDPOINTS.logout)
+            ? Promise.reject(unauthorized())
+            : Promise.resolve(axiosResponse(SESSION)));
+        renderAuth();
+        await userEvent.click(screen.getByRole("button", {name: "belépés"}));
+        await waitFor(() => expect(screen.getByTestId("belepett")).toHaveTextContent("true"));
+        const beforeLogout = Date.now();
+
+        await userEvent.click(screen.getByRole("button", {name: "kilépés"}));
+
+        await waitFor(() => { expect(remoteLogout.broadcastRejection).toHaveBeenCalledTimes(1); });
+        const sentAt = remoteLogout.broadcastRejection.mock.lastCall?.[0];
+        expect(sentAt).toBeGreaterThanOrEqual(beforeLogout);
+        expect(sentAt).toBeLessThanOrEqual(Date.now());
+        expect(remoteLogout.broadcastLogout).not.toHaveBeenCalled();
     });
 
     it("ha a visszavonás ELBUKIK, NEM szól a többi lapnak (kontroll)", async () => {
@@ -1225,6 +1255,7 @@ describe("Lapok közti kijelentkezés", () => {
 
         await waitFor(() => expect(screen.getByTestId("kilepes-bukott")).toHaveTextContent("true"));
         expect(remoteLogout.broadcastLogout).not.toHaveBeenCalled();
+        expect(remoteLogout.broadcastRejection).not.toHaveBeenCalled();
     });
 });
 
@@ -1263,6 +1294,9 @@ describe("Automatikus kijelentkezés: a másik lap jelzése és a 401 - előbb a
             if (calls > 1) return Promise.resolve();
             return new Promise<void>((resolve) => { release = resolve; });
         }));
+        /* Egy elbukott teszt se hagyja félbe a lezárását: a be nem fejezett lánc a piszkozat-kulcsot
+           sem dobja el, és a következő teszt egy ottmaradt kulccsal indulna. */
+        cleanups.push(() => { release(); });
         return {calls: () => calls, release: () => { release(); }};
     }
 
@@ -1305,6 +1339,7 @@ describe("Automatikus kijelentkezés: a másik lap jelzése és a 401 - előbb a
 
         await expectKeysOutlastTheSave(save);
         expect(remoteLogout.broadcastLogout, "a jelzés onnan jött: nincs kinek visszaszólni").not.toHaveBeenCalled();
+        expect(remoteLogout.broadcastRejection, "a jelzés onnan jött: nincs kinek visszaszólni").not.toHaveBeenCalled();
     });
 
     it("a SZERVER 401-e: ugyanaz a helyi lezárás", async () => {
@@ -1315,6 +1350,7 @@ describe("Automatikus kijelentkezés: a másik lap jelzése és a 401 - előbb a
         await userEvent.click(screen.getByRole("button", {name: "kérés"}));
 
         await expectKeysOutlastTheSave(save);
+        expect(remoteLogout.broadcastRejection, "a többi lap is halott: szólni kell nekik").toHaveBeenCalledTimes(1);
     });
 
     it("egy lapon EGY lezárás: a további 401-ek és jelzések nem dobják el a kulcsokat a futó mentés alól", async () => {
@@ -1331,6 +1367,8 @@ describe("Automatikus kijelentkezés: a másik lap jelzése és a 401 - előbb a
         act(() => { remoteLogout.fire(); });
         await settle();
 
+        expect(remoteLogout.broadcastRejection, "egy már záró lap további 401-ei megismételték a jelzést")
+            .toHaveBeenCalledTimes(1);
         expect(clearMasterKey, "egy második lezárás a futó mentés alól dobta el a mesterkulcsot").not.toHaveBeenCalled();
         expect(hasDraftKey(), "egy második lezárás a futó mentés alól dobta el a piszkozat-kulcsot").toBe(true);
         expect(vi.mocked(reloadToRoot), "egy második lezárás a futó mentés alatt újratöltött").not.toHaveBeenCalled();
@@ -1358,6 +1396,7 @@ describe("Automatikus kijelentkezés: a másik lap jelzése és a 401 - előbb a
 
         expect(vi.mocked(reloadToRoot), "a belépő képernyő újratöltött").not.toHaveBeenCalled();
         expect(stopSharingMasterKey, "a kijelentkezett lap kilépett a kulcs-megosztásból").not.toHaveBeenCalled();
+        expect(remoteLogout.broadcastRejection, "egy kijelentkezett lap 401-e lezárta volna a többit").not.toHaveBeenCalled();
 
         // A lap ezután belép, és egy másik lap kilépésére rendben lezár: az őr nem ragadt be.
         const save = pendingEditorSave();
@@ -1365,5 +1404,82 @@ describe("Automatikus kijelentkezés: a másik lap jelzése és a 401 - előbb a
         await waitFor(() => expect(hasDraftKey()).toBe(true));
         act(() => { remoteLogout.fire(); });
         await expectKeysOutlastTheSave(save);
+    });
+
+    /* A 401 A TÖBBI LAPNAK IS SZÓL (a user döntése, 2026-12-04; sessionBroadcast.ts). A jelzés a
+       kérés INDULÁSÁNAK idejét viszi, és az a lap, amelyik ennél később lépett be, nem zár le: a
+       kérés még a régi sütivel ment, az elutasítása a régi munkamenetről szól. */
+    describe("a 401-jelzés és az őre", () => {
+        it("a saját 401-e után a kérés INDULÁSÁNAK idejével szól, nem a feltétel nélküli jelzéssel", async () => {
+            const save = pendingEditorSave();
+            await signIn();
+            answerTodosWith401();
+            const beforeRequest = Date.now();
+
+            await userEvent.click(screen.getByRole("button", {name: "kérés"}));
+
+            await waitFor(() => expect(remoteLogout.broadcastRejection).toHaveBeenCalledTimes(1));
+            const sentAt = remoteLogout.broadcastRejection.mock.lastCall?.[0];
+            expect(sentAt).toBeGreaterThanOrEqual(beforeRequest);
+            expect(sentAt).toBeLessThanOrEqual(Date.now());
+            expect(remoteLogout.broadcastLogout, "a 401 nem vont vissza semmit").not.toHaveBeenCalled();
+            await expectKeysOutlastTheSave(save);
+        });
+
+        it("egy másik lap 401-jelzése NEM zárja le azt a lapot, amelyik a kérés indulása UTÁN lépett be", async () => {
+            const save = pendingEditorSave();
+            const beforeLogin = Date.now();
+            await signIn();
+
+            act(() => { remoteLogout.fire({kind: "rejected", sentAt: beforeLogin - 1}); });
+            await settle();
+
+            expect(save.calls(), "a régi munkamenet végének jelzése lezárást indított").toBe(0);
+            expect(stopSharingMasterKey).not.toHaveBeenCalled();
+            expect(screen.getByTestId("belepett")).toHaveTextContent("true");
+
+            // Kontroll: a belépés UTÁN indult kérés elutasítása már erről a munkamenetről szól.
+            act(() => { remoteLogout.fire({kind: "rejected", sentAt: Date.now()}); });
+            await expectKeysOutlastTheSave(save);
+            expect(remoteLogout.broadcastRejection, "a jelzés onnan jött: nincs kinek visszaszólni").not.toHaveBeenCalled();
+        });
+
+        it("a lap, amelyik NEM MAGA lépett be (a /me-ből tudja a munkamenetet), minden 401-jelzésre lezár", async () => {
+            /* Egy ilyen lap a munkamenetet örökölte - hogy az a jelzett kérésnél régebbi-e, nem
+               tudhatja. A biztonságos irány a lezárás; az újratöltés után egy feloldott lap jelszó
+               nélkül visszaadja neki a kulcsot. */
+            const save = pendingEditorSave();
+            renderAuth();
+            await waitFor(() => expect(screen.getByTestId("belepett")).toHaveTextContent("true"));
+            await waitFor(() => expect(hasDraftKey()).toBe(true));
+
+            act(() => { remoteLogout.fire({kind: "rejected", sentAt: 1}); });
+
+            await expectKeysOutlastTheSave(save);
+        });
+
+        it("egy BELÉPÉS ELŐTT indult saját kérés 401-e nem zárja le a friss belépést, és nem is szól", async () => {
+            let rejectPending: (reason: unknown) => void = () => {};
+            postSpy().mockImplementation((url) => {
+                if (isEndpoint(url, ENDPOINTS.me)) return Promise.reject(unauthorized());
+                if (isEndpoint(url, ENDPOINTS.todos)) return new Promise<never>((_, reject) => { rejectPending = reject; });
+                return Promise.resolve(isEndpoint(url, ENDPOINTS.draftKey) ? axiosResponse(DRAFT_KEY) : axiosResponse(SESSION));
+            });
+            renderAuth();
+            await waitFor(() => expect(screen.getByTestId("tudjuk")).toHaveTextContent("true"));
+            await userEvent.click(screen.getByRole("button", {name: "kérés"}));
+            // A kettő közé idő kell: az őr ezredmásodperces időpontokat hasonlít.
+            await act(() => new Promise<void>((resolve) => { setTimeout(resolve, 5); }));
+            await userEvent.click(screen.getByRole("button", {name: "belépés"}));
+            await waitFor(() => expect(hasDraftKey()).toBe(true));
+
+            await act(async () => { rejectPending(unauthorized()); });
+            await settle();
+
+            expect(screen.getByTestId("belepett"), "a régi kérés 401-e kiléptette a friss belépést").toHaveTextContent("true");
+            expect(stopSharingMasterKey).not.toHaveBeenCalled();
+            expect(vi.mocked(reloadToRoot)).not.toHaveBeenCalled();
+            expect(remoteLogout.broadcastRejection, "a régi munkamenet végéről szólt a többi lapnak").not.toHaveBeenCalled();
+        });
     });
 });

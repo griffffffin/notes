@@ -1010,7 +1010,9 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
     (F4-előfeltétel, 11.). 2026-12-04 óta egy másik lap „kiléptem"-jelzése és a szerver 401-e
     is a (2) pont helyi lezárásán megy át. Addig az előbbi a függő mentés ELŐTT dobta el az
     MK-t, így egy nyitott szerkesztő mentetlen szövege piszkozat nélkül elveszett; az utóbbi
-    csak a felületet váltotta át, a kulcsok a lapon maradtak.
+    csak a felületet váltotta át, a kulcsok a lapon maradtak. A 401-et kapó lap azóta a
+    többinek is szól, az elutasított kérés indulásának idejével: az a lap, amelyik ennél később
+    lépett be, nem zár le, mert a kérés még a régi sütivel ment (`sessionBroadcast.ts`).
   - **✅ F3b-1 - eszköz-titok (backend, 6.5 O6) - KÉSZ (2026-10-22), NEM élesítve.**
     `POST /devices/secret {deviceId}` (`backend/src/deviceSecrets.js`), az auth mögött; a válasz
     a puszta titok (32 véletlen bájt base64-ben), új és meglévő titokra egyaránt 200. A titkok a

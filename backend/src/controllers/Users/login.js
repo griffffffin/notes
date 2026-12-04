@@ -17,12 +17,14 @@ const BAD_LOGIN = "Hibás felhasználónév vagy jelszó.";
 /* A sikertelen belépés státusza 400, NEM a szemantikailag pontosabb 401.
 
    Nem hanyagság: a 401-nek a rendszerben MÁSIK jelentése van. A kliens
-   handleAxios-a minden 401-es válaszra kiléptet (frontend/src/contexts/auth.tsx:
-   `responseStatus(error) === 401 → signOutLocally`), mert a 401 nála azt jelenti,
-   hogy a MEGLÉVŐ token járt le. Ha a belépés kudarca is 401 volna, a rossz
-   jelszó átfutna a globális kiléptető ágon - ma ártalmatlanul (a belépő oldalon
-   nincs süti), de a két jelentés összemosódna, és a következő módosítás már
-   valódi hibát okozhatna.
+   handleAxios-a minden 401-es válaszra kiléptet, és a böngésző többi lapjának is
+   szól (frontend/src/contexts/auth.tsx: `responseStatus(error) === 401 →
+   endRejectedSession`), mert a 401 nála azt jelenti, hogy a MEGLÉVŐ munkamenet ért
+   véget. Ha a belépés kudarca is 401 volna, a rossz jelszó átfutna ezen a
+   kiléptető ágon - ma ártalmatlanul (a belépő űrlapot kijelentkezett lap mutatja,
+   az pedig nem zár le, és nem is szól), de a két jelentés összemosódna, és a
+   következő módosítás már valódi hibát okozhatna: egy belépett lapon elgépelt
+   jelszó (például egy jelszót újra kérő lépésnél) az összes lapot kiléptetné.
 
    Ezért a 400 itt SZERZŐDÉS, nem véletlen: a frontend erre a kódra írja ki a
    "hibás név vagy jelszó" üzenetet (frontend/src/components/User/entryError.ts),

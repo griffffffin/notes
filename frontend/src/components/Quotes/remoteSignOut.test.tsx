@@ -19,6 +19,7 @@ import {reloadToRoot} from "../../reload";
 import {axiosResponse} from "../../test/axiosResponse";
 import {readStoredDraft} from "../../test/draftKey";
 import {encryptQuote} from "./quoteContent";
+import type {SessionSignal} from "../../sessionBroadcast";
 
 /* EGY MÁSIK LAP KILÉPÉSE NEM VISZI EL A MENTETLEN IDÉZETET (2026-12-04).
 
@@ -40,21 +41,23 @@ vi.mock(import("axios"));
 vi.mock(import("../../reload"));
 
 const remoteLogout = vi.hoisted(() => {
-    const listeners: (() => void)[] = [];
+    const listeners: ((signal: SessionSignal) => void)[] = [];
     return {
         broadcastLogout: vi.fn(),
-        subscribeRemoteLogout: vi.fn((listener: () => void) => {
+        broadcastRejection: vi.fn(),
+        subscribeRemoteLogout: vi.fn((listener: (signal: SessionSignal) => void) => {
             listeners.push(listener);
             return () => {
                 const index = listeners.indexOf(listener);
                 if (index >= 0) listeners.splice(index, 1);
             };
         }),
-        fire: () => { listeners.slice().forEach((listener) => { listener(); }); },
+        fire: () => { listeners.slice().forEach((listener) => { listener({kind: "logout"}); }); },
     };
 });
 vi.mock(import("../../sessionBroadcast"), () => ({
     broadcastLogout: remoteLogout.broadcastLogout,
+    broadcastRejection: remoteLogout.broadcastRejection,
     subscribeRemoteLogout: remoteLogout.subscribeRemoteLogout,
 }));
 
@@ -160,6 +163,8 @@ describe("Egy másik lap kilépése nyitott idézet-szerkesztőnél", () => {
         expect(hasMasterKey(), "a mesterkulcs a lezárás után is a lapon maradt").toBe(false);
         expect(hasDraftKey(), "a piszkozat-kulcs a lezárás után is a lapon maradt").toBe(false);
         expect(vi.mocked(reloadToRoot)).toHaveBeenCalledTimes(1);
+        /* A mentés 401-e egy már záró lapon érkezett: nem szól vissza (a jelzés onnan jött). */
+        expect(remoteLogout.broadcastRejection).not.toHaveBeenCalled();
 
         /* A munka a lemezen TITKOSÍTVA vár (a kulcsa már nincs a lapon)... */
         const stored = localStorage.getItem(DRAFT_STORAGE_KEY);
