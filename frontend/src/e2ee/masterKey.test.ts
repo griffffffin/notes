@@ -2,8 +2,8 @@ import {argon2id} from "hash-wasm";
 import {afterEach, describe, expect, it, vi} from "vitest";
 import {isAllZero, isBytes} from "../test/bytes";
 import {open} from "./aead";
-import {generateMasterKey, generateSalt, type KdfParams, unwrapMasterKeyWithPassword,
-    wrapMasterKeyWithPassword} from "./masterKey";
+import {generateMasterKey, generateSalt, isUsableMasterKey, type KdfParams,
+    unwrapMasterKeyWithPassword, wrapMasterKeyWithPassword} from "./masterKey";
 
 /* A KULCS-HIERARCHIA tesztjei. A cél annak bizonyítása, hogy a három szint úgy
    viselkedik, ahogy a biztonság megköveteli: a jelszóval becsomagolt MK köre bezárul a
@@ -149,12 +149,28 @@ describe("a KEK csak a művelet idejére él - utána a bájtjai felülírva", (
     });
 });
 
+describe("a kívülről kapott mesterkulcs vizsgálata", () => {
+    it("a 32 bájtos, nem csupa nulla kulcs használható - akkor is, ha csak az UTOLSÓ bájtja nem nulla", () => {
+        const lastByteOnly = new Uint8Array(32);
+        lastByteOnly[31] = 1;
+
+        expect(isUsableMasterKey(generateMasterKey())).toBe(true);
+        expect(isUsableMasterKey(lastByteOnly)).toBe(true);
+    });
+
+    it("a rossz hosszú és a csupa nulla kulcs NEM", () => {
+        expect(isUsableMasterKey(new Uint8Array(31).fill(1))).toBe(false);
+        expect(isUsableMasterKey(new Uint8Array(33).fill(1))).toBe(false);
+        expect(isUsableMasterKey(new Uint8Array(32))).toBe(false);
+    });
+});
+
 describe("a KEK nem hagyja el a modult", () => {
     it("az exportlista rögzített: KEK-et kiadó függvény nem kerülhet ki észrevétlenül", async () => {
         /* Ha új export kell, ITT kell kimondani - és előtte megnézni, hogy nem ad-e ki kulcsbájtot (a
            masterKeySession.test.ts exportlistájának párja). */
         expect(Object.keys(await import("./masterKey")).sort()).toEqual([
-            "generateMasterKey", "generateSalt", "unwrapMasterKeyWithPassword",
+            "generateMasterKey", "generateSalt", "isUsableMasterKey", "unwrapMasterKeyWithPassword",
             "wrapMasterKeyWithPassword",
         ]);
     });

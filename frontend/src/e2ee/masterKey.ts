@@ -19,7 +19,7 @@
    újra kell nézni (l. E2EE.md). */
 
 import {argon2id} from "hash-wasm";
-import {seal, open} from "./aead";
+import {isZeroKey, open, seal} from "./aead";
 import {normalizePassword} from "../passwordRule";
 
 // AES-256: az MK és a KEK is pontosan 32 bájt.
@@ -117,3 +117,9 @@ export const unwrapMasterKeyWithPassword = (password: string, salt: Uint8Array, 
         masterKey.fill(0);
         throw new Error("A kicsomagolt mesterkulcs hossza hibás.");
     });
+
+/* HASZNÁLHATÓ MESTERKULCS-E - a kívülről (egy másik laptól) kapott bájtokra: pontosan 32 bájt, és
+   nem csupa nulla. Egy rossz hosszú kulccsal a titkosítás csak az első mentésnél bukna el, egy
+   csupa nullával pedig egyáltalán nem dolgozunk (l. aead.ts `isZeroKey`). */
+export const isUsableMasterKey = (bytes: Uint8Array): boolean =>
+    bytes.length === KEY_BYTES && !isZeroKey(bytes);

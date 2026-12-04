@@ -35,8 +35,8 @@ import {openBroadcastChannel} from "./broadcastChannel";
 import {base64ToBytes, bytesToBase64} from "./e2ee/base64";
 import {decryptContent, encryptContent} from "./e2ee/content";
 import {importDerivationKey, type Derived} from "./e2ee/localKeys";
-import {generateMasterKey, generateSalt, unwrapMasterKeyWithPassword, wrapMasterKeyWithPassword}
-    from "./e2ee/masterKey";
+import {generateMasterKey, generateSalt, isUsableMasterKey, unwrapMasterKeyWithPassword,
+    wrapMasterKeyWithPassword} from "./e2ee/masterKey";
 import type {KdfParams} from "./e2ee/masterKey";
 import type {Enrollment} from "./types/api";
 
@@ -67,7 +67,10 @@ const subscribe = (listener: () => void): (() => void) => {
     return () => { listeners.delete(listener); };
 };
 
+/* A KULCS BEÁLLÍTÁSA. Ha már volt kulcs (egy kijelentkezett lap átvett egyet egy másik laptól, majd
+   valaki belép rajta), a régit felülírjuk: l. `clearMasterKey`. */
 function setMasterKey(bytes: Uint8Array<ArrayBuffer>): void {
+    masterKey?.fill(0);
     masterKey = bytes;
     generation++;
     emit();
@@ -106,8 +109,15 @@ export async function deriveFromMasterKey<T>(derive: (ikm: CryptoKey) => Promise
 /* A KULCS ELDOBÁSA - kijelentkezéskor és felhasználó-váltáskor. Amíg a kulcs a
    memóriában van, addig ezen a lapon a mi kódunk visszafejthetné a tartalmat; a
    kijelentkezés azt jelenti, hogy innentől nem. (A felíratkozóknak SZÓLNI is kell, ezért
-   emit - különben a felület zárolt állapotban is feloldottnak látszana.) */
+   emit - különben a felület zárolt állapotban is feloldottnak látszana.)
+
+   A BÁJTOKAT FELÜLÍRJUK, nem csak elengedjük. Az elengedett tömb tartalma a memóriában marad,
+   amíg a helyére valami más nem kerül - a szemétgyűjtés után is (MÉRVE, Chromiumban,
+   2026-12-03: a hivatkozás elengedése után a kulcs egy példánya megmaradt, a felülírás után
+   egy sem). Hogy egy felülírt kulccsal senki ne dolgozhasson tovább, azt az aead.ts őre
+   biztosítja: csupa nulla kulccsal nem titkosít, és nem is fejt vissza. */
 export function clearMasterKey(): void {
+    masterKey?.fill(0);
     masterKey = null;
     generation++;
     emit();
@@ -153,12 +163,31 @@ function parseChannelMessage(data: unknown): ChannelMessage | null {
     return null;
 }
 
+/* A FELAJÁNLOTT KULCS DEKÓDOLÁSA. Csak használható kulcs jut tovább: pontosan 32 bájt, és nem
+   csupa nulla (e2ee/masterKey.ts `isUsableMasterKey`). A rossz kulcsot - a dekódolhatatlan
+   szöveget is - csendben elengedjük, ahogy a csatorna minden rossz alakú üzenetét: a lap zárolva
+   marad, és a jelszót kéri. (A dekódoló a hibás base64-re DOB; elkapás nélkül ez a
+   csatorna-kezelőből kezeletlen hibaként szállna el.) Amit dekódoltunk, de nem veszünk át, azt
+   felülírjuk. */
+function decodeOfferedKey(text: string): Uint8Array<ArrayBuffer> | null {
+    let bytes: Uint8Array<ArrayBuffer>;
+    try {
+        bytes = base64ToBytes(text);
+    } catch {
+        return null;
+    }
+    if (isUsableMasterKey(bytes)) return bytes;
+    bytes.fill(0);
+    return null;
+}
+
 /* A KULCS ÁTVÉTELE egy másik laptól. CSAK ha most zárolva vagyunk: egy már feloldott lap
    saját kulcsát nem írjuk felül (az a mérvadó, és felül sem KELL írni - minden lap
-   ugyanazé a felhasználóé, hisz egy munkamenet-süti van). */
+   ugyanazé a felhasználóé, hisz egy munkamenet-süti van). A kapott másolat ilyenkor
+   fölösleges: felülírjuk. */
 function adoptMasterKey(bytes: Uint8Array<ArrayBuffer>): void {
-    if (masterKey !== null) return;
-    setMasterKey(bytes);
+    if (masterKey === null) return setMasterKey(bytes);
+    bytes.fill(0);
 }
 
 // A saját (feloldott) kulcs felajánlása a többi lapnak - feloldáskor és kérésre.
@@ -176,8 +205,9 @@ if (channel) {
         // Egy zárolt lap kérdez: ha nálunk fel van oldva, átadjuk. Zárolva HALLGATUNK -
         // egy "nincs kulcsom" válasz csak zajt adna, és felfedné a lap zárolt állapotát.
         if (message.type === "request") return announceMasterKey();
-        // Egy feloldott lap átadta a kulcsot - ha zárolva vagyunk, átvesszük.
-        adoptMasterKey(base64ToBytes(message.mk));
+        // Egy feloldott lap átadta a kulcsot - ha zárolva vagyunk, és a kulcs használható, átvesszük.
+        const offered = decodeOfferedKey(message.mk);
+        if (offered !== null) adoptMasterKey(offered);
     };
 }
 
@@ -209,7 +239,15 @@ export function stopSharingMasterKey(): void {
 export async function enroll(password: string, kdf: KdfParams = DEFAULT_KDF): Promise<Enrollment> {
     const mk = generateMasterKey();
     const salt = generateSalt();
-    const wrappedMk = await wrapMasterKeyWithPassword(password, salt, kdf, mk);
+    let wrappedMk: string;
+    try {
+        wrappedMk = await wrapMasterKeyWithPassword(password, salt, kdf, mk);
+    } catch (error) {
+        /* A becsomagolás elbukott (például a 64 MiB-os Argon2 nem kapott memóriát): a friss kulcs
+           sosem lesz a lapé, de a bájtjai a memóriában maradnának. */
+        mk.fill(0);
+        throw error;
+    }
     setMasterKey(mk);
     // A friss kulcsot a többi (esetleg zárolt) lap is átveheti - l. announceMasterKey.
     announceMasterKey();

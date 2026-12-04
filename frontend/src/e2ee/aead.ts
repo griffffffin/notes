@@ -30,6 +30,24 @@ const IV_BYTES = 12;
 const FORMAT = "e2ee1";
 const SEPARATOR = ".";
 
+/* A CSUPA-NULLA KULCS NEM KULCS. A kijelentkezés a kulcsok bájtjait nullával felülírja
+   (masterKeySession.ts `clearMasterKey`), mert egy elengedett tömb tartalma a memóriában marad.
+   Ennek új hibaosztály az ára: aki a kulcsra a felülírás után is hivatkozik (mert egy
+   `await`-en át tartotta), egy MINDENKI ÁLTAL ISMERT kulccsal dolgozna.
+   Titkosításnál a tartalom bárkinek olvasható lenne, visszafejtésnél pedig bármit elfogadnánk,
+   amit valaki ezzel a kulccsal titkosított - és egyik sem hibázna. Ezért itt, a közös
+   primitívben dobunk: így a hiba hangos, akármelyik hívó felejtkezett el róla.
+
+   Valódi kulcs nem lehet csupa nulla (32 véletlen bájtnál az esély 2^-256), tehát az őr
+   semmit nem utasít el, ami jogos. Az első nem-nulla bájtnál kilép: egy véletlen kulcsnál ez
+   szinte mindig az első, így az ellenőrzés a tömeges visszafejtést sem lassítja. */
+export const isZeroKey = (key: Uint8Array): boolean => key.every((byte) => byte === 0);
+
+function requireLiveKey(key: Uint8Array): void {
+    if (isZeroKey(key))
+        throw new Error("A kulcs csupa nulla, tehát már felülírt kulcs: nem dolgozunk vele.");
+}
+
 /* TITKOSÍTÁS. Minden hívás FRISS, véletlen IV-t kap - a GCM legfontosabb szabálya: ha
    ugyanazzal a kulccsal kétszer ugyanaz az IV áll elő, a támadó a hitelesítő kulcsot is
    ki tudja számolni. A `crypto.getRandomValues` a kriptográfiai véletlenforrás, 12
@@ -39,6 +57,7 @@ const SEPARATOR = ".";
    Az AAD (opcionális) a HITELESÍTETT, de nem titkosított adat: a GCM-címke lefedi, tehát
    ha visszafejtéskor más AAD-t adunk, a `decrypt` dob - de a boríték nem tartalmazza. */
 export function seal(key: Uint8Array, plaintext: Uint8Array, aad?: Uint8Array): string {
+    requireLiveKey(key);
     const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
     const ciphertext = gcm(key, iv, aad).encrypt(plaintext);
     return [FORMAT, bytesToBase64(iv), bytesToBase64(ciphertext)].join(SEPARATOR);
@@ -51,6 +70,7 @@ export function seal(key: Uint8Array, plaintext: Uint8Array, aad?: Uint8Array): 
    idegen helyre tett blob). Egy elnyelt címke-hiba pont azt a garanciát törölné, amiért
    a GCM-et választottuk. */
 export function open(key: Uint8Array, envelope: string, aad?: Uint8Array): Uint8Array<ArrayBuffer> {
+    requireLiveKey(key);
     const parts = envelope.split(SEPARATOR);
     const [format, ivBase64, ciphertextBase64] = parts;
     if (parts.length !== 3 || format !== FORMAT || ivBase64 === undefined

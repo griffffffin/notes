@@ -1,5 +1,7 @@
+import {gcm} from "@noble/ciphers/aes.js";
 import {describe, expect, it} from "vitest";
 import {open, seal} from "./aead";
+import {bytesToBase64} from "./base64";
 
 /* AZ AEAD-PRIMITÍV tesztjei. Ugyanaz a műfaj, mint a piszkozat-titkosításnál (l.
    draftCrypto.test.ts): a hibás kriptó is „működőnek" látszik, ezért nem a kör
@@ -68,5 +70,35 @@ describe("az AAD-kötés", () => {
         const envelope = seal(KEY, enc("kötött"), AAD);
 
         expect(() => open(KEY, envelope)).toThrow();
+    });
+});
+
+describe("a felülírt, csupa nulla kulcs", () => {
+    /* A kijelentkezés nullával írja felül a kulcsokat (masterKeySession.ts `clearMasterKey`). Ha egy
+       hívó egy ilyen kulccsal mégis dolgozna, egy mindenki által ismert kulccsal tenné: ezért a
+       primitív dob, és a hiba hangos. */
+    const ZERO_KEY = new Uint8Array(32);
+
+    it("csupa nulla kulccsal NEM titkosít", () => {
+        expect(() => seal(ZERO_KEY, enc("titok"))).toThrow(/csupa nulla/);
+    });
+
+    it("csupa nulla kulccsal NEM is fejt vissza - egy ilyen kulccsal bárki írhatott volna borítékot", () => {
+        /* A borítékot a noble közvetlenül készíti, a `seal` megkerülésével: így állíthatná elő bárki, aki
+           tudja, hogy a kulcs nulla. Az őr nélkül az `open` ezt hibátlannak fogadná el. */
+        const iv = new Uint8Array(12).fill(1);
+        const forged = ["e2ee1", bytesToBase64(iv), bytesToBase64(gcm(ZERO_KEY, iv).encrypt(enc("hamis")))]
+            .join(".");
+
+        expect(() => open(ZERO_KEY, forged)).toThrow(/csupa nulla/);
+    });
+
+    it("a kulcs EGÉSZÉT nézi: ha csak EGYETLEN bájtja nem nulla - bármelyik -, az is kulcs (kontroll)", () => {
+        for (let position = 0; position < 32; position++) {
+            const key = new Uint8Array(32);
+            key[position] = 1;
+
+            expect(dec(open(key, seal(key, enc("kör")))), `csak a(z) ${position}. bájt nem nulla`).toBe("kör");
+        }
     });
 });
