@@ -16,14 +16,25 @@
        oldunk fel. (A lock-képernyő és a bekötés az auth-rétegben; ez a modul a kulcsot és
        a zárolt/feloldott állapotot adja.)
 
+   A NYERS KULCS NEM HAGYJA EL EZT A MODULT. Kifelé csak MŰVELETEK mennek: titkosítás és
+   visszafejtés (`encryptWithMasterKey`, `decryptWithMasterKey`) és a levezetés
+   (`deriveFromMasterKey`) - a kulcs bájtjait senki más nem kapja meg. Két ok miatt:
+     - aki a bájtokra hivatkozást tart, az másolatot is készíthet róluk, és arról a
+       kijelentkezés nem tud: a kulcs eldobása után is a memóriában maradna;
+     - aki a kulcsot egy `await`-en át tartja, a zárolás UTÁN is dolgozna vele. A levezetés
+       ezért ellenőrzi, hogy a kulcs közben nem tűnt-e el (l. `deriveFromMasterKey`).
+   Az exportlistát teszt rögzíti (masterKeySession.test.ts): új export csak kimondva kerülhet ki.
+
    AZ ARGON2 ASZINKRON - ÉS ITT EZ RENDBEN VAN. A KDF (e2ee/masterKey.ts) egyszer fut,
-   feloldáskor/regisztrációkor, nem minden mentésnél; a pagehide-ban futó tartalom-
-   titkosítás a szinkron @noble AES-t használja (e2ee/content.ts), tehát a lapbezárás nem
-   akad meg. */
+   feloldáskor/regisztrációkor, nem minden mentésnél. A tartalom-titkosítás viszont szinkron
+   (@noble AES, e2ee/content.ts): a szerkesztő a mentés törzsét egy lépésben rakja össze,
+   várakozás nélkül. */
 
 import {useEffect, useState, useSyncExternalStore} from "react";
 import {openBroadcastChannel} from "./broadcastChannel";
 import {base64ToBytes, bytesToBase64} from "./e2ee/base64";
+import {decryptContent, encryptContent} from "./e2ee/content";
+import {importDerivationKey, type Derived} from "./e2ee/localKeys";
 import {deriveKek, generateMasterKey, generateSalt, unwrapMasterKey, wrapMasterKey}
     from "./e2ee/masterKey";
 import type {KdfParams} from "./e2ee/masterKey";
@@ -46,6 +57,9 @@ const DEFAULT_KDF: KdfParams = {memorySize: 65536, iterations: 3, parallelism: 1
    típus"). Az `<ArrayBuffer>` azért kell, mert a WebCrypto csak saját ArrayBuffer-es
    bájttömböt fogad el (l. e2ee/base64.ts); a kulcs minden forrása ilyet ad. */
 let masterKey: Uint8Array<ArrayBuffer> | null = null;
+/* A KULCS NEMZEDÉKE: minden beállítás és eldobás lépteti. Egy aszinkron levezetés ebből látja,
+   hogy a kulcs, amivel elindult, a végén is ugyanaz-e (l. `deriveFromMasterKey`). */
+let generation = 0;
 const listeners = new Set<() => void>();
 const emit = (): void => { listeners.forEach((listener) => listener()); };
 const subscribe = (listener: () => void): (() => void) => {
@@ -53,16 +67,40 @@ const subscribe = (listener: () => void): (() => void) => {
     return () => { listeners.delete(listener); };
 };
 
+function setMasterKey(bytes: Uint8Array<ArrayBuffer>): void {
+    masterKey = bytes;
+    generation++;
+    emit();
+}
+
 // Van-e feloldott mesterkulcsunk? A felület ebből tudja: feloldva, vagy zárolt/kijelentkezve.
 export const hasMasterKey = (): boolean => masterKey !== null;
 
-/* A MESTERKULCS KIADÁSA a tartalom-titkosításnak (e2ee/content.ts hívói: a szekció
-   mentés/olvasás útjai). DOB, ha zárolt - nyílt szöveget "vészmegoldásként" SOHA nem
+/* A KULCS A MŰVELETEKHEZ. DOB, ha zárolt - nyílt szöveget "vészmegoldásként" SOHA nem
    írunk; a hívó dolga, hogy zárolt állapotban ne is jusson idáig (a kapu a felületen). */
-export function getMasterKey(): Uint8Array<ArrayBuffer> {
+function requireMasterKey(): Uint8Array<ArrayBuffer> {
     if (masterKey === null)
         throw new Error("A mesterkulcs zárolva - nincs mivel titkosítani vagy visszafejteni.");
     return masterKey;
+}
+
+/* A SZEKCIÓ-TARTALOM titkosítása és visszafejtése (a boríték és az AAD: e2ee/content.ts). Szinkron,
+   tehát a kulcsot csak a hívás idejére használja: egy közben érkező zárolás nem érheti. */
+export const encryptWithMasterKey = (section: string, id: string, plaintext: string): string =>
+    encryptContent(requireMasterKey(), section, id, plaintext);
+
+export const decryptWithMasterKey = (section: string, id: string, envelope: string): string =>
+    decryptContent(requireMasterKey(), section, id, envelope);
+
+/* LEVEZETÉS A MESTERKULCSBÓL (a helyi tár kulcsai, e2ee/localKeys.ts). A hívó egy függvényt ad, ami
+   a HKDF bemeneti kulcsát kapja; az eredmény csak akkor jut ki, ha a kulcs a levezetés VÉGÉN is
+   ugyanaz, mint az elején. Különben `locked`: a levezetés alatt zároltak, kijelentkeztek vagy kulcsot
+   cseréltek, és egy eldobott kulcsból származó tár-kulcs nem maradhat a hívónál. */
+export async function deriveFromMasterKey<T>(derive: (ikm: CryptoKey) => Promise<T>): Promise<Derived<T>> {
+    if (masterKey === null) return {kind: "locked"};
+    const started = generation;
+    const value = await derive(await importDerivationKey(masterKey));
+    return generation === started ? {kind: "derived", value} : {kind: "locked"};
 }
 
 /* A KULCS ELDOBÁSA - kijelentkezéskor és felhasználó-váltáskor. Amíg a kulcs a
@@ -71,6 +109,7 @@ export function getMasterKey(): Uint8Array<ArrayBuffer> {
    emit - különben a felület zárolt állapotban is feloldottnak látszana.) */
 export function clearMasterKey(): void {
     masterKey = null;
+    generation++;
     emit();
 }
 
@@ -115,8 +154,7 @@ function parseChannelMessage(data: unknown): ChannelMessage | null {
    ugyanazé a felhasználóé, hisz egy munkamenet-süti van). */
 function adoptMasterKey(bytes: Uint8Array<ArrayBuffer>): void {
     if (masterKey !== null) return;
-    masterKey = bytes;
-    emit();
+    setMasterKey(bytes);
 }
 
 // A saját (feloldott) kulcs felajánlása a többi lapnak - feloldáskor és kérésre.
@@ -157,8 +195,7 @@ export async function enroll(password: string, kdf: KdfParams = DEFAULT_KDF): Pr
     const salt = generateSalt();
     const kek = await deriveKek(password, salt, kdf);
     const wrappedMk = wrapMasterKey(kek, mk);
-    masterKey = mk;
-    emit();
+    setMasterKey(mk);
     // A friss kulcsot a többi (esetleg zárolt) lap is átveheti - l. announceMasterKey.
     announceMasterKey();
     return {
@@ -181,8 +218,7 @@ export async function enroll(password: string, kdf: KdfParams = DEFAULT_KDF): Pr
 export async function unlock(password: string, enrollment: Enrollment): Promise<void> {
     const salt = base64ToBytes(enrollment.kdfSalt);
     const kek = await deriveKek(password, salt, enrollment.kdf);
-    masterKey = unwrapMasterKey(kek, enrollment.wrappedMk);
-    emit();
+    setMasterKey(unwrapMasterKey(kek, enrollment.wrappedMk));
     // A feloldott kulcsot a többi, még zárolt lap is átveheti - l. announceMasterKey.
     announceMasterKey();
 }

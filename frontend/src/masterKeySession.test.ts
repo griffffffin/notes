@@ -1,8 +1,10 @@
 import {act, renderHook, waitFor} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it} from "vitest";
-import {clearMasterKey, enroll, getMasterKey, hasMasterKey, requestMasterKeyFromPeers,
-    unlock, useMasterKeyStatus, usePeerUnlockAttempt} from "./masterKeySession";
+import {clearMasterKey, decryptWithMasterKey, deriveFromMasterKey, encryptWithMasterKey, enroll, hasMasterKey,
+    requestMasterKeyFromPeers, unlock, useMasterKeyStatus, usePeerUnlockAttempt} from "./masterKeySession";
 import {bytesToBase64} from "./e2ee/base64";
+import {decryptContent} from "./e2ee/content";
+import {hkdfBytes, importDerivationKey} from "./e2ee/localKeys";
 
 /* A MESTERKULCS-SESSION tesztjei. A lényeg a kulcs-hierarchia kör-bezárása: a
    regisztráció feloldva indul, a HELYES jelszó UGYANAZT a mesterkulcsot oldja fel, a
@@ -15,12 +17,36 @@ const TEST_KDF = {memorySize: 256, iterations: 1, parallelism: 1};
 
 beforeEach(() => { clearMasterKey(); });
 
+/* A KULCS AZONOSSÁGA A VISELKEDÉSÉBŐL. A modul a nyers kulcsot nem adja ki (ez a lényege), ezért azt,
+   hogy MELYIK kulcs van nála, a műveleteiből mérjük: amit a session titkosít, azt a megadott kulcs
+   visszafejti - egy másik kulcsnál a GCM-címke bukik. */
+function sessionKeyEquals(key: Uint8Array): boolean {
+    const envelope = encryptWithMasterKey("probe", "probe-id", "probe");
+    try {
+        return decryptContent(key, "probe", "probe-id", envelope) === "probe";
+    } catch {
+        return false;
+    }
+}
+
+describe("a nyers kulcs nem hagyja el a modult", () => {
+    it("az exportlista rögzített: kulcsot (vagy rá mutató hivatkozást) kiadó függvény nem kerülhet ki észrevétlenül", async () => {
+        /* Ha új export kell, ITT kell kimondani - és előtte megnézni, hogy nem ad-e ki kulcsbájtot. Egy
+           kiadott hivatkozásról másolat készülhet, amiről a kijelentkezés nem tud, és aki a kulcsot egy
+           await-en át tartja, a zárolás után is dolgozna vele (l. a modul fejkommentjét). */
+        expect(Object.keys(await import("./masterKeySession")).sort()).toEqual([
+            "clearMasterKey", "decryptWithMasterKey", "deriveFromMasterKey", "encryptWithMasterKey", "enroll",
+            "hasMasterKey", "requestMasterKeyFromPeers", "unlock", "useMasterKeyStatus", "usePeerUnlockAttempt",
+        ]);
+    });
+});
+
 describe("regisztráció (enroll)", () => {
     it("feloldva indul, és a beiratkozást adja vissza", async () => {
         const enrollment = await enroll("jelszó", TEST_KDF);
 
         expect(hasMasterKey()).toBe(true);
-        expect(getMasterKey()).toHaveLength(32);
+        expect(decryptWithMasterKey("quotes", "id", encryptWithMasterKey("quotes", "id", "szöveg"))).toBe("szöveg");
         expect(typeof enrollment.wrappedMk).toBe("string");
         expect(typeof enrollment.kdfSalt).toBe("string");
         expect(enrollment.kdf).toEqual({algorithm: "argon2id", ...TEST_KDF});
@@ -30,14 +56,14 @@ describe("regisztráció (enroll)", () => {
 describe("feloldás (unlock)", () => {
     it("a HELYES jelszó UGYANAZT a mesterkulcsot oldja fel (a kör bezárul)", async () => {
         const enrollment = await enroll("helyes jelszó", TEST_KDF);
-        const afterEnroll = [...getMasterKey()];
+        const sealedBefore = encryptWithMasterKey("quotes", "id", "a regisztráció kulcsával");
 
         clearMasterKey();
         expect(hasMasterKey()).toBe(false);
 
         await unlock("helyes jelszó", enrollment);
 
-        expect([...getMasterKey()]).toEqual(afterEnroll);
+        expect(decryptWithMasterKey("quotes", "id", sealedBefore)).toBe("a regisztráció kulcsával");
     });
 
     it("ROSSZ jelszóval DOB, és zárolt marad", async () => {
@@ -50,9 +76,10 @@ describe("feloldás (unlock)", () => {
 });
 
 describe("a zárolt állapot", () => {
-    it("kulcs nélkül getMasterKey DOB - nyílt szöveggel sosem esünk vissza", () => {
+    it("kulcs nélkül a titkosítás és a visszafejtés is DOB - nyílt szöveggel sosem esünk vissza", () => {
         expect(hasMasterKey()).toBe(false);
-        expect(() => getMasterKey()).toThrow(/zárolva/);
+        expect(() => encryptWithMasterKey("quotes", "id", "szöveg")).toThrow(/zárolva/);
+        expect(() => decryptWithMasterKey("quotes", "id", "e2ee1.AAAA.AAAA")).toThrow(/zárolva/);
     });
 
     it("a kulcs eldobása zárol", async () => {
@@ -62,7 +89,7 @@ describe("a zárolt állapot", () => {
         clearMasterKey();
 
         expect(hasMasterKey()).toBe(false);
-        expect(() => getMasterKey()).toThrow();
+        expect(() => encryptWithMasterKey("quotes", "id", "szöveg")).toThrow(/zárolva/);
     });
 });
 
@@ -113,7 +140,7 @@ describe("lapok közti kulcs-megosztás", () => {
         makePeer().postMessage({type: "provide", mk: bytesToBase64(MK)});
 
         await waitFor(() => expect(hasMasterKey()).toBe(true));
-        expect([...getMasterKey()]).toEqual([...MK]);
+        expect(sessionKeyEquals(MK)).toBe(true);
     });
 
     it("feloldott lapként a request-re átadja a kulcsot", async () => {
@@ -148,7 +175,7 @@ describe("lapok közti kulcs-megosztás", () => {
         peer.postMessage({type: "provide", mk: bytesToBase64(new Uint8Array(32).fill(9))});
         await wait(60);
 
-        expect([...getMasterKey()]).toEqual([...MK]);
+        expect(sessionKeyEquals(MK)).toBe(true);
     });
 
     it("feloldáskor (unlock) felajánlja a kulcsot a többi lapnak", async () => {
@@ -182,6 +209,59 @@ describe("lapok közti kulcs-megosztás", () => {
         requestMasterKeyFromPeers();
 
         expect(await request).toEqual({type: "request"});
+    });
+});
+
+/* A LEVEZETÉS (deriveFromMasterKey): a helyi tár kulcsai a mesterkulcsból, a nyers kulcs kiadása nélkül.
+   Az eredmény csak akkor jut ki, ha a kulcs a levezetés végén is ugyanaz, mint az elején. */
+describe("deriveFromMasterKey", () => {
+    const peers: BroadcastChannel[] = [];
+    afterEach(() => { peers.forEach((peer) => peer.close()); peers.length = 0; clearMasterKey(); });
+
+    const MK = new Uint8Array(32).fill(7);
+    const SALT = new Uint8Array(32).fill(1);
+    const INFO = new TextEncoder().encode("probe");
+    // A session kulcsa a megadott MK legyen - a másik lap átadásával, ahogy élesben is jöhet.
+    async function provide(key: Uint8Array): Promise<void> {
+        const peer = new BroadcastChannel("e2ee-master-key");
+        peers.push(peer);
+        peer.postMessage({type: "provide", mk: bytesToBase64(key)});
+        await waitFor(() => expect(hasMasterKey()).toBe(true));
+    }
+
+    it("zárolva locked, és a levezetés le sem fut", async () => {
+        let ran = false;
+        expect(await deriveFromMasterKey(async () => { ran = true; })).toEqual({kind: "locked"});
+        expect(ran).toBe(false);
+    });
+
+    it("feloldva a session kulcsából vezet le: ugyanazt adja, mint a kulcs saját levezetése", async () => {
+        await provide(MK);
+        const expected = await hkdfBytes(await importDerivationKey(MK), SALT, INFO, 16);
+        const result = await deriveFromMasterKey((ikm) => hkdfBytes(ikm, SALT, INFO, 16));
+        expect(result).toEqual({kind: "derived", value: expected});
+    });
+
+    it("ha a kulcsot a levezetés KÖZBEN eldobják, az eredmény nem jut ki (locked)", async () => {
+        await provide(MK);
+        const result = await deriveFromMasterKey(async (ikm) => {
+            const bytes = await hkdfBytes(ikm, SALT, INFO, 16);
+            clearMasterKey();
+            return bytes;
+        });
+        expect(result).toEqual({kind: "locked"});
+    });
+
+    it("ha a kulcs a levezetés közben KICSERÉLŐDIK (eldobás nélkül), az eredmény nem jut ki (locked)", async () => {
+        await provide(MK);
+        const result = await deriveFromMasterKey(async (ikm) => {
+            const bytes = await hkdfBytes(ikm, SALT, INFO, 16);
+            await enroll("másik jelszó", TEST_KDF);
+            return bytes;
+        });
+        expect(result).toEqual({kind: "locked"});
+        expect(hasMasterKey()).toBe(true);
+        expect(sessionKeyEquals(MK)).toBe(false);
     });
 });
 

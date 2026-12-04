@@ -1179,7 +1179,9 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
       adatbázis → a meta előkészítése. A kimenet: lemezes tár (és hogy az előkészítés üresen
       kezdett-e: új adatbázis, kicserélt kulcsok vagy rossz alakú meta), memória-tár az okával
       (hiányzó képesség; elérhetetlen só, eszköz-titok vagy adatbázis; nyitás közben elvesztett
-      kapcsolat), a munkamenet vége (a titok-végpont 401-e), vagy lemondás. Az elvesztett kapcsolat
+      kapcsolat), a munkamenet vége (a titok-végpont 401-e), vagy lemondás: a hívó jelére, vagy ha a
+      mesterkulcs a levezetés közben eltűnt (a levezetést a kulcs modulja futtatja, a nyers kulcsot a
+      nyitó sem látja; `masterKeySession.ts` `deriveFromMasterKey`). Az elvesztett kapcsolat
       jelzése csak egy már átadott tárra szól. Egy régebbi app-verzió az újabb formátumú adatbázist
       nem nyitja meg, tehát nem is írja: memória-módban fut. Az F3b-2 3. pontjának mutáció-próbái
       (a tranzakciós réteg, a só és a kulcsok, a tár, a fagyasztás, a nyitó a meta-ellenőrzéssel, a

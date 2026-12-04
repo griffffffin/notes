@@ -6,7 +6,9 @@
         motorban (a Safari 15.4 előtt) biztonságos kontextusban is hiányzik.
      2. A BÖNGÉSZŐ-SÓ (browserSalt.ts): böngészőnként állandó, nem titok.
      3. Az ESZKÖZ-AZONOSÍTÓ és az ADATBÁZIS NEVE a mesterkulcsból és a sóból (e2ee/localKeys.ts) -
-        fiókonként más, így két fiók egy böngészőben nem keveredik.
+        fiókonként más, így két fiók egy böngészőben nem keveredik. A nyers mesterkulcsot ez a modul
+        sem látja: a levezetést a masterKeySession futtatja (`deriveFromMasterKey`), és ha a kulcs
+        közben eltűnt (zárolás, kijelentkezés), eredmény helyett `locked`-ot ad.
      4. Az ESZKÖZ-TITOK a szervertől, az azonosítóval (deviceSecret.ts).
      5. A TÁR KULCSAI és az ujjlenyomatuk a mesterkulcsból és a titokból. A titok bájtjait utána nullákkal
         felülírjuk: ami a memóriában sincs, azt a swap sem viheti lemezre (E2EE.md 1.).
@@ -21,8 +23,8 @@
        KAPU NINCS: a helyi tár gyorsítótár, nélküle csak lassabb az indulás (E2EE.md 6.5 „Kiürítés
        kezelése" (3)). Az ok a naplónak szól, az előtagja a lépés (`salt:`, `database:`).
      - `sessionEnded`: a szerver szerint a munkamenet véget ért (401) - a hívó kiléptet.
-     - `aborted`: a hívó lemondott (zárolás, kijelentkezés a nyitás közben). Egy addigra megnyitott
-       adatbázis-kapcsolatot bezárunk.
+     - `aborted`: a hívó lemondott, vagy a mesterkulcs eltűnt a levezetés közben (zárolás,
+       kijelentkezés a nyitás közben). Egy addigra megnyitott adatbázis-kapcsolatot bezárunk.
 
    A KAPCSOLAT ELVESZTÉSE (`onLost`, idb.ts): ha egy újabb kódot futtató lap verzióváltást kér, vagy a
    felhasználó törli az oldal adatait, a tár kapcsolata bezárul, és szólunk; utána a tár minden művelete
@@ -31,7 +33,8 @@
    amit elveszíthetne - a kimenet ilyenkor memória-mód (`database:lost`). */
 
 import {fetchDeviceSecret} from "../deviceSecret";
-import {deriveBrowserIdentity, deriveLocalKeys, type LocalKeys} from "../e2ee/localKeys";
+import {deriveBrowserIdentity, deriveLocalKeys, type Derived, type LocalKeys, type MasterKeyDerivation}
+    from "../e2ee/localKeys";
 import {loadBrowserSalt} from "./browserSalt";
 import {openDatabase} from "./idb";
 import {createIndexedDbStore, LOCAL_SCHEMA, prepareDatabase, type DatabaseReset} from "./indexedDbStore";
@@ -54,33 +57,38 @@ function missingCapability(): string | undefined {
     return undefined;
 }
 
-/* A tár kulcsai az eszköz-titokból; a titok bájtjait utána - egy hibánál is - nullázzuk. A titok a
-   miénk: a deviceSecret.ts a válaszból új puffert ad, és rajtunk kívül senki nem tartja. */
-async function keysFrom(masterKey: Uint8Array<ArrayBuffer>, secret: Uint8Array<ArrayBuffer>): Promise<LocalKeys> {
+/* A tár kulcsai az eszköz-titokból; a titok bájtjait utána - egy hibánál és egy zárolásnál is -
+   nullázzuk. A titok a miénk: a deviceSecret.ts a válaszból új puffert ad, és rajtunk kívül senki nem
+   tartja. */
+async function keysFrom(derive: MasterKeyDerivation, secret: Uint8Array<ArrayBuffer>): Promise<Derived<LocalKeys>> {
     try {
-        return await deriveLocalKeys(masterKey, secret);
+        return await derive((ikm) => deriveLocalKeys(ikm, secret));
     } finally {
         secret.fill(0);
     }
 }
 
-/* @param masterKey  a feloldáskor kapott mesterkulcs - a hívóé, nem írjuk felül;
-   @param signal     a lemondás jele (zárolás, kijelentkezés);
-   @param onLost     a lemezes tár kapcsolatának elvesztésekor hívódik (l. fent). */
-export async function openLocalStore(masterKey: Uint8Array<ArrayBuffer>, signal: AbortSignal,
+/* @param derive  levezetés a mesterkulcsból - élesben a masterKeySession `deriveFromMasterKey`-e;
+   @param signal  a lemondás jele (zárolás, kijelentkezés);
+   @param onLost  a lemezes tár kapcsolatának elvesztésekor hívódik (l. fent). */
+export async function openLocalStore(derive: MasterKeyDerivation, signal: AbortSignal,
                                      onLost: () => void): Promise<LocalStoreOutcome> {
     const missing = missingCapability();
     if (missing !== undefined) return memory(missing);
 
     const salt = await loadBrowserSalt();
     if (salt.kind !== "salt") return memory(`salt:${salt.reason}`);
-    const {deviceId, databaseName} = await deriveBrowserIdentity(masterKey, salt.salt);
+    const identity = await derive((ikm) => deriveBrowserIdentity(ikm, salt.salt));
+    if (identity.kind === "locked") return {kind: "aborted"};
+    const {deviceId, databaseName} = identity.value;
 
     /* A lemondást a lekérés figyeli (deviceSecret.ts): egy már lemondott jelre kérés sem indul. */
     const secret = await fetchDeviceSecret(deviceId, signal);
     if (secret.kind === "sessionEnded" || secret.kind === "aborted") return secret;
     if (secret.kind === "unavailable") return memory("device-secret");
-    const {fingerprint, ...keys} = await keysFrom(masterKey, secret.secret);
+    const derived = await keysFrom(derive, secret.secret);
+    if (derived.kind === "locked") return {kind: "aborted"};
+    const {fingerprint, ...keys} = derived.value;
 
     /* Az elvesztés jelzése a tár átadásáig itt marad (l. fent): addig nem a hívóé. */
     let delivered = false;

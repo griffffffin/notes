@@ -78,8 +78,18 @@ export async function hkdfBytes(ikm: CryptoKey, salt: Uint8Array<ArrayBuffer>,
     return new Uint8Array(bits);
 }
 
-const importMasterKey = (masterKey: Uint8Array<ArrayBuffer>): Promise<CryptoKey> =>
+/* A LEVEZETÉS BEMENETI KULCSA (`ikm`) az MK-ból: nem kinyerhető HKDF-kulcs. Csak a masterKeySession
+   hívja (és a tesztek a saját kulcsukkal): a nyers MK azon kívül sehol nincs meg. A WebCrypto a bájtokat a
+   HÍVÁS pillanatában lemásolja (a szabvány szerint), tehát a forrás utána felülírható. */
+export const importDerivationKey = (masterKey: Uint8Array<ArrayBuffer>): Promise<CryptoKey> =>
     crypto.subtle.importKey("raw", masterKey, "HKDF", false, ["deriveBits", "deriveKey"]);
+
+/* A MESTERKULCSOS LEVEZETÉS SZERZŐDÉSE. A nyers MK nem hagyja el a masterKeySession-t: aki levezetni akar
+   belőle, egy függvényt ad át, ami a fenti `ikm`-et kapja meg, és a session futtatja le. A `locked` azt
+   jelenti, hogy a kulcs a levezetés előtt vagy közben eltűnt (zárolás, kijelentkezés) vagy kicserélődött:
+   ilyenkor az eredmény NEM jut ki, mert egy már eldobott kulcsból származik. */
+export type Derived<T> = {readonly kind: "derived"; readonly value: T} | {readonly kind: "locked"};
+export type MasterKeyDerivation = <T>(derive: (ikm: CryptoKey) => Promise<T>) => Promise<Derived<T>>;
 
 /* A szerver kanonikus alakja: kitöltés (`=`) nélküli base64url. A 16 bájt utolsó karakterének
    alsó 4 bitje kitöltés, amit a kódoló nullára állít - ezért kanonikus a kimenet. */
@@ -91,10 +101,9 @@ const toHex = (bytes: Uint8Array): string =>
 
 export type BrowserIdentity = {deviceId: string; databaseName: string};
 
-export async function deriveBrowserIdentity(masterKey: Uint8Array<ArrayBuffer>,
+export async function deriveBrowserIdentity(ikm: CryptoKey,
                                             browserSalt: Uint8Array<ArrayBuffer>): Promise<BrowserIdentity> {
     requireLength(browserSalt, BROWSER_SALT_BYTES, "böngésző-só");
-    const ikm = await importMasterKey(masterKey);
     const [deviceId, databaseName] = await Promise.all([
         hkdfBytes(ikm, browserSalt, info("device-id"), DEVICE_ID_BYTES),
         hkdfBytes(ikm, browserSalt, info("database-name"), DATABASE_NAME_BYTES),
@@ -109,10 +118,9 @@ const HMAC_SHA_256: HmacImportParams = {name: "HMAC", hash: "SHA-256", length: 2
 
 /* A nyers eszköz-titokra a levezetés után nincs többé szükség: a hívó, akié a puffer, utána
    nullákkal felülírja (E2EE.md 1.: ami a memóriában sincs, azt a swap sem viheti lemezre). */
-export async function deriveLocalKeys(masterKey: Uint8Array<ArrayBuffer>,
+export async function deriveLocalKeys(ikm: CryptoKey,
                                       deviceSecret: Uint8Array<ArrayBuffer>): Promise<LocalKeys> {
     requireLength(deviceSecret, DEVICE_SECRET_BYTES, "eszköz-titok");
-    const ikm = await importMasterKey(masterKey);
     const derive = (purpose: string, algorithm: AesKeyGenParams | HmacImportParams, usages: KeyUsage[]): Promise<CryptoKey> =>
         crypto.subtle.deriveKey({name: "HKDF", hash: "SHA-256", salt: deviceSecret, info: info(purpose)}, ikm,
             algorithm, false, usages);

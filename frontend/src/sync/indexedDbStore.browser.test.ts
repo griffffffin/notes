@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import {afterEach, describe, expect, it, vi} from "vitest";
-import {deriveLocalKeys} from "../e2ee/localKeys";
+import {deriveLocalKeys, importDerivationKey} from "../e2ee/localKeys";
 import {itemId, quoteCase, testCase} from "../test/sectionFixtures";
 import type {QuoteContent} from "../types/api";
 import {deleteDatabase, openDatabase, type Connection} from "./idb";
@@ -19,9 +19,9 @@ import {describeStoreContract} from "./storeContract";
    valaki hagyna. A kulcsok rögzítettek (a localKeys.ts arany vektorainak bemenetei). */
 
 const sequence = (from: number): Uint8Array<ArrayBuffer> => Uint8Array.from({length: 32}, (_, index) => from + index);
-const keys = deriveLocalKeys(sequence(0), sequence(64));
+const keys = importDerivationKey(sequence(0)).then((ikm) => deriveLocalKeys(ikm, sequence(64)));
 /* Egy cserélt eszköz-titok kulcsai (ugyanaz a mesterkulcs, másik titok). */
-const replacedKeys = deriveLocalKeys(sequence(0), sequence(128));
+const replacedKeys = importDerivationKey(sequence(0)).then((ikm) => deriveLocalKeys(ikm, sequence(128)));
 const EVERYTHING = IDBKeyRange.lowerBound(-Infinity);
 
 const cleanup: (() => unknown)[] = [];

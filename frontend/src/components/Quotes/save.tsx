@@ -631,7 +631,7 @@ function QuoteEditor(props: SaveProps) {
 
        useCallback: a blocker-effekt függőségi listájában ez az EGY érték áll a nyers state-ek
        helyett, így az effekt csak akkor fut újra, ha a payload tényleg változhatott. Az
-       encryptQuote a getMasterKey-t hívja (zároltan DOB) - a kapu a lock-képernyő (app.tsx). */
+       encryptQuote a mesterkulccsal titkosít (zároltan DOB) - a kapu a lock-képernyő (app.tsx). */
     const buildServerPayload = useCallback((): QuoteServerPayload => {
         if (savedItemId === null) throw new Error("Hiányzó azonosító a mentéshez.");
         const content: QuoteContent = {

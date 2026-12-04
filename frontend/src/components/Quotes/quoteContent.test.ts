@@ -1,8 +1,11 @@
 import {createRequire} from "node:module";
 import * as v from "valibot";
-import {afterEach, describe, expect, it, vi} from "vitest";
-import {base64ToBytes} from "../../e2ee/base64";
+import {afterEach, beforeEach, describe, expect, it} from "vitest";
+import {base64ToBytes, bytesToBase64} from "../../e2ee/base64";
+import {deriveKek, generateSalt, wrapMasterKey} from "../../e2ee/masterKey";
+import {clearMasterKey, unlock} from "../../masterKeySession";
 import {quoteContentSchema} from "../../types/api";
+import {decryptQuote, encryptQuote} from "./quoteContent";
 
 /* LOOPBACK KÖR-MÉRÉS a VALÓDI titkosítással - a terv záró lépése (E2EE.md 10.). A
    read.test.tsx és a save.test.tsx MOCKOLJA a
@@ -11,19 +14,23 @@ import {quoteContentSchema} from "../../types/api";
    bizonyítja a teljes kört: a szerkesztő borítéka a szerverre kerülne, onnan
    visszaolvasva a kliens PONTOSAN ugyanazt a tartalmat fejti vissza.
 
-   A MESTERKULCS FORRÁSÁT fixáljuk (getMasterKey), hogy ne kelljen a lassú Argon2id-t
-   futtatni - a mérés tárgya a tartalom-titkosítás köre, nem a kulcs-származtatás (azt a
-   masterKeySession/masterKey tesztjei fedik). A titkosítás maga VALÓDI. A kulcs cserélhető
-   (`masterKey.current`): az arany boríték a saját, befagyasztott kulcsával fejtődik. */
+   A MESTERKULCSOT A VALÓDI FELOLDÁS állítja be (masterKeySession `unlock`): a teszt egy ISMERT
+   kulcsot csomagol be, és azt oldja fel - így a session is valódi, a kulcs mégis rögzített (az
+   arany boríték a saját, befagyasztott kulcsával fejtődik). Az Argon2id paraméterei
+   minimálisak: a mérés tárgya a tartalom-titkosítás köre, nem a kulcs-származtatás (azt a
+   masterKeySession/masterKey tesztjei fedik). */
 const MASTER_KEY = new Uint8Array(32).map((_, index) => (index * 7 + 3) % 256);
-const masterKey = vi.hoisted(() => ({current: new Uint8Array(32)}));
-masterKey.current = MASTER_KEY;
-vi.mock(import("../../masterKeySession"), () => ({getMasterKey: () => masterKey.current}));
-afterEach(() => {
-    masterKey.current = MASTER_KEY;
-});
+const TEST_KDF = {memorySize: 256, iterations: 1, parallelism: 1};
 
-const {encryptQuote, decryptQuote} = await import("./quoteContent");
+async function unlockWith(masterKey: Uint8Array): Promise<void> {
+    const salt = generateSalt();
+    const kek = await deriveKek("teszt", salt, TEST_KDF);
+    await unlock("teszt", {wrappedMk: wrapMasterKey(kek, masterKey), kdfSalt: bytesToBase64(salt),
+        kdf: {algorithm: "argon2id", ...TEST_KDF}});
+}
+
+beforeEach(() => unlockWith(MASTER_KEY));
+afterEach(() => { clearMasterKey(); });
 
 const ID = "507f1f77bcf86cd799439011";
 /* Szándékosan „nehéz" tartalom: félkövér-marker, sortörés, ékezet, nem-alap betűméret. */
@@ -60,7 +67,7 @@ describe("quoteContent - loopback kör-mérés (valódi titkosítással)", () =>
         expect(() => decryptQuote("507f1f77bcf86cd799439012", ciphertext)).toThrow();
     });
 
-    it("ARANY BORÍTÉK: a szerveren már tárolt alakot ma is visszafejti", () => {
+    it("ARANY BORÍTÉK: a szerveren már tárolt alakot ma is visszafejti", async () => {
         /* A fenti kör-tesztek csak azt bizonyítják, hogy a kód ÖNMAGÁVAL egyezik: ha valaki az
            AAD-címkét (quoteSection.ts), a boríték alakját vagy a tartalom mezőneveit átírná, a
            titkosítás és a visszafejtés EGYÜTT változna, és minden kör zöld maradna - a szerveren
@@ -78,7 +85,7 @@ describe("quoteContent - loopback kör-mérés (valódi titkosítással)", () =>
         const golden = v.parse(v.object({
             mkBase64: v.string(), id: v.string(), ciphertext: v.string(), content: quoteContentSchema,
         }), createRequire(import.meta.url)("../../../../backend/src/test/goldenVector.fixture.js"));
-        masterKey.current = base64ToBytes(golden.mkBase64);
+        await unlockWith(base64ToBytes(golden.mkBase64));
 
         expect(decryptQuote(golden.id, golden.ciphertext)).toEqual(golden.content);
     });

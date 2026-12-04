@@ -171,7 +171,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
             /* A MESTERKULCS ELDOBÁSA is IDE, a mentés-láncok lefutása UTÁN - nem a
                kattintáshoz kötve. A függő mentések a tartalmat MÉG a mesterkulccsal
                titkosítják (e2ee/content.ts); ha a kulcsot előbb dobnánk el, épp a
-               kijelentkezéskori mentés hasalna el (getMasterKey dob). Ugyanaz az elv,
+               kijelentkezéskori mentés hasalna el (a titkosítás zároltan dob). Ugyanaz az elv,
                mint a piszkozat-kulcsnál. */
             clearMasterKey();
             /* A VISSZAVONÁS ÉS AZ ÚJRATÖLTÉS IS IDE VAN KÖTVE (a `finish`-ben), nem a

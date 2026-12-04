@@ -1,6 +1,6 @@
 import {describe, expect, it} from "vitest";
-import {BROWSER_SALT_BYTES, DEVICE_SECRET_BYTES, deriveBrowserIdentity, deriveLocalKeys, hkdfBytes, sectionTag}
-    from "./localKeys";
+import {BROWSER_SALT_BYTES, DEVICE_SECRET_BYTES, deriveBrowserIdentity, deriveLocalKeys, hkdfBytes,
+    importDerivationKey, sectionTag} from "./localKeys";
 
 /* A HELYI TÁR KULCSAINAK tesztjei - valódi böngészőkben (vitest.config.js, `browser` projekt),
    mert éles használatban a böngésző WebCrypto-ja számol, nem a Node-é.
@@ -51,29 +51,29 @@ describe("hkdfBytes - szabványos HKDF-SHA-256", () => {
 
 describe("deriveBrowserIdentity - eszköz-azonosító és adatbázis-név a böngésző-sóból", () => {
     it("az arany vektort adja: a szerver kanonikus base64url-alakját és a hexa adatbázis-nevet", async () => {
-        expect(await deriveBrowserIdentity(MASTER_KEY, BROWSER_SALT)).toEqual({
+        expect(await deriveBrowserIdentity(await importDerivationKey(MASTER_KEY), BROWSER_SALT)).toEqual({
             deviceId: "hZEjVkulOILoHaKJte2zBA",
             databaseName: "notes-local-5ebd340d042180697aa107b5938009cb",
         });
     });
 
     it("másik fiók (másik MK) ugyanabban a böngészőben más azonosítót és más adatbázist kap", async () => {
-        const own = await deriveBrowserIdentity(MASTER_KEY, BROWSER_SALT);
-        const other = await deriveBrowserIdentity(sequence(1), BROWSER_SALT);
+        const own = await deriveBrowserIdentity(await importDerivationKey(MASTER_KEY), BROWSER_SALT);
+        const other = await deriveBrowserIdentity(await importDerivationKey(sequence(1)), BROWSER_SALT);
 
         expect(other.deviceId).not.toBe(own.deviceId);
         expect(other.databaseName).not.toBe(own.databaseName);
     });
 
     it("rossz hosszú böngésző-sóra hangosan dob, nem számol csendben mást", async () => {
-        await expect(deriveBrowserIdentity(MASTER_KEY, new Uint8Array(BROWSER_SALT_BYTES - 1)))
+        await expect(deriveBrowserIdentity(await importDerivationKey(MASTER_KEY), new Uint8Array(BROWSER_SALT_BYTES - 1)))
             .rejects.toThrow(/böngésző-só/);
     });
 });
 
 describe("deriveLocalKeys - ujjlenyomat, fej-, elem- és címke-kulcs az eszköz-titokból", () => {
     it("az arany vektort adja: az ujjlenyomatot, a két titkosító kulcs kimenetét és a címkéket", async () => {
-        const keys = await deriveLocalKeys(MASTER_KEY, DEVICE_SECRET);
+        const keys = await deriveLocalKeys(await importDerivationKey(MASTER_KEY), DEVICE_SECRET);
 
         expect(keys.fingerprint).toBe("9d5b49dbc53493f69690d668117be413");
         expect(await encryptProbe(keys.headKey)).toBe("d50351c12e160357166b83c3c5c5c0ac4d7ae4b45f");
@@ -83,7 +83,7 @@ describe("deriveLocalKeys - ujjlenyomat, fej-, elem- és címke-kulcs az eszköz
     });
 
     it("a titkosító kulcsok nem kinyerhető AES-256-GCM kulcsok, csak titkosításra és visszafejtésre", async () => {
-        const {headKey, itemKey} = await deriveLocalKeys(MASTER_KEY, DEVICE_SECRET);
+        const {headKey, itemKey} = await deriveLocalKeys(await importDerivationKey(MASTER_KEY), DEVICE_SECRET);
 
         for (const key of [headKey, itemKey]) {
             expect(key.extractable).toBe(false);
@@ -94,7 +94,7 @@ describe("deriveLocalKeys - ujjlenyomat, fej-, elem- és címke-kulcs az eszköz
     });
 
     it("a címke-kulcs nem kinyerhető HMAC-SHA-256 kulcs, csak aláírásra (címke-számolásra)", async () => {
-        const {sectionTagKey} = await deriveLocalKeys(MASTER_KEY, DEVICE_SECRET);
+        const {sectionTagKey} = await deriveLocalKeys(await importDerivationKey(MASTER_KEY), DEVICE_SECRET);
 
         expect(sectionTagKey.extractable).toBe(false);
         expect(sectionTagKey.algorithm).toEqual({name: "HMAC", hash: {name: "SHA-256"}, length: 256});
@@ -103,7 +103,7 @@ describe("deriveLocalKeys - ujjlenyomat, fej-, elem- és címke-kulcs az eszköz
     });
 
     it("a címke 32 hexa-jegy, szekciónként más, és nem a szekció neve", async () => {
-        const {sectionTagKey} = await deriveLocalKeys(MASTER_KEY, DEVICE_SECRET);
+        const {sectionTagKey} = await deriveLocalKeys(await importDerivationKey(MASTER_KEY), DEVICE_SECRET);
         const quotes = await sectionTag(sectionTagKey, "quotes");
 
         expect(quotes).toMatch(/^[0-9a-f]{32}$/);
@@ -111,15 +111,15 @@ describe("deriveLocalKeys - ujjlenyomat, fej-, elem- és címke-kulcs az eszköz
     });
 
     it("új eszköz-titokkal más az ujjlenyomat - ebből látszik a titok cseréje -, és más a címke is", async () => {
-        const before = await deriveLocalKeys(MASTER_KEY, DEVICE_SECRET);
-        const after = await deriveLocalKeys(MASTER_KEY, sequence(65));
+        const before = await deriveLocalKeys(await importDerivationKey(MASTER_KEY), DEVICE_SECRET);
+        const after = await deriveLocalKeys(await importDerivationKey(MASTER_KEY), sequence(65));
 
         expect(after.fingerprint).not.toBe(before.fingerprint);
         expect(await sectionTag(after.sectionTagKey, "quotes")).not.toBe(await sectionTag(before.sectionTagKey, "quotes"));
     });
 
     it("rossz hosszú eszköz-titokra hangosan dob", async () => {
-        await expect(deriveLocalKeys(MASTER_KEY, new Uint8Array(DEVICE_SECRET_BYTES + 1)))
+        await expect(deriveLocalKeys(await importDerivationKey(MASTER_KEY), new Uint8Array(DEVICE_SECRET_BYTES + 1)))
             .rejects.toThrow(/eszköz-titok/);
     });
 });

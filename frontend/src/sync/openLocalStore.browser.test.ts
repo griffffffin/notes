@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it, vi} from "vitest";
 import {fetchDeviceSecret} from "../deviceSecret";
-import {deriveBrowserIdentity, deriveLocalKeys} from "../e2ee/localKeys";
+import {deriveBrowserIdentity, deriveLocalKeys, importDerivationKey, type MasterKeyDerivation} from "../e2ee/localKeys";
 import {itemId, quoteCase} from "../test/sectionFixtures";
 import type {QuoteContent} from "../types/api";
 import {loadBrowserSalt} from "./browserSalt";
@@ -45,14 +45,23 @@ async function account(): Promise<{masterKey: Uint8Array<ArrayBuffer>; deviceId:
     const masterKey = crypto.getRandomValues(new Uint8Array(32));
     const salt = await loadBrowserSalt();
     if (salt.kind !== "salt") throw new Error("Nincs böngésző-só.");
-    const {deviceId, databaseName} = await deriveBrowserIdentity(masterKey, salt.salt);
+    const {deviceId, databaseName} = await deriveBrowserIdentity(await importDerivationKey(masterKey), salt.salt);
     cleanup.push(() => deleteDatabase(databaseName));
     return {masterKey, deviceId, databaseName};
 }
 
+/* A levezetés, ahogy a masterKeySession adja (`deriveFromMasterKey`) - itt a teszt saját kulcsából. A
+   `lockedFrom`-adik hívástól `locked`-ot ad: a mesterkulcs a nyitás közben eltűnt (zárolás, kijelentkezés). */
+function derivationOf(masterKey: Uint8Array<ArrayBuffer>, lockedFrom = Infinity): MasterKeyDerivation {
+    let calls = 0;
+    return async (derive) => (++calls >= lockedFrom
+        ? {kind: "locked"}
+        : {kind: "derived", value: await derive(await importDerivationKey(masterKey))});
+}
+
 async function open(masterKey: Uint8Array<ArrayBuffer>, signal = new AbortController().signal,
-                    onLost: () => void = () => {}): Promise<LocalStoreOutcome> {
-    const outcome = await openLocalStore(masterKey, signal, onLost);
+                    onLost: () => void = () => {}, lockedFrom = Infinity): Promise<LocalStoreOutcome> {
+    const outcome = await openLocalStore(derivationOf(masterKey, lockedFrom), signal, onLost);
     if (outcome.kind === "disk" || outcome.kind === "memory") cleanup.push(() => outcome.store.close());
     return outcome;
 }
@@ -150,7 +159,7 @@ describe("a lánc: só, azonosító, eszköz-titok, kulcsok, adatbázis", () => 
         expect(disk(await open(masterKey, controller.signal)).reset).toBe("missing");
         expect(vi.mocked(fetchDeviceSecret)).toHaveBeenCalledExactlyOnceWith(deviceId, controller.signal);
         /* Az adatbázis neve a sóból jön, az ujjlenyomat a titokból: ugyanaz, amit a levezetés ad. */
-        const {fingerprint} = await deriveLocalKeys(masterKey, secretBytes(1));
+        const {fingerprint} = await deriveLocalKeys(await importDerivationKey(masterKey), secretBytes(1));
         expect(await rawMeta(databaseName)).toMatchObject({fingerprint});
     });
 
@@ -310,6 +319,23 @@ describe("munkamenet-vég és lemondás", () => {
         const {masterKey, databaseName} = await account();
         vi.mocked(fetchDeviceSecret).mockResolvedValue({kind: "aborted"});
         expect(await open(masterKey)).toStrictEqual({kind: "aborted"});
+        expect(await databaseExists(databaseName)).toBe(false);
+    });
+
+    it("a mesterkulcs az azonosító levezetése közben eltűnik: aborted, titkot sem kér, adatbázis sem jön létre", async () => {
+        const {masterKey, databaseName} = await account();
+        serverGives(secretBytes(1));
+        expect(await open(masterKey, undefined, undefined, 1)).toStrictEqual({kind: "aborted"});
+        expect(vi.mocked(fetchDeviceSecret)).not.toHaveBeenCalled();
+        expect(await databaseExists(databaseName)).toBe(false);
+    });
+
+    it("a mesterkulcs a tár kulcsainak levezetése közben eltűnik: aborted, a titok nullázva, adatbázis nem jön létre", async () => {
+        const {masterKey, databaseName} = await account();
+        const secret = secretBytes(1);
+        vi.mocked(fetchDeviceSecret).mockResolvedValue({kind: "secret", secret});
+        expect(await open(masterKey, undefined, undefined, 2)).toStrictEqual({kind: "aborted"});
+        expect(secret.every((byte) => byte === 0)).toBe(true);
         expect(await databaseExists(databaseName)).toBe(false);
     });
 
