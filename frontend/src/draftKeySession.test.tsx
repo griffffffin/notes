@@ -2,12 +2,13 @@ import {act, render, screen, waitFor} from "@testing-library/react";
 import axios from "axios";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import type {MockInstance} from "vitest";
-import {reportContractFault} from "./contractFault";
+import {parseResponse, reportContractFault} from "./contractFault";
 import {acceptDraftKey, markDraftKeyUnavailable, retryDraftKeyInBackground,
     retryDraftKeyOnUserRequest, useDraftKeyGate, useDraftKeySession} from "./draftKeySession";
 import {clearDraftKey, decryptDraft, encryptDraft, hasDraftKey, setDraftKey} from "./draftCrypto";
 import {ENDPOINTS} from "./endpoints";
 import {axiosResponse} from "./test/axiosResponse";
+import {isAllZero, isBytes} from "./test/bytes";
 import type {ReactElement} from "react";
 
 /* A PISZKOZAT-KULCS ÉLETCIKLUSA - mikor kérjük le, és mikor NEM.
@@ -26,10 +27,17 @@ vi.mock(import("axios"));
    tartja: ha a /client-error kéréseket számolnánk, az első jelentő teszt után a többi
    egy „erről már jelentettünk” állapotot örökölne, és a hiányzó jelentést nem venné
    észre. Ezért a hívásokat a kém számolja. Hogy a jelentés tényleg elmegy-e, azt a
-   contractFault.test.ts kéri számon; itt azt, hogy a hook ODAADJA-e a hibát. */
+   contractFault.test.ts kéri számon; itt azt, hogy a hook ODAADJA-e a hibát.
+
+   A VÁLASZ ELLENŐRZÉSÉT IS kém figyeli, átengedve: a kimenete a dekódolt kulcs, az a tömb,
+   amit a hook átad és utána felülír (l. lent). */
 vi.mock(import("./contractFault"), async (importOriginal) => {
     const actual = await importOriginal();
-    return {...actual, reportContractFault: vi.fn(actual.reportContractFault)};
+    return {
+        ...actual,
+        parseResponse: vi.fn(actual.parseResponse),
+        reportContractFault: vi.fn(actual.reportContractFault),
+    };
 });
 
 /* A VALÓDI axios-hibaosztály (mint a deviceSecret.test.ts-ben): az automock ezt is
@@ -109,6 +117,7 @@ beforeEach(() => {
     postSpy().mockReset();
     postSpy().mockResolvedValue(axiosResponse(wire(KEY_A)));
     vi.mocked(reportContractFault).mockClear();
+    vi.mocked(parseResponse).mockClear();
     developerLog = vi.spyOn(console, "log").mockImplementation(() => undefined);
 });
 
@@ -351,6 +360,53 @@ describe("versenyhelyzet a kulcs-lekérésben", () => {
         vi.useRealTimers();
 
         expect(keyRequests()).toHaveLength(1);
+    });
+});
+
+/* A VÁLASZBÓL DEKÓDOLT KULCS - a séma kimenete, a dróton jött szöveg alapján kiválasztva. */
+function decodedKeysFor(wireText: string): Uint8Array[] {
+    const {calls, results} = vi.mocked(parseResponse).mock;
+    return calls.flatMap(([, data], index) => {
+        const result = results[index];
+        return data === wireText && result?.type === "return" && isBytes(result.value) ? [result.value] : [];
+    });
+}
+
+/* A DEKÓDOLT KULCS FELÜLÍRÁSA. A hook a kulcsot átadja a draftCrypto.ts-nek, ami MÁSOLATOT tart - a
+   válaszból dekódolt tömbre tehát utána senkinek nincs szüksége, és elengedve a bájtjai a memóriában
+   maradnának. A lemondott lánc késve érkező kulcsára sem: az egy véget ért munkamenethez tartozik. */
+describe("a válaszból dekódolt kulcs bájtjai felülírva", () => {
+    it("az átvétel után - a modul saját másolata ép, és dolgozik", async () => {
+        render(<Probe user={USER} />);
+        await waitFor(() => expect(hasDraftKey()).toBe(true));
+
+        const [decoded] = decodedKeysFor(wire(KEY_A));
+        expect(decoded).toHaveLength(32);
+        expect(isAllZero(decoded ?? KEY_A)).toBe(true);
+        const envelope = encryptDraft("a kulccsal titkosítva");
+        setDraftKey(KEY_A);
+        expect(decryptDraft(envelope)).toBe("a kulccsal titkosítva");
+    });
+
+    it("a lemondott lánc késve érkező kulcsáé is", async () => {
+        const resolvers: ((key: Uint8Array) => void)[] = [];
+        postSpy().mockImplementation(() => new Promise((resolve) => {
+            resolvers.push((key) => resolve(axiosResponse(wire(key))));
+        }));
+        const {rerender} = render(<Probe user={USER} />);
+        await waitFor(() => expect(resolvers).toHaveLength(1));
+        rerender(<Probe user={null} />);
+        rerender(<Probe user={OTHER_USER} />);
+        await waitFor(() => expect(resolvers).toHaveLength(2));
+
+        resolvers[1]?.(KEY_B);
+        await waitFor(() => expect(hasDraftKey()).toBe(true));
+        resolvers[0]?.(KEY_A);
+        await waitFor(() => expect(decodedKeysFor(wire(KEY_A))).toHaveLength(1));
+        // A késve érkező válasz FELDOLGOZÁSA is fusson le (l. a versenyhelyzet tesztjét fent).
+        await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+
+        expect(isAllZero(decodedKeysFor(wire(KEY_A))[0] ?? KEY_A)).toBe(true);
     });
 });
 

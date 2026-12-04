@@ -33,8 +33,8 @@
       de kárt tenne: a kijelentkezés csak 3 másodpercig várja meg a mentést
       (pendingSave.ts), az újrapróbálás (saveRetry.ts) ennél tovább tart, és a
       végén épp az a PISZKOZAT születne meg, ami a mentetlen munkát őrzi. A kulcs
-      így a LAP életéig él - ameddig az a JS-heap, amiben amúgy is ott van minden
-      szerkesztett szöveg.
+      így a függő mentések végéig él: a lap lezárása csak utánuk dobja el, és a
+      bájtjait felül is írja (`dropDraftKey`, l. contexts/auth.tsx).
 
    HA NEM SIKERÜL - AZ ÚJRAPRÓBÁLÁS NÉGY RÉTEGE. Nincs vak közvélemény-kutatás
    (időzített lekérdezgetés a szerver felé), mert az akkor is terhelne, amikor
@@ -330,11 +330,20 @@ export function useDraftKeySession(userName: string | null): void {
                    válasza pedig felülírná a friss kulcsot. */
                 if (!active) return onSettled();
                 void requestDraftKey().then((attempt) => {
-                    if (!active) return onSettled();
-                    if (attempt.retry) return onTransientFailure(attempt.error);
-                    if (attempt.key === null) markDraftKeyUnavailable();
-                    else acceptDraftKey(attempt.key);
-                    onSettled();
+                    /* A VÁLASZBÓL DEKÓDOLT KULCSOT a végén felülírjuk, bármi lett a sorsa: az
+                       átvétel másolatot tart (draftCrypto.ts `setDraftKey`), a lemondott lánc
+                       kulcsát pedig senki nem veszi át - az egy véget ért munkamenethez tartozik.
+                       Elengedve a bájtjai a memóriában maradnának (l. draftCrypto.ts
+                       `clearDraftKey`). */
+                    try {
+                        if (!active) return onSettled();
+                        if (attempt.retry) return onTransientFailure(attempt.error);
+                        if (attempt.key === null) markDraftKeyUnavailable();
+                        else acceptDraftKey(attempt.key);
+                        onSettled();
+                    } finally {
+                        if (!attempt.retry) attempt.key?.fill(0);
+                    }
                 });
             },
             (error) => {

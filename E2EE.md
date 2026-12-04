@@ -5,15 +5,16 @@ A tartalom (jegyzet, idézet, film, to-do…) úgy tárolódjon a szerveren, hog
 pozicionálásának belépője. Ez a dokumentum a
 megvalósítás terve; a fázisok külön menetekben, teszttel és mutáció-próbával mennek.
 
-> **Állapot (2026-12-03):** F1 (kriptó-mag, beiratkozás/feloldás, quotes-boríték), F2 (offline
+> **Állapot (2026-12-04):** F1 (kriptó-mag, beiratkozás/feloldás, quotes-boríték), F2 (offline
 > mentés-visszafejtő + beiratkozás-mentés), F3-0 (ritka sorszám) és F3a (backend-szinkron) KÉSZ
 > és commitolva, NEM élesítve. Folyamatban az **F3b** (kliens-szinkron + helyi tár): kész az
 > F3b-0 (böngésző-szintű, csak helyben záró tétlenség), az F3b-1 (eszköz-titok), és az F3b-2-ből
 > a helyi kulcsok (HKDF), az eszköz-titok kliense, a tiszta mag a memória-tárral, valamint a
 > titkosított IndexedDB-tár a nyitójával és a részleges betöltéssel (egy lap csak azt olvassa
-> újra, amit egy másik lap változtatott; Chromiumban, Firefoxban és WebKitben tesztelve); az
-> F3b-2-ből hátra van a kulcsbájtok felülírása, utána a szinkron-motor (F3b-3) jön (6.6). Az F4
-> előtt a to-do is E2EE-t kap (9.). Az **élesítés a
+> újra, amit egy másik lap változtatott; Chromiumban, Firefoxban és WebKitben tesztelve), és a
+> kulcsbájtok felülírása a munkamenet végén; az F3b-2-ből hátra van a folyamatváltás minden
+> kijelentkezéskor és a helyi tár törlése a teljes kilépéskor, utána a szinkron-motor (F3b-3)
+> jön (6.6). Az F4 előtt a to-do is E2EE-t kap (9.). Az **élesítés a
 > HTTPS-en múlik** (l. lent), de a HTTPS ingyenes, nem a fizetős domainen. A repó angol
 > README-je ugyanezt az állapotot mutatja: a kettő együtt mozog.
 
@@ -1238,6 +1239,27 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
       elem-szintű összevetés ára, Firefoxban a kulcsonkénti olvasásé is). Ritka eset (tömeges
       szerkesztés, import, szerver-oldali újrakezdés), és ott is csak a változott ~1000 kártya
       rajzolódik újra. Firefoxban a Pi-n már a változatlan eset egyetlen rövid olvasása is ~50 ms.
+    - **✅ A kulcsbájtok felülírása - KÉSZ (2026-12-04), NEM élesítve.** Egy elengedett bájttömb
+      tartalma a memóriában marad, amíg a helyét valami más felül nem írja, a szemétgyűjtés után is
+      (MÉRVE 2026-12-03, a Pi-n, Chromium 156-tal: a lap folyamatának memóriájában kerestük a kulcs
+      bájtsorozatát; a hivatkozás elengedése után egy példánya megmaradt, a felülírás után egy sem).
+      A kód ezért minden kulcsot felülír, amit elenged: a mesterkulcsot az eldobásakor és a
+      cseréjekor, a másik laptól fölöslegesen kapottat, és a bukott regisztráció friss kulcsát
+      (`masterKeySession.ts`); a KEK-et minden becsomagolás és kibontás után, rossz jelszónál is - a
+      jelszóból származó kulcs a modulból ki sem jut, kifelé csak a két művelet megy
+      (`e2ee/masterKey.ts`); a piszkozat-kulcs saját másolatát az eldobásakor és a cseréjekor
+      (`draftCrypto.ts`), a válaszból dekódolt példányát pedig az átadás után, vagy ha egy már véget
+      ért munkamenethez érkezik (`draftKeySession.ts`). Az eszköz-titkot a helyi tár nyitója már
+      eddig is felülírta, a kulcsok levezetése után (`sync/openLocalStore.ts`). A felülírás új hibát
+      nyithatna: aki egy kulcsra a felülírás után is hivatkozik, egy mindenki által ismert, csupa
+      nulla kulccsal dolgozna. A közös titkosító primitív ezért ilyen kulccsal se nem titkosít, se
+      nem fejt vissza (`e2ee/aead.ts`), a másik laptól kapott kulcsot pedig a lap csak 32 bájtosan
+      és nem csupa nullán veszi át. A felülírás a saját tömbjeinkre hat: nem éri el a szövegeket
+      (egy JavaScript-szöveg nem írható felül: a jelszó, a kulcsok base64 alakja, a visszafejtett
+      tartalom), sem a könyvtárak és a böngésző saját másolatait (például az Argon2 WASM-memóriáját
+      vagy a lapok közti üzenetek másolatait). A mutáció-próba 21 mutánsát a hozzá írt teszt fogta
+      meg; egyet (a dekódolási hiba elkapásának kivételét) először csak a futás végi kezeletlen hiba
+      jelezte, ezért a tesztje azóta maga figyeli az ilyen hibát.
   - **F3b-3 - a szinkron-motor.** `fetch` - az axios csak a teljes törzs után tér vissza, a
     lap-átfedéshez viszont a fejléc kell előbb; a 401-, időtúllépés- és szerződés-hiba-szabályok
     közös segédből, hogy ne csússzanak el a `handleAxios`-tól. Legfeljebb 2 úton lévő kérés,

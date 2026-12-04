@@ -107,19 +107,30 @@ const base64ToBytes = (text: string): Uint8Array =>
    kódban (az eszköz-titkot például a hívója nullázza, l. deviceSecret.ts). Ha a
    hívó a saját tömbjét nullázná, a mi kulcsunk is csupa nulla lenne: a
    piszkozatok egy mindenki által ismert kulccsal titkosítódnának, hibaüzenet
-   nélkül. */
+   nélkül. (A kulcs-munkamenet épp ezt teszi: az átadás után felülírja a
+   válaszból dekódolt tömböt, l. draftKeySession.ts.)
+
+   Ha már volt kulcsunk, annak a másolatát felülírjuk (l. `clearDraftKey`). */
 export function setDraftKey(bytes: Uint8Array): void {
     if (bytes.length !== DRAFT_KEY_BYTES) {
         throw new Error(`A piszkozat-kulcs ${bytes.length} bájt, pedig ${DRAFT_KEY_BYTES} kellene.`);
     }
+    key?.fill(0);
     key = bytes.slice();
 }
 
 /* A KULCS ELDOBÁSA - kijelentkezéskor. Nem "takarítás": amíg a kulcs a
    memóriában van, addig ezen a lapon bárki (a következő felhasználó a gép előtt,
    egy másik fül a saját kódjával nem, de a mi kódunk igen) visszafejthetné a
-   piszkozatokat. A kijelentkezés azt jelenti, hogy innentől nem. */
+   piszkozatokat. A kijelentkezés azt jelenti, hogy innentől nem.
+
+   A BÁJTOKAT FELÜLÍRJUK, nem csak elengedjük: az elengedett tömb tartalma a
+   memóriában marad, amíg a helyére valami más nem kerül (a mérés és a
+   mesterkulcs párja: masterKeySession.ts `clearMasterKey`). A felülírt kulcsot
+   senki nem látja: a változót ugyanebben a lépésben ürítjük, és a kulcsot a
+   modul nem adja ki. */
 export function clearDraftKey(): void {
+    key?.fill(0);
     key = null;
 }
 

@@ -1,6 +1,7 @@
-import {beforeEach, describe, expect, it} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "vitest";
 import {clearDraftKey, decryptDraft, encryptDraft, hasDraftKey, isEncryptedDraft,
     setDraftKey} from "./draftCrypto";
+import {isAllZero} from "./test/bytes";
 
 /* A PISZKOZAT-TITKOSÍTÁS tesztjei.
 
@@ -70,6 +71,45 @@ describe("a kulcs kezelése", () => {
         bytes.fill(0);
 
         expect(decryptDraft(envelope)).toBe("a nullázás előtt titkosítva");
+    });
+});
+
+/* A KULCS SAJÁT MÁSOLATÁNAK FELÜLÍRÁSA. Az elengedett tömb tartalma a memóriában marad, amíg a helyére
+   valami más nem kerül - ezért a modul a másolatát eldobáskor és cseréjekor felülírja (draftCrypto.ts
+   `clearDraftKey`). A másolatot a modul nem adja ki; a `setDraftKey` a hívó tömbjének `slice`-ával
+   készíti, és ott egy átengedő kém megfogja. */
+function setKeyAndCaptureCopy(bytes: Uint8Array): Uint8Array {
+    const slice = vi.spyOn(Uint8Array.prototype, "slice");
+    try {
+        setDraftKey(bytes);
+        const copy = slice.mock.results.at(-1);
+        if (copy?.type !== "return") throw new Error("A setDraftKey nem a `slice`-szal másolt.");
+        return copy.value;
+    } finally {
+        slice.mockRestore();
+    }
+}
+
+describe("a kulcs másolatának bájtjai felülírva", () => {
+    it("a kijelentkezéskor", () => {
+        const copy = setKeyAndCaptureCopy(KEY);
+        expect([...copy], "kontroll: a modul ezzel a másolattal dolgozik").toEqual([...KEY]);
+
+        clearDraftKey();
+
+        expect(isAllZero(copy)).toBe(true);
+    });
+
+    it("a kulcs cseréjekor a régié - az új kulcs ép, és dolgozik", () => {
+        const first = setKeyAndCaptureCopy(KEY);
+
+        setDraftKey(OTHER_KEY);
+        const envelope = encryptDraft("az új kulccsal");
+
+        expect(isAllZero(first)).toBe(true);
+        clearDraftKey();
+        setDraftKey(OTHER_KEY);
+        expect(decryptDraft(envelope)).toBe("az új kulccsal");
     });
 });
 
