@@ -35,7 +35,7 @@ import {openBroadcastChannel} from "./broadcastChannel";
 import {base64ToBytes, bytesToBase64} from "./e2ee/base64";
 import {decryptContent, encryptContent} from "./e2ee/content";
 import {importDerivationKey, type Derived} from "./e2ee/localKeys";
-import {deriveKek, generateMasterKey, generateSalt, unwrapMasterKey, wrapMasterKey}
+import {generateMasterKey, generateSalt, unwrapMasterKeyWithPassword, wrapMasterKeyWithPassword}
     from "./e2ee/masterKey";
 import type {KdfParams} from "./e2ee/masterKey";
 import type {Enrollment} from "./types/api";
@@ -209,8 +209,7 @@ export function stopSharingMasterKey(): void {
 export async function enroll(password: string, kdf: KdfParams = DEFAULT_KDF): Promise<Enrollment> {
     const mk = generateMasterKey();
     const salt = generateSalt();
-    const kek = await deriveKek(password, salt, kdf);
-    const wrappedMk = wrapMasterKey(kek, mk);
+    const wrappedMk = await wrapMasterKeyWithPassword(password, salt, kdf, mk);
     setMasterKey(mk);
     // A friss kulcsot a többi (esetleg zárolt) lap is átveheti - l. announceMasterKey.
     announceMasterKey();
@@ -229,12 +228,12 @@ export async function enroll(password: string, kdf: KdfParams = DEFAULT_KDF): Pr
 /* FELOLDÁS: a beírt jelszóból + a fiókkal tárolt beiratkozásból kicsomagolja az MK-t. A
    KEK-et a TÁROLT paraméterekkel (`enrollment.kdf`) és sóval számoljuk - nem a mai
    alapértékkel -, hogy a régi fiókok a saját beállításukkal oldódjanak fel. ROSSZ
-   jelszónál a `unwrapMasterKey` DOB (a GCM-címke nem stimmel): ez maga a jelszó-
-   ellenőrzés a kliensen, a hívó fordítja "hibás jelszó" üzenetté. */
+   jelszónál a kibontás DOB (a GCM-címke nem stimmel): ez maga a jelszó-ellenőrzés a
+   kliensen, a hívó fordítja "hibás jelszó" üzenetté. A KEK-et a kibontás maga írja felül,
+   a hibánál is (e2ee/masterKey.ts). */
 export async function unlock(password: string, enrollment: Enrollment): Promise<void> {
     const salt = base64ToBytes(enrollment.kdfSalt);
-    const kek = await deriveKek(password, salt, enrollment.kdf);
-    setMasterKey(unwrapMasterKey(kek, enrollment.wrappedMk));
+    setMasterKey(await unwrapMasterKeyWithPassword(password, salt, enrollment.kdf, enrollment.wrappedMk));
     // A feloldott kulcsot a többi, még zárolt lap is átveheti - l. announceMasterKey.
     announceMasterKey();
 }

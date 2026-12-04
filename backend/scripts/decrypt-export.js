@@ -121,7 +121,7 @@ async function recoverMasterKey(enrollment, password) {
     try { masterKey = openEnvelope(kek, wrapped); }
     catch { throw new Error("A mesterkulcs kicsomagolása nem sikerült - rossz jelszó, vagy sérült/rossz borsú beiratkozás?"); }
     /* Másodlagos védvonal: egy elrontott, de véletlenül átmenő boríték se adjon rossz
-       hosszú kulcsot a tartalom-visszafejtésnek (mint a frontend unwrapMasterKey). */
+       hosszú kulcsot a tartalom-visszafejtésnek (mint a frontend unwrapMasterKeyWithPassword-je). */
     if (masterKey.length !== MK_BYTES)
         throw new Error("A kicsomagolt mesterkulcs hossza hibás - rossz jelszó vagy bors?");
     return masterKey;

@@ -1,8 +1,8 @@
 /* A MENTÉS-VISSZAFEJTŐ (decrypt-export.js) HÁLÓJA - a kör-teszt, ami a „vissza lehet
    állítani"-t TÉNNYÉ teszi (E2EE.md 7.).
 
-   A teszt szíve a GOLDEN-VEKTOR: egy VALÓDI frontend e2ee-kóddal (deriveKek + wrapMasterKey
-   + encryptContent) legyártott, befagyasztott minta. Azért így, mert a szkript és a frontend
+   A teszt szíve a GOLDEN-VEKTOR: egy VALÓDI frontend e2ee-kóddal (a KEK levezetése + az MK
+   becsomagolása, ma `wrapMasterKeyWithPassword` + encryptContent) legyártott, befagyasztott minta. Azért így, mert a szkript és a frontend
    AES-GCM-/Argon2id-formátuma KÉTOLDALI KÖTÉS (CLAUDE.md 1.): ha csak a szkript titkosítana
    és a szkript fejtene, az önmagával konzisztens maradna akkor is, ha közben mindkét oldal
    elcsúszott a klienstől. A frontend-eredetű vektor ezt kizárja - a recoverMasterKey a

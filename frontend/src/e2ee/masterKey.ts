@@ -58,15 +58,12 @@ export const generateSalt = (): Uint8Array<ArrayBuffer> =>
     crypto.getRandomValues(new Uint8Array(SALT_BYTES));
 
 /* A KEK LEVEZETÉSE a jelszóból, Argon2id-vel (hash-wasm, WASM). Aszinkron - de ez itt
-   rendben van: a KDF feloldáskor/belépéskor fut EGYSZER, nem minden mentésnél (a
-   pagehide-ban futó tartalom-titkosítás a szinkron @noble AES-t használja, l. content.ts).
-   A kimenet nyers 32 bájt (`outputType: "binary"`), nem az „encoded" jelszó-hash alak -
-   nekünk kulcs kell, nem ellenőrizhető hash. */
-export async function deriveKek(
-    password: string,
-    salt: Uint8Array,
-    params: KdfParams,
-): Promise<Uint8Array> {
+   rendben van: a KDF feloldáskor/belépéskor fut EGYSZER, nem minden mentésnél (a tartalom
+   titkosítása szinkron, l. content.ts). A kimenet nyers 32 bájt (`outputType: "binary"`), nem
+   az „encoded" jelszó-hash alak - nekünk kulcs kell, nem ellenőrizhető hash.
+
+   NEM EXPORTÁLT: a KEK-et csak a lenti `withKek` adja tovább, egy művelet idejére. */
+async function deriveKek(password: string, salt: Uint8Array, params: KdfParams): Promise<Uint8Array> {
     return argon2id({
         /* A NORMALIZÁLT alakból: a szerver ugyanezt az alakot hash-eli, és a mentés-visszafejtő is
            ebből származtat (l. passwordRule.ts). Itt, a kulcsszármaztatás egyetlen helyén, hogy egy
@@ -81,20 +78,42 @@ export async function deriveKek(
     });
 }
 
-/* AZ MK BECSOMAGOLÁSA a KEK-kel. AAD NÉLKÜL: a wrapped-MK a saját user-rekordján ül,
-   nincs másik hely, amivel összekeverhetnék - a „rossz jelszó" jelzést a GCM-címke
-   adja (l. unwrap). */
-export const wrapMasterKey = (kek: Uint8Array, masterKey: Uint8Array): string =>
-    seal(kek, masterKey);
+/* A KEK CSAK EGY MŰVELET IDEJÉRE ÉL. A jelszóból származó kulcs ugyanolyan titok, mint az MK: aki
+   ismeri, a szerveren tárolt becsomagolt MK-t kibontja. Ezért a modulból ki sem adjuk - kifelé
+   csak a két művelet megy, a becsomagolás és a kibontás, ahogy a mesterkulcsból is csak műveletek
+   (masterKeySession.ts) -, a használat után pedig a bájtjait felülírjuk. Az elengedett tömb
+   ugyanis nem tűnik el: a tartalma a memóriában marad, amíg a helyét valami más felül nem írja.
 
-/* AZ MK KICSOMAGOLÁSA. Ha a KEK rossz (rossz jelszó), a GCM-címke nem stimmel, és az
-   `open` DOB - ez maga a jelszó-ellenőrzés a kliens oldalán. A hibát NEM nyeljük el; a
-   hívó (feloldás-folyamat) fordítja „hibás jelszó" üzenetté. A hossz-ellenőrzés
-   másodlagos védvonal: egy elrontott, de véletlenül átmenő boríték se adjon rossz
-   hosszú kulcsot a tartalom-titkosításnak. */
-export function unwrapMasterKey(kek: Uint8Array, wrapped: string): Uint8Array<ArrayBuffer> {
-    const masterKey = open(kek, wrapped);
-    if (masterKey.length !== KEY_BYTES)
-        throw new Error("A kicsomagolt mesterkulcs hossza hibás.");
-    return masterKey;
+   A felülírás a HIBÁNÁL is megtörténik (`finally`), és ott épp ez a gyakori eset: rossz jelszónál
+   a kibontás dob. A művelet szinkron, tehát a KEK egy `await`-en át sem él tovább nála. */
+async function withKek<T>(password: string, salt: Uint8Array, params: KdfParams,
+                          operation: (kek: Uint8Array) => T): Promise<T> {
+    const kek = await deriveKek(password, salt, params);
+    try {
+        return operation(kek);
+    } finally {
+        kek.fill(0);
+    }
 }
+
+/* AZ MK BECSOMAGOLÁSA a jelszóval - regisztrációkor. AAD NÉLKÜL: a becsomagolt MK a saját
+   user-rekordján ül, nincs másik hely, amivel összekeverhetnék - a „rossz jelszó" jelzést a
+   GCM-címke adja (l. a kibontást). */
+export const wrapMasterKeyWithPassword = (password: string, salt: Uint8Array, params: KdfParams,
+                                          masterKey: Uint8Array): Promise<string> =>
+    withKek(password, salt, params, (kek) => seal(kek, masterKey));
+
+/* AZ MK KIBONTÁSA a jelszóval - feloldáskor. Ha a jelszó rossz, a KEK is rossz, a GCM-címke nem
+   stimmel, és az `open` DOB - ez maga a jelszó-ellenőrzés a kliens oldalán. A hibát NEM nyeljük
+   el; a hívó (feloldás-folyamat) fordítja „hibás jelszó" üzenetté. A hossz-ellenőrzés
+   másodlagos védvonal: egy elrontott, de véletlenül átmenő boríték se adjon rossz hosszú kulcsot
+   a tartalom-titkosításnak. Ami ilyenkor kibomlott, azt is felülírjuk, mielőtt dobunk: a
+   becsomagolt érték a KEK birtokosától jött, tehát kulcsanyag lehet benne. */
+export const unwrapMasterKeyWithPassword = (password: string, salt: Uint8Array, params: KdfParams,
+                                            wrapped: string): Promise<Uint8Array<ArrayBuffer>> =>
+    withKek(password, salt, params, (kek) => {
+        const masterKey = open(kek, wrapped);
+        if (masterKey.length === KEY_BYTES) return masterKey;
+        masterKey.fill(0);
+        throw new Error("A kicsomagolt mesterkulcs hossza hibás.");
+    });

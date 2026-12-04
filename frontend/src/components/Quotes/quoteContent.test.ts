@@ -2,7 +2,7 @@ import {createRequire} from "node:module";
 import * as v from "valibot";
 import {afterEach, beforeEach, describe, expect, it} from "vitest";
 import {base64ToBytes, bytesToBase64} from "../../e2ee/base64";
-import {deriveKek, generateSalt, wrapMasterKey} from "../../e2ee/masterKey";
+import {generateSalt, wrapMasterKeyWithPassword} from "../../e2ee/masterKey";
 import {clearMasterKey, unlock} from "../../masterKeySession";
 import {quoteContentSchema} from "../../types/api";
 import {decryptQuote, encryptQuote} from "./quoteContent";
@@ -24,9 +24,8 @@ const TEST_KDF = {memorySize: 256, iterations: 1, parallelism: 1};
 
 async function unlockWith(masterKey: Uint8Array): Promise<void> {
     const salt = generateSalt();
-    const kek = await deriveKek("teszt", salt, TEST_KDF);
-    await unlock("teszt", {wrappedMk: wrapMasterKey(kek, masterKey), kdfSalt: bytesToBase64(salt),
-        kdf: {algorithm: "argon2id", ...TEST_KDF}});
+    const wrappedMk = await wrapMasterKeyWithPassword("teszt", salt, TEST_KDF, masterKey);
+    await unlock("teszt", {wrappedMk, kdfSalt: bytesToBase64(salt), kdf: {algorithm: "argon2id", ...TEST_KDF}});
 }
 
 beforeEach(() => unlockWith(MASTER_KEY));

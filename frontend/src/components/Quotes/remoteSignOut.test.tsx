@@ -10,7 +10,7 @@ import {ThemeProvider} from "../../contexts/theme";
 import {ENDPOINTS} from "../../endpoints";
 import {bytesToBase64} from "../../e2ee/base64";
 import {decryptContent} from "../../e2ee/content";
-import {deriveKek, generateSalt, wrapMasterKey} from "../../e2ee/masterKey";
+import {generateSalt, wrapMasterKeyWithPassword} from "../../e2ee/masterKey";
 import {clearMasterKey, hasMasterKey, unlock} from "../../masterKeySession";
 import {hasDraftKey, isEncryptedDraft} from "../../draftCrypto";
 import {acceptDraftKey, dropDraftKey} from "../../draftKeySession";
@@ -85,9 +85,8 @@ const ROUTE_PROPS = {
 
 async function unlockWith(masterKey: Uint8Array): Promise<void> {
     const salt = generateSalt();
-    const kek = await deriveKek("teszt", salt, TEST_KDF);
-    await unlock("teszt", {wrappedMk: wrapMasterKey(kek, masterKey), kdfSalt: bytesToBase64(salt),
-        kdf: {algorithm: "argon2id", ...TEST_KDF}});
+    const wrappedMk = await wrapMasterKeyWithPassword("teszt", salt, TEST_KDF, masterKey);
+    await unlock("teszt", {wrappedMk, kdfSalt: bytesToBase64(salt), kdf: {algorithm: "argon2id", ...TEST_KDF}});
 }
 
 /* A SZERVER, amikor a munkamenetet egy másik lap már visszavonta: a betöltés még a régi tokennel
