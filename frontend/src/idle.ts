@@ -38,7 +38,7 @@
 export const ACTIVITY_EVENTS = ["mousemove", "mousedown", "keydown", "scroll", "touchstart", "wheel"] as const;
 
 /* Ennyi BÖNGÉSZŐ-szintű tétlenség (egyik lapon sincs bemenet) után jelentkeztet ki az
-   auth - csak HELYBEN, a szerver hívása nélkül (contexts/auth.tsx, signOutAfterIdle). */
+   auth - csak HELYBEN, a szerver hívása nélkül (contexts/auth.tsx, signOutLocally). */
 export const IDLE_LOGOUT_MS = 15 * 60 * 1000;
 
 // Ennyi tétlenség után ment magától a szerkesztő - szándékosan hamarabb.

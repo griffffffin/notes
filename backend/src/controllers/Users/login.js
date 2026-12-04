@@ -18,7 +18,7 @@ const BAD_LOGIN = "Hibás felhasználónév vagy jelszó.";
 
    Nem hanyagság: a 401-nek a rendszerben MÁSIK jelentése van. A kliens
    handleAxios-a minden 401-es válaszra kiléptet (frontend/src/contexts/auth.tsx:
-   `responseStatus(error) === 401 → removeCookie`), mert a 401 nála azt jelenti,
+   `responseStatus(error) === 401 → signOutLocally`), mert a 401 nála azt jelenti,
    hogy a MEGLÉVŐ token járt le. Ha a belépés kudarca is 401 volna, a rossz
    jelszó átfutna a globális kiléptető ágon - ma ártalmatlanul (a belépő oldalon
    nincs süti), de a két jelentés összemosódna, és a következő módosítás már

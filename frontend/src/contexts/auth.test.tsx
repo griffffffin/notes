@@ -60,12 +60,19 @@ vi.mock(import("../sessionBroadcast"), () => ({
     subscribeRemoteLogout: remoteLogout.subscribeRemoteLogout,
 }));
 
-/* A mesterkulcs-session valódi marad, EGY kivétellel: a `clearMasterKey` kém, hogy a
-   "másik lap kilépett" ág eldobja-e a kulcsot (biztonsági kötelesség) ellenőrizhető legyen. */
-const clearMasterKey = vi.hoisted(() => vi.fn());
+/* A mesterkulcs-session valódi marad, KÉT kivétellel, mindkettő kém: a `clearMasterKey`, hogy
+   ellenőrizhető legyen, eldobja-e a kijelentkezés a kulcsot, és MIKOR (biztonsági kötelesség); és
+   a `stopSharingMasterKey`, hogy a lezárás az ELSŐ lépésében kilép-e a lapok közti
+   kulcs-megosztásból. (A valódi kilépés ráadásul a lap életére szól: a fájl többi tesztjére is
+   átragadna.) */
+const {clearMasterKey, stopSharingMasterKey} = vi.hoisted(() => ({
+    clearMasterKey: vi.fn(),
+    stopSharingMasterKey: vi.fn(),
+}));
 vi.mock(import("../masterKeySession"), async (importOriginal) => ({
     ...(await importOriginal()),
     clearMasterKey,
+    stopSharingMasterKey,
 }));
 
 /* A BÖNGÉSZŐ-SZINTŰ AKTIVITÁS valódi marad - a lapok közti csatornája is (a „másik lapot"
@@ -170,6 +177,7 @@ beforeEach(() => {
     remoteLogout.broadcastLogout.mockClear();
     remoteLogout.reset();
     clearMasterKey.mockClear();
+    stopSharingMasterKey.mockClear();
     vi.mocked(noteActivity).mockClear();
     vi.mocked(restartActivityClock).mockClear();
     /* AZ ALAPÁLLAPOT: KIJELENTKEZETT, DE MÁR TUDOTT. A provider minden induláskor
@@ -607,7 +615,7 @@ describe("Tétlenségi kijelentkezés", () => {
 
    A JAVÍTÁS KÉT FÉLE, és mindkettőnek külön teszt jár: a tétlenség a BÖNGÉSZŐÉ (a lapok
    megosztják az aktivitást, browserActivity.ts), és a tétlenségi kijelentkezés csak HELYI
-   (nem hív /logout-ot - contexts/auth.tsx, signOutAfterIdle).
+   (nem hív /logout-ot - contexts/auth.tsx, signOutLocally).
 
    A PÓTLÉK ITT ÁLLAPOTOT TART, nem csak válaszol: a hiba épp abból állt, hogy a token
    érvényessége és a lap tétlenség-órája elvált egymástól. Ezt csak olyan szerver mutatja
@@ -1135,6 +1143,27 @@ describe("Kijelentkezés: visszavonás a szerveren, majd teljes újratöltés", 
         await waitFor(() => expect(screen.getByTestId("belepett")).toHaveTextContent("false"));
     });
 
+    it("a visszavonás bukása után a kijelentkezés ÚJRAPRÓBÁLHATÓ - a lezárás nem ragad be", async () => {
+        /* Egy lapon egyszerre egy lezárás futhat (contexts/auth.tsx, `closing`). A bukás után a
+           munkamenet a szerveren élhet, és a felület az „Újra" gombot kínálja: ha a lezárás
+           lezárva maradna, a gomb semmit nem csinálna, és a felhasználó nem tudna kilépni. */
+        let attempts = 0;
+        postSpy().mockImplementation((url) => {
+            if (!isEndpoint(url, ENDPOINTS.logout)) return Promise.resolve(axiosResponse(SESSION));
+            attempts += 1;
+            return attempts === 1
+                ? Promise.reject(new Error("a hálózat nem elérhető"))
+                : Promise.resolve(axiosResponse("ok"));
+        });
+        await loginThenLogout();
+        await waitFor(() => expect(screen.getByTestId("kilepes-bukott")).toHaveTextContent("true"));
+
+        await userEvent.click(screen.getByRole("button", {name: "kilépés"}));
+
+        await waitFor(() => { expect(logoutCalls(), "az újrapróbálás el sem indult").toHaveLength(2); });
+        await waitFor(() => { expect(vi.mocked(reloadToRoot)).toHaveBeenCalledTimes(1); });
+    });
+
     it("a /logout 401-je SIKER: nem jelez hibát, hanem újratölt", async () => {
         /* EZ A HIBAÁG MÁSIK FELE, és pont a fordítottja az előző tesztnek. A
            /logout az `auth` MÖGÖTT van (backend/src/routes.js): 401-et akkor ad,
@@ -1163,8 +1192,8 @@ describe("Kijelentkezés: visszavonás a szerveren, majd teljes újratöltés", 
 
 /* LAPOK KÖZTI KIJELENTKEZÉS. A kilépés a fiók MINDEN munkamenetét visszavonja a szerveren
    (account-szintű tokenVersion), tehát a nyitva maradt lapok is halottak - csak a következő
-   kérésükig nem tudják. A kilépő lap ezért szól nekik (broadcastLogout), a fogadó lap pedig
-   kilép ÉS eldobja a mesterkulcsot. */
+   kérésükig nem tudják. A kilépő lap ezért szól nekik (broadcastLogout); hogy a fogadó lap mit
+   tesz, azt a következő blokk vizsgálja. */
 describe("Lapok közti kijelentkezés", () => {
     const logoutCalls = () => postSpy().mock.calls.filter(
         ([url]) => typeof url === "string" && url.endsWith(ENDPOINTS.logout));
@@ -1197,17 +1226,144 @@ describe("Lapok közti kijelentkezés", () => {
         await waitFor(() => expect(screen.getByTestId("kilepes-bukott")).toHaveTextContent("true"));
         expect(remoteLogout.broadcastLogout).not.toHaveBeenCalled();
     });
+});
 
-    it("egy másik lap kilépése itt is kiléptet ÉS eldobja a mesterkulcsot", async () => {
+/* AZ AUTOMATIKUS KIJELENTKEZÉS UGYANAZ A HELYI LEZÁRÁS, mint a tétlenségi (2026-12-04).
+
+   A HIBA, amit ez a blokk a javítás előtti kódon reprodukált (az első három teszt BUKOTT
+   rajta): ha a munkamenet MÁSHOL ért véget - egy másik lap kilépett, vagy a szerver 401-et adott
+   -, a lap nem várta meg a függő mentést. A másik lap jelzésére a mesterkulcs AZONNAL ment, így a
+   nyitott idézet-szerkesztő leváláskori mentése már a titkosításnál elhasalt, és piszkozat sem
+   született; a 401-re pedig csak a felület váltott át. A piszkozat-kulcs egyik úton sem ment el,
+   és újratöltés sem volt: a kulcsok és a dekódolt tartalom a lapon maradtak.
+
+   A javítás: mindkét kiváltó a közös helyi lezáráson megy át (contexts/auth.tsx, signOutLocally).
+   A sorrendet mérjük, nem csak azt, hogy „lefutott": a mentés alatt a kulcsoknak még meg kell
+   lenniük, utána már nem szabad. A kulcs-megosztásból viszont a lap AZONNAL kilép. */
+describe("Automatikus kijelentkezés: a másik lap jelzése és a 401 - előbb a mentés, aztán a kulcsok", () => {
+    const logoutCalls = () => postSpy().mock.calls.filter(([url]) => isEndpoint(url, ENDPOINTS.logout));
+    const cleanups: (() => void)[] = [];
+    afterEach(() => { cleanups.splice(0).forEach((unregister) => { unregister(); }); });
+
+    beforeEach(() => {
+        vi.mocked(reloadToRoot).mockReset();
+        postSpy().mockImplementation((url) => Promise.resolve(
+            isEndpoint(url, ENDPOINTS.draftKey) ? axiosResponse(DRAFT_KEY) : axiosResponse(SESSION)));
+    });
+
+    /* Egy nyitott szerkesztő függő mentése, ahogy a szerkesztők viselkednek (Quotes/save.tsx
+       `saveOnLeaveRef`): az ELSŐ hívás elindítja a mentést, ami a teszt `release`-éig fut; minden
+       további hívás azonnal teljesül, mert a távozást már elintézte. Egy második lezárás tehát
+       semmire nem várna. */
+    function pendingEditorSave() {
+        let calls = 0;
+        let release = () => {};
+        cleanups.push(registerPendingSave(() => {
+            calls += 1;
+            if (calls > 1) return Promise.resolve();
+            return new Promise<void>((resolve) => { release = resolve; });
+        }));
+        return {calls: () => calls, release: () => { release(); }};
+    }
+
+    async function signIn() {
         renderAuth();
         await userEvent.click(screen.getByRole("button", {name: "belépés"}));
-        await waitFor(() => expect(screen.getByTestId("belepett")).toHaveTextContent("true"));
-        clearMasterKey.mockClear();
+        await waitFor(() => expect(hasDraftKey()).toBe(true));
+    }
+
+    const answerTodosWith401 = () => postSpy().mockImplementation((url) => isEndpoint(url, ENDPOINTS.todos)
+        ? Promise.reject(unauthorized())
+        : Promise.resolve(axiosResponse(SESSION)));
+
+    // Egy makrotaszk: addigra minden függő promise-lánc (egy második lezárás is) lefut.
+    const settle = () => act(() => new Promise<void>((resolve) => { setTimeout(resolve, 0); }));
+
+    /* A MENTÉS ALATT: a lap már nem ad kulcsot, de mindkét kulcs megvan, és újratöltés sincs. A
+       MENTÉS UTÁN: mindkét kulcs elment, a lap újratölt - a szerver hívása nélkül. */
+    async function expectKeysOutlastTheSave(save: ReturnType<typeof pendingEditorSave>) {
+        await waitFor(() => expect(save.calls(), "a lezárás nem várta meg a függő mentést").toBe(1));
+        expect(stopSharingMasterKey, "a lezárás első lépése: a kulcsot már nem adja tovább").toHaveBeenCalledTimes(1);
+        expect(hasDraftKey(), "a futó mentés alól tűnt el a piszkozat-kulcs").toBe(true);
+        expect(clearMasterKey, "a futó mentés alól tűnt el a mesterkulcs").not.toHaveBeenCalled();
+        expect(vi.mocked(reloadToRoot), "az újratöltés eldobta volna a futó mentést").not.toHaveBeenCalled();
+
+        await act(async () => { save.release(); });
+        await waitFor(() => expect(vi.mocked(reloadToRoot)).toHaveBeenCalledTimes(1));
+
+        expect(hasDraftKey(), "a piszkozat-kulcs a lezárás után is a lapon maradt").toBe(false);
+        expect(clearMasterKey).toHaveBeenCalledTimes(1);
+        expect(screen.getByTestId("belepett")).toHaveTextContent("false");
+        expect(logoutCalls(), "a munkamenet már véget ért: nincs mit visszavonni").toHaveLength(0);
+    }
+
+    it("egy MÁSIK LAP kilépése: előbb a függő mentés, aztán a két kulcs, végül az újratöltés", async () => {
+        const save = pendingEditorSave();
+        await signIn();
 
         act(() => { remoteLogout.fire(); });
 
-        await waitFor(() => expect(screen.getByTestId("belepett")).toHaveTextContent("false"));
-        expect(clearMasterKey, "a másik lap kilépésekor a memóriabeli kulcs sem maradhat")
-            .toHaveBeenCalledTimes(1);
+        await expectKeysOutlastTheSave(save);
+        expect(remoteLogout.broadcastLogout, "a jelzés onnan jött: nincs kinek visszaszólni").not.toHaveBeenCalled();
+    });
+
+    it("a SZERVER 401-e: ugyanaz a helyi lezárás", async () => {
+        const save = pendingEditorSave();
+        await signIn();
+        answerTodosWith401();
+
+        await userEvent.click(screen.getByRole("button", {name: "kérés"}));
+
+        await expectKeysOutlastTheSave(save);
+    });
+
+    it("egy lapon EGY lezárás: a további 401-ek és jelzések nem dobják el a kulcsokat a futó mentés alól", async () => {
+        /* Egy halott munkamenetben ez a gyakori eset: a mentés, a párhuzamos lekérések és a másik
+           lap jelzése mind ugyanazt mondja. Egy második lezárás semmire nem várna (a mentés
+           másodszor azonnal teljesül), és a futó mentés alól dobná el a kulcsokat. */
+        const save = pendingEditorSave();
+        await signIn();
+        answerTodosWith401();
+        await userEvent.click(screen.getByRole("button", {name: "kérés"}));
+        await waitFor(() => expect(save.calls()).toBe(1));
+
+        await userEvent.click(screen.getByRole("button", {name: "kérés"}));
+        act(() => { remoteLogout.fire(); });
+        await settle();
+
+        expect(clearMasterKey, "egy második lezárás a futó mentés alól dobta el a mesterkulcsot").not.toHaveBeenCalled();
+        expect(hasDraftKey(), "egy második lezárás a futó mentés alól dobta el a piszkozat-kulcsot").toBe(true);
+        expect(vi.mocked(reloadToRoot), "egy második lezárás a futó mentés alatt újratöltött").not.toHaveBeenCalled();
+
+        await act(async () => { save.release(); });
+        await waitFor(() => expect(vi.mocked(reloadToRoot)).toHaveBeenCalledTimes(1));
+        expect(clearMasterKey).toHaveBeenCalledTimes(1);
+    });
+
+    it("egy KIJELENTKEZETT lapon a másik lap jelzése és egy 401 semmit nem tesz - a lap utána belép, és le is tud zárni", async () => {
+        /* A belépő képernyőn nincs mit lezárni. Ha a lezárás itt is lefutna, a lap újratöltene (a
+           félig beírt jelszó elveszne), kilépne a kulcs-megosztásból, és élesítené az egy-lezárás
+           őrt: egy későbbi belépés után a lap már nem tudna lezárni. */
+        postSpy().mockImplementation((url) => {
+            if (isEndpoint(url, ENDPOINTS.me) || isEndpoint(url, ENDPOINTS.todos)) return Promise.reject(unauthorized());
+            return Promise.resolve(isEndpoint(url, ENDPOINTS.draftKey) ? axiosResponse(DRAFT_KEY) : axiosResponse(SESSION));
+        });
+        renderAuth();
+        await waitFor(() => expect(screen.getByTestId("tudjuk")).toHaveTextContent("true"));
+        expect(screen.getByTestId("belepett")).toHaveTextContent("false");
+
+        act(() => { remoteLogout.fire(); });
+        await userEvent.click(screen.getByRole("button", {name: "kérés"}));
+        await settle();
+
+        expect(vi.mocked(reloadToRoot), "a belépő képernyő újratöltött").not.toHaveBeenCalled();
+        expect(stopSharingMasterKey, "a kijelentkezett lap kilépett a kulcs-megosztásból").not.toHaveBeenCalled();
+
+        // A lap ezután belép, és egy másik lap kilépésére rendben lezár: az őr nem ragadt be.
+        const save = pendingEditorSave();
+        await userEvent.click(screen.getByRole("button", {name: "belépés"}));
+        await waitFor(() => expect(hasDraftKey()).toBe(true));
+        act(() => { remoteLogout.fire(); });
+        await expectKeysOutlastTheSave(save);
     });
 });

@@ -4,16 +4,19 @@
    tokenVersion növelésével, backend controllers/Users/logout.js), tehát a többi lap
    munkamenete is halott - csak épp a KÖVETKEZŐ szerverkérésükig nem tudnak róla (akkor
    kapnak 401-et). Addig a már dekódolt tartalom kint marad a képernyőjükön. Ez a csatorna
-   ezt a rést zárja: a kilépő lap szól a többinek, azok pedig azonnal eldobják a munkamenetet
-   ÉS a mesterkulcsot.
+   ezt az időablakot zárja: a kilépő lap szól a többinek, azok pedig - ha van élő munkamenetük -
+   HELYBEN kijelentkeznek (contexts/auth.tsx, signOutLocally). A függő mentéseik után (egy
+   nyitott szerkesztő mentése 401-et kap, a munkát a piszkozat őrzi meg) mindkét kulcsot
+   eldobják, és újratöltenek.
 
-   MIÉRT SZINKRON KIJELENTKEZÉS, ÉS NEM PUSZTA "ZÁROLÁS". Ha csak a kulcsot dobnánk el (a
+   MIÉRT TELJES KIJELENTKEZÉS, ÉS NEM PUSZTA "ZÁROLÁS". Ha csak a kulcsot dobnánk el (a
    munkamenetet meghagyva), az itt kétszeresen is rossz volna: (1) a szerver-munkamenet már
    halott, tehát a lock-képernyőn hiába írná be valaki a jelszót - a feloldás sikerülne
    kliens-oldalról, de az első szerverkérés 401-gyel kidobná; (2) két, MÉG feloldott lap a
    zárolás után újra átadhatná egymásnak a kulcsot (masterKeySession peer-kérés/válasz), és
-   a zárolás versenyhelyzetben visszafordulna. A teljes, szinkron kijelentkezés mindkettőt
-   kizárja: a kijelentkezett lap se munkamenetet nem mutat, se kulcsot nem kér és nem ad.
+   a zárolás versenyhelyzetben visszafordulna. A teljes kijelentkezés mindkettőt kizárja: a
+   kijelentkező lap az ELSŐ lépésében kilép a kulcs-megosztásból (se nem kér, se nem ad
+   kulcsot - masterKeySession.ts `stopSharingMasterKey`), a végén pedig munkamenetet sem mutat.
 
    AZONOS ORIGIN, MEMÓRIÁBAN. Mint a masterKeySession csatornája: a böngésző azonos-origin
    lapjai közti jelzés; más gépre/eszközre NEM megy - azt a szerveroldali visszavonás fedi
@@ -46,7 +49,7 @@ export function broadcastLogout(): void {
 }
 
 /* Feliratkozás a MÁSIK lapon történt kijelentkezésre; a visszaadott függvény leiratkozik. A
-   hívó (contexts/auth.tsx) ilyenkor dobja el a munkamenetet és a mesterkulcsot. */
+   hívó (contexts/auth.tsx) ilyenkor helyben kijelentkezik (signOutLocally). */
 export function subscribeRemoteLogout(listener: () => void): () => void {
     listeners.add(listener);
     return () => { listeners.delete(listener); };

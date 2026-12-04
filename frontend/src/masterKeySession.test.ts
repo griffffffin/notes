@@ -36,7 +36,8 @@ describe("a nyers kulcs nem hagyja el a modult", () => {
            await-en át tartja, a zárolás után is dolgozna vele (l. a modul fejkommentjét). */
         expect(Object.keys(await import("./masterKeySession")).sort()).toEqual([
             "clearMasterKey", "decryptWithMasterKey", "deriveFromMasterKey", "encryptWithMasterKey", "enroll",
-            "hasMasterKey", "requestMasterKeyFromPeers", "unlock", "useMasterKeyStatus", "usePeerUnlockAttempt",
+            "hasMasterKey", "requestMasterKeyFromPeers", "stopSharingMasterKey", "unlock", "useMasterKeyStatus",
+            "usePeerUnlockAttempt",
         ]);
     });
 });

@@ -14,7 +14,7 @@ import {responseStatus} from "../httpError";
 import {BACKEND_URL} from "../backendUrl";
 import {logRequestError} from "../log";
 import {dropDraftKey, useDraftKeySession} from "../draftKeySession";
-import {clearMasterKey} from "../masterKeySession";
+import {clearMasterKey, stopSharingMasterKey} from "../masterKeySession";
 import {broadcastLogout, subscribeRemoteLogout} from "../sessionBroadcast";
 import {parseResponse, reportContractFault} from "../contractFault";
 import {flushPendingSaves} from "../pendingSave";
@@ -47,7 +47,7 @@ import {withSession} from "../sessionRequest";
    semmit (browserActivity.ts). A token megújítása is bemenethez kötött (lent), tehát
    mire a böngésző negyed órája tétlen, a közös sütiben ülő token is lejárt -
    legfeljebb egy kérés-késésnyi ideig él még. Ezért a tétlenségi kijelentkezés
-   csak HELYBEN zárja le a munkamenetet (signOutAfterIdle), a szervert nem hívja:
+   csak HELYBEN zárja le a munkamenetet (signOutLocally), a szervert nem hívja:
    más lap vagy eszköz munkamenetéhez így nem nyúlhat. */
 
 /* A megújítást AKTIVITÁS váltja ki, nem az óra - így a lejárat mindig a legutóbbi
@@ -86,6 +86,23 @@ export function AuthProvider({children}: {children: ReactNode}) {
        state-ként minden egérmozdulat újrarajzolná az appot. (A tétlenség órája nem
        itt él, hanem böngésző-szinten: browserActivity.ts.) */
     const lastRefresh = useRef(Date.now());
+    /* EGY LAPON EGY LEZÁRÁS. A lezárást több esemény is kiválthatja, akár egyszerre: egy halott
+       munkamenetben a függő mentés, a párhuzamos lekérések és a másik lap jelzése mind 401-et kap vagy
+       kilépést jelez. Egy második lezárás nem várna semmit (a szerkesztő a mentését másodszor nem
+       indítja el), tehát AZONNAL eldobná a kulcsokat és újratöltene - a még futó mentés alól, a
+       piszkozat megszületése előtt. Ezért amíg egy lezárás tart, a többi kiváltó nem indít újat. Csak
+       a kézi kijelentkezés BUKÁSA nyitja újra (l. `logout`): ott a munkamenet a szerveren élhet, és a
+       felhasználó újrapróbálhatja. Ref, nem state: két, ugyanabban a pillanatban érkező kiváltónak is
+       látnia kell, a state pedig csak a következő renderben frissülne. */
+    const closing = useRef(false);
+    /* VAN-E MIT HELYBEN LEZÁRNI: csak egy élő munkamenetet (bejelentkezett vagy zárolt lap). A
+       belépő képernyőn, vagy amíg a /me válasza úton van, a másik lap jelzése és egy 401 semmit nem
+       tesz. Különben a belépő képernyő újratöltene (a félig beírt jelszó elveszne), a lap kilépne a
+       kulcs-megosztásból, és élesítené a lezárás-őrt: egy későbbi belépés után már nem tudna
+       lezárni. Ref, mert a kiváltók a renderen kívül érkeznek: a stabil `signOutLocally` a friss
+       állapotot innen látja. */
+    const hasSession = useRef(false);
+    useEffect(() => { hasSession.current = Boolean(session); }, [session]);
 
     /* KI VAN BEJELENTKEZVE - a lapbetöltés első kérdése.
 
@@ -150,15 +167,21 @@ export function AuthProvider({children}: {children: ReactNode}) {
     const revokeSessions = useCallback(() =>
         axios.post<unknown>(BACKEND_URL + ENDPOINTS.logout, {}, withSession), []);
 
-    /* A MUNKAMENET HELYI LEZÁRÁSA - a kézi és a tétlenségi kijelentkezés KÖZÖS
-       része. A kettő csak abban különbözik, mi jön a mentések lefutása UTÁN
-       (`finish`): a kézi a szerveren is visszavon (logout), a tétlenségi nem
-       (signOutAfterIdle).
+    /* A MUNKAMENET HELYI LEZÁRÁSA - minden kijelentkezés KÖZÖS része: a kézié
+       (logout) és a helyié (signOutLocally: tétlenség, másik lap, 401). Csak abban
+       különböznek, mi jön a mentések lefutása UTÁN (`finish`): a kézi a szerveren is
+       visszavon, a helyi nem.
 
        MEGVÁRJA a szerkesztő függő mentését - ugyanaz a szabály, ami a navigációra
        már érvényes. A `void` KIMONDVA: a szerződés szerint ez a függvény semmit nem
        ad vissza, de belül aszinkron munka folyik. */
     const endSession = useCallback((finish: () => void) => {
+        if (closing.current) return;
+        closing.current = true;
+        /* A KULCS-MEGOSZTÁSBÓL AZONNAL kilépünk: a mesterkulcs a mentések végéig még itt
+           marad, de ebben a résben egy másik lapnak már nem adhatjuk tovább, és mástól sem
+           fogadunk el kulcsot (masterKeySession.ts). */
+        stopSharingMasterKey();
         setLogoutFailed(false);
         setIsLoggingOut(true);
         const showSpinner = setTimeout(() => setShowsLogoutSpinner(true), 300);
@@ -190,11 +213,11 @@ export function AuthProvider({children}: {children: ReactNode}) {
 
                Ez CSAK a felület állapota. A kézi úton a munkamenetet a szerver vonja
                vissza, a láncok tényleges végén - a köztes időben a még futó mentés a
-               sütivel ugyanúgy célba ér, épp ezért nem itt szakítjuk el. (A tétlenségi
-               úton a token lejárata zárja le; ott egy még futó mentés 401-et kaphat, és
-               a munkát a piszkozat őrzi meg.) Ha a visszavonás elbukik, arról a
-               `logoutFailed` szól: a felület kijelentkezett, de a munkamenet a
-               szerveren ÉLHET, és ezt ki kell mondani. */
+               sütivel ugyanúgy célba ér, épp ezért nem itt szakítjuk el. (A helyi úton
+               a munkamenet már véget ért, vagy a token lejárata zárja le; ott egy még
+               futó mentés 401-et kap, és a munkát a piszkozat őrzi meg.) Ha a
+               visszavonás elbukik, arról a `logoutFailed` szól: a felület
+               kijelentkezett, de a munkamenet a szerveren ÉLHET, és ezt ki kell mondani. */
             setSession(null);
         });
     }, []);
@@ -253,30 +276,47 @@ export function AuthProvider({children}: {children: ReactNode}) {
                    állítjuk, hogy kiléptünk - kimondjuk (logoutFailed), és
                    újrapróbálhatóvá tesszük. */
                 logRequestError(error);
+                /* A LEZÁRÁS ÚJRA INDÍTHATÓ: a munkamenet a szerveren élhet, és a felület
+                   újrapróbálást kínál (components/app.tsx). A kulcsok ettől nem jönnek
+                   vissza - a mentések után már eldobtuk őket -, és a lap a kulcs-
+                   megosztásba sem tér vissza. */
+                closing.current = false;
                 setLogoutFailed(true);
             });
     }), [endSession, revokeSessions]);
 
-    /* A TÉTLENSÉGI KIJELENTKEZÉS - csak HELYBEN. A böngésző negyed órája tétlen (EGYIK
-       lapon sincs bemenet, browserActivity.ts), tehát a token is lejárt, vagy egy kérés-
-       késésnyi időn belül lejár: a szerver a munkamenetet magától zárja le. A /logout-ot
-       NEM hívjuk - az a fiók MINDEN munkamenetét visszavonná, a telefonét is (mérve:
-       auth.test.tsx, „Tétlenség több lappal"); azt csak a felhasználó kérheti, a gombbal.
+    /* A HELYI KIJELENTKEZÉS - a szerver hívása nélkül. Akkor fut, amikor a munkamenet nem
+       a gombra ér véget, hanem MAGÁTÓL vagy MÁSHOL:
+         - TÉTLENSÉG (lent, az óra): a böngésző negyed órája tétlen (EGYIK lapon sincs
+           bemenet, browserActivity.ts), tehát a token is lejárt, vagy egy kérés-késésnyi
+           időn belül lejár;
+         - EGY MÁSIK LAP KILÉPETT (sessionBroadcast.ts): ott a fiók minden munkamenetét
+           visszavonták;
+         - A SZERVER 401-ET ADOTT egy kérésre (handleAxios): a munkamenet lejárt, vagy máshol
+           (egy másik eszközön) visszavonták.
+       Csak élő munkamenetnél fut (`hasSession`, fent): egy kijelentkezett lapon nincs mit lezárni.
+       A /logout-ot egyik sem hívja. A másik kettőnél nincs mit visszavonni; a tétlenségnél
+       pedig az a fiók MINDEN munkamenetét visszavonná, a telefonét is (mérve: auth.test.tsx,
+       „Tétlenség több lappal") - azt csak a felhasználó kérheti, a gombbal.
 
-       A TÖBBI LAPNAK SEM SZÓLUNK: mindegyik ugyanabból a közös órából maga dönt, és a SAJÁT
-       függő mentéseit maga várja meg. Egy „kiléptem" jelzés ezt megkerülné (a fogadó ág nem
-       vár mentést), és egy olyan lapot is kiléptetne, amelynek friss aktivitás-jelzése épp
-       úton van.
+       A LEZÁRÁS UGYANAZ, mint a kézinél (endSession): előbb a függő mentések, aztán a két
+       kulcs, végül az újratöltés. Egy halott munkamenetben a mentés 401-et kap, de a munka nem
+       vész el: a tartalmat MÉG a mesterkulcs titkosítja, a bukás után pedig a piszkozat a
+       piszkozat-kulccsal megszületik. Ha a kulcsok előbb mennének el, a mentés már a
+       titkosításnál elhasalna, piszkozat nélkül.
 
        A felület a BELÉPŐ képernyőre kerül, nem a lock-képernyőre: a lejárt tokennel a
        feloldás utáni első kérés 401-et kapna, és a jelszót kétszer kérnénk; a be nem
        iratkozott fióknak pedig lock-képernyője sincs. Az újratöltés ugyanazért kell, mint a
        kézi kijelentkezésnél (reload.ts): a dokumentummal együtt a memóriában maradt
        tartalom is elmegy. */
-    const signOutAfterIdle = useCallback(() => endSession(() => {
-        setSession(null);
-        reloadToRoot();
-    }), [endSession]);
+    const signOutLocally = useCallback(() => {
+        if (!hasSession.current) return;
+        endSession(() => {
+            setSession(null);
+            reloadToRoot();
+        });
+    }, [endSession]);
 
     /* AZ EGYETLEN SZERVERHÍVÓ. A hitelesítés a sütiből megy (withSession), tehát
        tokent sem átadni, sem zárványolni nem kell - a korábbi `authToken`
@@ -303,7 +343,11 @@ export function AuthProvider({children}: {children: ReactNode}) {
                időtúllépés, VAGY a fenti `then`-ben dobott kivétel. A 401
                felismerése az ALAKRA néz, nem arra, ki dobta (httpError.ts). */
             .catch((error: unknown) => {
-                if (responseStatus(error) === 401) setSession(null);
+                /* A 401 A MUNKAMENET VÉGE (lejárt, vagy máshol visszavonták): helyi
+                   kijelentkezés, a függő mentések után (signOutLocally). A többi lapnak
+                   nem szólunk: ugyanazt a sütit küldik, tehát a következő kérésükre ők is
+                   401-et kapnak. */
+                if (responseStatus(error) === 401) signOutLocally();
                 /* A SZERZŐDÉS-HIBA KÖZPONTI KEZELÉSE: ez az egyetlen hely, ahol
                    egyszer kell kimondani, hogy a séma által elutasított választ a
                    felhasználónak ÉS a szerver naplójának is jelenteni kell
@@ -312,23 +356,20 @@ export function AuthProvider({children}: {children: ReactNode}) {
                 reportContractFault(error);
                 catchError(error);
             });
-    }, []);
+    }, [signOutLocally]);
 
     /* A PISZKOZAT-TITKOSÍTÁS KULCSA a munkamenethez tartozik, ezért itt, a
        munkamenet gazdájánál kérjük le - a mikorját és a miértjeit a hook mondja
        ki (draftKeySession.ts). */
     useDraftKeySession(session?.name ?? null);
 
-    /* EGY MÁSIK LAP KILÉPETT → itt is kilépünk. A kilépő lap a sessionBroadcast csatornán
-       szól; ilyenkor eldobjuk a munkamenetet (a belépő képernyőre esünk) és a mesterkulcsot
-       (nehogy a memóriában maradt kulccsal még dekódolható legyen a tartalom). Nem töltünk
-       újra: a `setSession(null)` a belépő nézetre vált, a szerver-munkamenet pedig már
-       halott (a kilépő lap visszavonta), tehát nincs mit menteni. A `setSession` és a
-       `clearMasterKey` is stabil, ezért a feliratkozás egyszer, üres függőséggel fut. */
-    useEffect(() => subscribeRemoteLogout(() => {
-        setSession(null);
-        clearMasterKey();
-    }), []);
+    /* EGY MÁSIK LAP KILÉPETT → itt is kilépünk, HELYBEN (signOutLocally). A kilépő lap a
+       munkamenetet már visszavonta, és a sessionBroadcast csatornán szólt. A mesterkulcs NEM
+       megy el azonnal: egy nyitott szerkesztő előbb még titkosítva elmenti a munkáját - a
+       mentés 401-et kap, és a piszkozat őrzi meg -, és csak utána. Más lapnak közben már
+       nem adjuk tovább (a lezárás első lépése). A `signOutLocally` stabil, ezért a
+       feliratkozás egyszer fut. */
+    useEffect(() => subscribeRemoteLogout(signOutLocally), [signOutLocally]);
 
     /* A BEJELENTKEZETTSÉG TÉNYE. A tétlenség-figyelés ettől függ, nem a `session`
        objektumtól: az minden megújításkor (5 percenként) új, és vele a tétlenség órája
@@ -366,16 +407,20 @@ export function AuthProvider({children}: {children: ReactNode}) {
 
         ACTIVITY_EVENTS.forEach((name) => window.addEventListener(name, markActivity, {passive: true}));
         /* A HATÁRT a böngésző UTOLSÓ aktivitásától mérjük, bármelyik lapon történt is:
-           amíg egy másik lapon dolgoznak, ez a lap sem tétlen. */
+           amíg egy másik lapon dolgoznak, ez a lap sem tétlen.
+
+           A TÖBBI LAPNAK NEM SZÓLUNK: mindegyik ugyanabból a közös órából maga dönt, legfeljebb
+           egy ellenőrzésnyi (IDLE_CHECK_MS) eltéréssel. Egy „kiléptem" jelzés egy olyan lapot
+           is kiléptetne, amelynek friss aktivitás-jelzése épp úton van. */
         const idleCheck = setInterval(() => {
-            if (Date.now() - lastBrowserActivity() >= IDLE_LOGOUT_MS) signOutAfterIdle();
+            if (Date.now() - lastBrowserActivity() >= IDLE_LOGOUT_MS) signOutLocally();
         }, IDLE_CHECK_MS);
 
         return () => {
             ACTIVITY_EVENTS.forEach((name) => window.removeEventListener(name, markActivity));
             clearInterval(idleCheck);
         };
-    }, [isLoggedIn, signOutAfterIdle]);
+    }, [isLoggedIn, signOutLocally]);
 
     /* A típus KIMONDVA (`: Auth`), nem csak következtetve: így ha a context
        szerződése bővül vagy változik, a hiba ITT jelentkezik - nem valamelyik

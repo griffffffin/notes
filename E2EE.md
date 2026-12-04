@@ -996,17 +996,21 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
     szám kell, és legfeljebb „most" számít (egy `NaN` különben végleg kikapcsolná a zárolást).
     A munkamenet indulása csak helyben indítja az órát - egy betöltés nem bizonyít jelenlétet,
     és a saját, tétlenség utáni újratöltésünk különben a többi lap óráját is visszaállítaná.
-    (2) A `contexts/auth.tsx` tétlenségi ága (`signOutAfterIdle`) a kézi kijelentkezés közös
-    részéből épül: mentések → piszkozat-kulcs + MK → helyi munkamenet-vég → újratöltés,
-    `/logout` és „kiléptem"-jelzés NÉLKÜL (minden lap a közös órából maga dönt, és a saját
-    mentéseit maga várja meg). A felület a BELÉPŐ képernyőre kerül (a user döntése): a token
-    addigra lejárt - megújítás csak bemenetre jön -, a lock-képernyő tehát kétszer kérne
-    jelszót, a be nem iratkozott fióknak pedig nincs is ilyen. A kézi kijelentkezés marad
-    globális. A csatorna-nyitás (feature-detektálás + `unref`) harmadszor másolódott volna →
+    (2) A `contexts/auth.tsx` tétlenségi ága (akkor `signOutAfterIdle`, ma `signOutLocally`) a
+    kézi kijelentkezés közös részéből épül: mentések → piszkozat-kulcs + MK → helyi
+    munkamenet-vég → újratöltés, `/logout` és „kiléptem"-jelzés NÉLKÜL (minden lap a közös
+    órából maga dönt, és a saját mentéseit maga várja meg). A felület a BELÉPŐ képernyőre kerül
+    (a user döntése): a token addigra lejárt - megújítás csak bemenetre jön -, a lock-képernyő
+    tehát kétszer kérne jelszót, a be nem iratkozott fióknak pedig nincs is ilyen. A kézi
+    kijelentkezés marad globális. A csatorna-nyitás (feature-detektálás + `unref`) harmadszor
+    másolódott volna →
     `broadcastChannel.ts`. Mutáció-próba: 20 mutáns, 19 a saját tesztjén bukott, egy ekvivalens
     (a `typeof` az időponton - futáskor a `Number.isFinite` is kiszűri a nem-számot); a
     frontend-kapusor zöld (569 teszt). A háttérbe tett / lefagyasztott lap zárolása külön lépés
-    (F4-előfeltétel, 11.).
+    (F4-előfeltétel, 11.). 2026-12-04 óta egy másik lap „kiléptem"-jelzése és a szerver 401-e
+    is a (2) pont helyi lezárásán megy át. Addig az előbbi a függő mentés ELŐTT dobta el az
+    MK-t, így egy nyitott szerkesztő mentetlen szövege piszkozat nélkül elveszett; az utóbbi
+    csak a felületet váltotta át, a kulcsok a lapon maradtak.
   - **✅ F3b-1 - eszköz-titok (backend, 6.5 O6) - KÉSZ (2026-10-22), NEM élesítve.**
     `POST /devices/secret {deviceId}` (`backend/src/deviceSecrets.js`), az auth mögött; a válasz
     a puszta titok (32 véletlen bájt base64-ben), új és meglévő titokra egyaránt 200. A titkok a

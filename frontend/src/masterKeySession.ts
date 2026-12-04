@@ -138,6 +138,10 @@ type ChannelMessage = {type: "request"} | {type: "provide"; mk: string};
    lap a lock-képernyőre esik vissza, nem hibázik (l. broadcastChannel.ts). */
 const channel = openBroadcastChannel("e2ee-master-key");
 
+/* RÉSZT VESZ-E A LAP A MEGOSZTÁSBAN. A kijelentkezés kezdetén kilép (`stopSharingMasterKey`), és
+   oda a lap életében nem tér vissza: az újratöltés után a modul friss állapottal indul. */
+let sharing = true;
+
 /* AZ ÜZENET KÍVÜLRŐL JÖN (másik lap), ezért `unknown` - még ha a mi kódunk küldi is, egy
    XSS a mi originünkön hamis alakot posztolhatna. Valódi futásidejű ellenőrzés szűkíti,
    mielőtt hozzányúlnánk (l. CLAUDE.md, "ami kívülről jön, az unknown"; httpError.ts minta). */
@@ -159,12 +163,14 @@ function adoptMasterKey(bytes: Uint8Array<ArrayBuffer>): void {
 
 // A saját (feloldott) kulcs felajánlása a többi lapnak - feloldáskor és kérésre.
 function announceMasterKey(): void {
-    if (channel && masterKey !== null)
+    if (channel && sharing && masterKey !== null)
         channel.postMessage({type: "provide", mk: bytesToBase64(masterKey)});
 }
 
 if (channel) {
     channel.onmessage = (event: MessageEvent<unknown>): void => {
+        // A megosztásból kilépett lap senkinek nem ad, és senkitől nem fogad el kulcsot.
+        if (!sharing) return;
         const message = parseChannelMessage(event.data);
         if (!message) return;
         // Egy zárolt lap kérdez: ha nálunk fel van oldva, átadjuk. Zárolva HALLGATUNK -
@@ -180,7 +186,17 @@ if (channel) {
    nézetre - jelszó nélkül. Ha senki nem válaszol, a hívó (usePeerUnlockAttempt) idővel
    feladja, és jöhet a lock-képernyő. */
 export function requestMasterKeyFromPeers(): void {
-    if (channel) channel.postMessage({type: "request"});
+    if (channel && sharing) channel.postMessage({type: "request"});
+}
+
+/* KILÉPÉS A MEGOSZTÁSBÓL - a kijelentkezés ELSŐ lépése (contexts/auth.tsx). A kulcs ilyenkor még
+   a lapon marad: a függő mentések vele titkosítanak, és csak utánuk megy el (`clearMasterKey`).
+   Ebben a résben viszont a lap már nem adhatja tovább - különben egy kijelentkező lap egy másiknak
+   épp akkor adná át a kulcsot, amikor mindkettőnek el kellene dobnia, és a zárolás
+   versenyhelyzetben visszafordulna (l. sessionBroadcast.ts). Kulcsot nem is kér, és nem is fogad el:
+   a kijelentkező lapnak nem kell, és az újratöltésig vele maradna. */
+export function stopSharingMasterKey(): void {
+    sharing = false;
 }
 
 /* REGISZTRÁCIÓ: friss MK + friss salt, a jelszóból KEK, az MK becsomagolása. A friss
