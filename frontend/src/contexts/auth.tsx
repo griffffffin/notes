@@ -309,8 +309,8 @@ export function AuthProvider({children}: {children: ReactNode}) {
            időn belül lejár;
          - EGY MÁSIK LAP SZÓLT (sessionBroadcast.ts): kilépett (a fiók minden munkamenetét
            visszavonta), vagy egy kérésére 401-et kapott;
-         - A SZERVER 401-ET ADOTT egy kérésünkre (handleAxios → endRejectedSession): a
-           munkamenet lejárt, vagy máshol (egy másik eszközön) visszavonták.
+         - A SZERVER 401-ET ADOTT egy kérésünkre, a háttérbeli megújításra is (handleAxios →
+           endRejectedSession): a munkamenet lejárt, vagy máshol (egy másik eszközön) visszavonták.
        Csak élő munkamenetnél fut (`hasSession`, fent): egy kijelentkezett lapon nincs mit lezárni.
        A /logout-ot egyik sem hívja. A másik kettőnél nincs mit visszavonni; a tétlenségnél
        pedig az a fiók MINDEN munkamenetét visszavonná, a telefonét is (mérve: auth.test.tsx,
@@ -428,21 +428,24 @@ export function AuthProvider({children}: {children: ReactNode}) {
             noteActivity();
             if (Date.now() - lastRefresh.current < REFRESH_EVERY_MS) return;
             lastRefresh.current = Date.now();
-            /* A MEGÚJÍTÁS a sütit írja felül a szerveren, tehát itt nincs mit
-               eltenni - a válasz sémáját mégis ellenőrizzük: ha a szerződés
-               elcsúszik, arról tudni akarunk, és ez a hívás nem a handleAxios-on
-               megy (nem akarunk tőle 401-kiléptetést a háttérben). */
-            axios.post<unknown>(BACKEND_URL + ENDPOINTS.refresh, {}, withSession)
-                .then((response) =>
-                    setSession(parseResponse(sessionSchema, response.data, ENDPOINTS.refresh)))
-                /* A FELHASZNÁLÓ felé néma bukás szándékos: ez háttérmunka. Ha a
-                   munkamenet időközben lejárt, a következő valódi kérés 401-et
-                   kap, és az jelentkeztet ki. A SZERZŐDÉS-hiba viszont a MI
-                   hibánk, tartós, és éles buildben is tudni akarunk róla. */
-                .catch((error: unknown) => {
-                    reportContractFault(error);
-                    logRequestError(error);
-                });
+            /* A MEGÚJÍTÁS a sütit írja felül a szerveren, tehát itt nincs mit eltenni - a válasz
+               sémáját mégis ellenőrizzük: ha a szerződés elcsúszik, arról tudni akarunk (a
+               handleAxios jelenti, éles buildben is).
+
+               A 401-E A MUNKAMENET VÉGE, mint bármely kérésé, ezért megy ez is a handleAxios-on:
+               helyi lezárás a függő mentések után, és jelzés a többi lapnak (endRejectedSession).
+               A háttérben érkező 401 sem visz el munkát: a lezárás megvárja a mentéseket, és ami
+               nem ér célba, azt a piszkozat őrzi (endSession). Ha viszont néma volna, egy halott
+               munkamenetű lap a kulcsaival együtt nyitva maradna, amíg egy valódi kérése 401-et
+               nem kap. A megújítás aktivitás mellett ötpercenként fut, így a halott munkamenet
+               legkésőbb ennyi idő alatt kiderül.
+
+               MINDEN MÁS bukás a felhasználó felé néma (hálózat, időtúllépés, 503): ez háttérmunka,
+               és öt perc múlva a következő aktivitás újra megpróbálja. */
+            handleAxios(ENDPOINTS.refresh, {},
+                (response) =>
+                    setSession(parseResponse(sessionSchema, response.data, ENDPOINTS.refresh)),
+                logRequestError);
         };
 
         ACTIVITY_EVENTS.forEach((name) => window.addEventListener(name, markActivity, {passive: true}));
@@ -460,7 +463,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
             ACTIVITY_EVENTS.forEach((name) => window.removeEventListener(name, markActivity));
             clearInterval(idleCheck);
         };
-    }, [isLoggedIn, signOutLocally]);
+    }, [isLoggedIn, signOutLocally, handleAxios]);
 
     /* A típus KIMONDVA (`: Auth`), nem csak következtetve: így ha a context
        szerződése bővül vagy változik, a hiba ITT jelentkezik - nem valamelyik

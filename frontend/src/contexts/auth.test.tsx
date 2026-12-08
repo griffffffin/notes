@@ -584,9 +584,9 @@ describe("Tétlenségi kijelentkezés", () => {
            látná a jelentést. Egy teszt, egy megújítás, két következmény.
 
            Miért fontos a jelentés épp itt: a megújítás a HÁTTÉRBEN fut, a
-           felhasználó tudta nélkül - ez a legkönnyebben elnémuló út. Ráadásul nem
-           a handleAxios-on megy (nem akarunk tőle 401-kiléptetést), tehát a
-           jelentést kézzel kötöttük be; ha valaki kiveszi, ez a teszt bukik. */
+           felhasználó tudta nélkül - ez a legkönnyebben elnémuló út. A jelentést a
+           handleAxios hibaága adja; ha a megújítás egyszer kikerülne alóla, ez a
+           teszt bukik. */
         await signIn();
         postSpy().mockResolvedValue(axiosResponse({user: "burkolt"}));
 
@@ -1480,6 +1480,58 @@ describe("Automatikus kijelentkezés: a másik lap jelzése és a 401 - előbb a
             expect(stopSharingMasterKey).not.toHaveBeenCalled();
             expect(vi.mocked(reloadToRoot)).not.toHaveBeenCalled();
             expect(remoteLogout.broadcastRejection, "a régi munkamenet végéről szólt a többi lapnak").not.toHaveBeenCalled();
+        });
+    });
+
+    /* A HÁTTÉRBELI MEGÚJÍTÁS 401-E is a munkamenet vége (a user döntése, 2026-12-08): ugyanaz a
+       lezárás és ugyanaz a jelzés, mint bármely kérés 401-énél. Néma 401-gyel egy halott
+       munkamenetű lap a kulcsaival együtt nyitva maradt, amíg egy valódi kérése 401-et nem kapott.
+
+       A megújítás aktivitásra indul, legfeljebb ötpercenként (contexts/auth.tsx): az öt percet nem
+       várjuk ki, csak a `Date`-et állítjuk előre. Minden más időzítő valódi marad, így a belépés és
+       a lezárás ugyanúgy fut, mint a blokk többi tesztjében. */
+    describe("a háttérbeli megújítás 401-e", () => {
+        beforeEach(() => { vi.useFakeTimers({toFake: ["Date"]}); });
+        afterEach(() => { vi.useRealTimers(); });
+
+        const refreshCalls = () => postSpy().mock.calls.filter(([url]) => isEndpoint(url, ENDPOINTS.refresh));
+        const answerRefreshWith = (failure: unknown) => postSpy().mockImplementation((url) =>
+            isEndpoint(url, ENDPOINTS.refresh) ? Promise.reject(failure) : Promise.resolve(axiosResponse(SESSION)));
+
+        // Öt perccel a belépés után egy egérmozdulat: ez indítja a megújítást. Az indulás idejét adja.
+        async function refreshOnActivity(): Promise<number> {
+            vi.setSystemTime(Date.now() + 5 * 60 * 1000);
+            const startedAt = Date.now();
+            await act(async () => { window.dispatchEvent(new MouseEvent("mousemove")); });
+            expect(refreshCalls(), "a megújítás el sem indult - a teszt vak volna").toHaveLength(1);
+            return startedAt;
+        }
+
+        it("ugyanaz a helyi lezárás, és a többi lapnak is szól, a megújítás indulásának idejével", async () => {
+            const save = pendingEditorSave();
+            await signIn();
+            answerRefreshWith(unauthorized());
+
+            const refreshedAt = await refreshOnActivity();
+
+            await expectKeysOutlastTheSave(save);
+            expect(remoteLogout.broadcastRejection).toHaveBeenCalledTimes(1);
+            expect(remoteLogout.broadcastRejection).toHaveBeenCalledWith(refreshedAt);
+            expect(remoteLogout.broadcastLogout, "a 401 nem vont vissza semmit").not.toHaveBeenCalled();
+        });
+
+        it("más bukás NEM zár le (kontroll): egy 503 csak annyit mond, hogy most nem tudjuk", async () => {
+            const save = pendingEditorSave();
+            await signIn();
+            answerRefreshWith({response: {status: 503}});
+
+            await refreshOnActivity();
+            await settle();
+
+            expect(save.calls(), "egy ideiglenes szerverhiba lezárást indított").toBe(0);
+            expect(stopSharingMasterKey).not.toHaveBeenCalled();
+            expect(screen.getByTestId("belepett")).toHaveTextContent("true");
+            expect(remoteLogout.broadcastRejection).not.toHaveBeenCalled();
         });
     });
 });
