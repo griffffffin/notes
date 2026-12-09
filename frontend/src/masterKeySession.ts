@@ -23,6 +23,8 @@
        kijelentkezés nem tud: a kulcs eldobása után is a memóriában maradna;
      - aki a kulcsot egy `await`-en át tartja, a zárolás UTÁN is dolgozna vele. A levezetés
        ezért ellenőrzi, hogy a kulcs közben nem tűnt-e el (l. `deriveFromMasterKey`).
+   A többi lap sem kivétel: a kulcs a lapok közti csatornára csak titkosítva kerül (lent, és
+   e2ee/keyHandover.ts).
    Az exportlistát teszt rögzíti (masterKeySession.test.ts): új export csak kimondva kerülhet ki.
 
    AZ ARGON2 ASZINKRON - ÉS ITT EZ RENDBEN VAN. A KDF (e2ee/masterKey.ts) egyszer fut,
@@ -34,6 +36,8 @@ import {useEffect, useState, useSyncExternalStore} from "react";
 import {openBroadcastChannel} from "./broadcastChannel";
 import {base64ToBytes, bytesToBase64} from "./e2ee/base64";
 import {decryptContent, encryptContent} from "./e2ee/content";
+import {createKeyRequest, IV_BYTES, openSealedKey, PUBLIC_KEY_BYTES, SEALED_KEY_BYTES, sealKeyFor,
+    type KeyRequest, type SealedKey} from "./e2ee/keyHandover";
 import {importDerivationKey, type Derived} from "./e2ee/localKeys";
 import {generateMasterKey, generateSalt, isUsableMasterKey, unwrapMasterKeyWithPassword,
     wrapMasterKeyWithPassword} from "./e2ee/masterKey";
@@ -57,9 +61,16 @@ const DEFAULT_KDF: KdfParams = {memorySize: 65536, iterations: 3, parallelism: 1
    típus"). Az `<ArrayBuffer>` azért kell, mert a WebCrypto csak saját ArrayBuffer-es
    bájttömböt fogad el (l. e2ee/base64.ts); a kulcs minden forrása ilyet ad. */
 let masterKey: Uint8Array<ArrayBuffer> | null = null;
+/* A KULCS KÖTÉSE: melyik beiratkozás kulcsa ez (`bindingOf`). A kulccsal EGYÜTT áll be és együtt tűnik
+   el: a lapok közti átadás ezzel köti a kulcsot a fiókjához (lent, „A KÖTÉS"). */
+let keyBinding: string | null = null;
 /* A KULCS NEMZEDÉKE: minden beállítás és eldobás lépteti. Egy aszinkron levezetés ebből látja,
    hogy a kulcs, amivel elindult, a végén is ugyanaz-e (l. `deriveFromMasterKey`). */
 let generation = 0;
+/* A ZÁROLT LAP FÜGGŐ KÉRÉSE a többi laphoz: az egyszer használatos kulcspár és a kötés, amivel kért
+   (lent, `askPeersForKey`). Csak zárolt lapon létezik; a kulcs beállítása és a kilépés eldobja. */
+type PendingRequest = {readonly binding: string; readonly request: KeyRequest};
+let pendingRequest: PendingRequest | null = null;
 const listeners = new Set<() => void>();
 const emit = (): void => { listeners.forEach((listener) => listener()); };
 const subscribe = (listener: () => void): (() => void) => {
@@ -67,11 +78,14 @@ const subscribe = (listener: () => void): (() => void) => {
     return () => { listeners.delete(listener); };
 };
 
-/* A KULCS BEÁLLÍTÁSA. Ha már volt kulcs (egy kijelentkezett lap átvett egyet egy másik laptól, majd
-   valaki belép rajta), a régit felülírjuk: l. `clearMasterKey`. */
-function setMasterKey(bytes: Uint8Array<ArrayBuffer>): void {
+/* A KULCS BEÁLLÍTÁSA, a kötésével együtt. Ha már volt kulcs, a régit felülírjuk, mielőtt elengednénk
+   (l. `clearMasterKey`): élesben a belépés és a regisztráció kulcs nélküli lapon fut, de a beállítás erre
+   nem épít. A függő kérés ezzel okafogyott: a lapnak már van kulcsa. */
+function setMasterKey(bytes: Uint8Array<ArrayBuffer>, binding: string): void {
     masterKey?.fill(0);
     masterKey = bytes;
+    keyBinding = binding;
+    pendingRequest = null;
     generation++;
     emit();
 }
@@ -119,9 +133,18 @@ export async function deriveFromMasterKey<T>(derive: (ikm: CryptoKey) => Promise
 export function clearMasterKey(): void {
     masterKey?.fill(0);
     masterKey = null;
+    keyBinding = null;
     generation++;
     emit();
 }
+
+/* A KÖTÉS egy beiratkozáshoz: a becsomagolt mesterkulcs szövege. Beiratkozásonként más (friss kulcs,
+   friss só és IV), nem titok (a szerver a /me-ben is adja), és minden lap betűre ugyanazt látja: a
+   szerver azt adja vissza, amit a regisztráló lap küldött (a bors csak a tárolás idejére kerül rá,
+   backend e2ee/enrollment.js). Ha a beiratkozás valaha megváltozna (új jelszóval ugyanahhoz a kulcshoz),
+   a már feloldott lapok kötését is át kellene vinni, különben az új beiratkozást látó lapok tőlük nem
+   kapnának kulcsot. */
+const bindingOf = (enrollment: Enrollment): string => enrollment.wrappedMk;
 
 /* ─── LAPOK KÖZTI KULCS-MEGOSZTÁS (BroadcastChannel) ────────────────────────────────
    Cél: egy ÚJ lap (vagy egy frissítés) NE kérjen újra jelszót, ha egy MÁSIK lapon már
@@ -137,12 +160,31 @@ export function clearMasterKey(): void {
    eltűnik, és a legközelebbi megnyitás megint jelszót kér - ez a szándékos határ (a user
    döntése, 2026-09-18).
 
+   A KULCS CSAK TITKOSÍTVA MEGY A CSATORNÁRA (e2ee/keyHandover.ts). A csatorna üzenete a böngésző
+   hosszú életű fő folyamatán megy át, ahol a lap nem tudja felülírni (MÉRVE, l. ott). Ezért a zárolt
+   lap egyszer használatos nyilvános kulccsal KÉR (`request`), a feloldott lap erre a kulcsra
+   titkosítva ADJA ÁT (`provide`), a kibontáshoz kellő titok pedig a kérő lapot el sem hagyja.
+   Feloldáskor a lap csak annyit JELEZ, hogy van kulcsa (`available`): a zárolt lapok erre újra
+   kérnek. Kéretlenül senki nem kap kulcsot.
+
+   A KÖTÉS. A kérő a SAJÁT munkamenetének beiratkozásával kér, az átadó a SAJÁT kulcsáéval titkosít
+   (`bindingOf`); ha a kettő eltér, a kérő nem tudja kibontani. Az átadó kötése a KULCSÉ, nem a
+   munkamenet pillanatnyi állapotáé: ha a kettő valaha elválna (egy lap kulcsa X fióké, a munkamenete
+   már Y-é), X kulcsát akkor sem adhatja át Y kérőjének.
+
+   KI VESZ RÉSZT. Kulcsot csak ZÁROLT munkamenetű lap kér, és csak az vesz át, amelyik kért: a
+   kijelentkezett lapnak (nincs beiratkozása) nincs mit kérnie, tehát semmit nem is vesz át. A
+   kijelentkező lap kilép a megosztásból (`stopSharingMasterKey`).
+
    FENYEGETÉSMODELL. A csatorna azonos originre korlátozott (a böngésző kényszeríti ki).
    XSS esetén egy támadó a mi originünkön elkérhetné a kulcsot egy feloldott laptól - de az
    XSS a saját lapja memóriájában amúgy is elérné az MK-t, tehát ez nem ad érdemi új
    felületet (ugyanaz az elv, amiért az XSS az E2EE-t általában is megtöri; E2EE.md 1.). */
 
-type ChannelMessage = {type: "request"} | {type: "provide"; mk: string};
+type ChannelMessage =
+    | {type: "available"}
+    | {type: "request"; publicKey: Uint8Array<ArrayBuffer>}
+    | {type: "provide"; to: Uint8Array<ArrayBuffer>; answer: SealedKey};
 
 /* Ahol a BroadcastChannel nem elérhető (régi böngésző), a megosztás egyszerűen kimarad - a
    lap a lock-képernyőre esik vissza, nem hibázik (l. broadcastChannel.ts). */
@@ -152,48 +194,84 @@ const channel = openBroadcastChannel("e2ee-master-key");
    oda a lap életében nem tér vissza: az újratöltés után a modul friss állapottal indul. */
 let sharing = true;
 
+/* BÁJTTÖMB, PONTOSAN A VÁRT HOSSZAL - realm-függetlenül. A tesztkörnyezetben a csatorna másolata egy
+   másik globális `Uint8Array`-ből születik, és ott az `instanceof` hamis volna (a böngészőben egy realm
+   van); a típuscímke viszont mindkét oldalon ugyanaz, és a csatorna másolata (structured clone) csak
+   valódi bájttömböt ad vissza bájttömbként. Saját másolatot adunk tovább, így a típusa is biztosan a
+   miénk. A tartalma nem titok: nyilvános kulcs, IV vagy titkos szöveg. */
+function bytesOfLength(value: unknown, length: number): Uint8Array<ArrayBuffer> | null {
+    if (!ArrayBuffer.isView(value) || Object.prototype.toString.call(value) !== "[object Uint8Array]"
+        || value.byteLength !== length) return null;
+    return new Uint8Array(value.buffer, value.byteOffset, value.byteLength).slice();
+}
+
 /* AZ ÜZENET KÍVÜLRŐL JÖN (másik lap), ezért `unknown` - még ha a mi kódunk küldi is, egy
    XSS a mi originünkön hamis alakot posztolhatna. Valódi futásidejű ellenőrzés szűkíti,
-   mielőtt hozzányúlnánk (l. CLAUDE.md, "ami kívülről jön, az unknown"; httpError.ts minta). */
+   mielőtt hozzányúlnánk (l. CLAUDE.md, "ami kívülről jön, az unknown"; httpError.ts minta).
+   Minden bájt-mező hossza pontosan kötött: a nyilvános kulcsé, az IV-é és a titkosított kulcsé is. */
 function parseChannelMessage(data: unknown): ChannelMessage | null {
     if (typeof data !== "object" || data === null || !("type" in data)) return null;
-    if (data.type === "request") return {type: "request"};
-    if (data.type === "provide" && "mk" in data && typeof data.mk === "string")
-        return {type: "provide", mk: data.mk};
-    return null;
-}
-
-/* A FELAJÁNLOTT KULCS DEKÓDOLÁSA. Csak használható kulcs jut tovább: pontosan 32 bájt, és nem
-   csupa nulla (e2ee/masterKey.ts `isUsableMasterKey`). A rossz kulcsot - a dekódolhatatlan
-   szöveget is - csendben elengedjük, ahogy a csatorna minden rossz alakú üzenetét: a lap zárolva
-   marad, és a jelszót kéri. (A dekódoló a hibás base64-re DOB; elkapás nélkül ez a
-   csatorna-kezelőből kezeletlen hibaként szállna el.) Amit dekódoltunk, de nem veszünk át, azt
-   felülírjuk. */
-function decodeOfferedKey(text: string): Uint8Array<ArrayBuffer> | null {
-    let bytes: Uint8Array<ArrayBuffer>;
-    try {
-        bytes = base64ToBytes(text);
-    } catch {
-        return null;
+    if (data.type === "available") return {type: "available"};
+    if (data.type === "request" && "publicKey" in data) {
+        const publicKey = bytesOfLength(data.publicKey, PUBLIC_KEY_BYTES);
+        return publicKey === null ? null : {type: "request", publicKey};
     }
-    if (isUsableMasterKey(bytes)) return bytes;
-    bytes.fill(0);
+    if (data.type === "provide" && "to" in data && "from" in data && "iv" in data && "sealed" in data) {
+        const to = bytesOfLength(data.to, PUBLIC_KEY_BYTES);
+        const from = bytesOfLength(data.from, PUBLIC_KEY_BYTES);
+        const iv = bytesOfLength(data.iv, IV_BYTES);
+        const sealed = bytesOfLength(data.sealed, SEALED_KEY_BYTES);
+        if (to === null || from === null || iv === null || sealed === null) return null;
+        return {type: "provide", to, answer: {from, iv, sealed}};
+    }
     return null;
 }
 
-/* A KULCS ÁTVÉTELE egy másik laptól. CSAK ha most zárolva vagyunk: egy már feloldott lap
-   saját kulcsát nem írjuk felül (az a mérvadó, és felül sem KELL írni - minden lap
-   ugyanazé a felhasználóé, hisz egy munkamenet-süti van). A kapott másolat ilyenkor
-   fölösleges: felülírjuk. */
-function adoptMasterKey(bytes: Uint8Array<ArrayBuffer>): void {
-    if (masterKey === null) return setMasterKey(bytes);
+const sameBytes = (left: Uint8Array, right: Uint8Array): boolean =>
+    left.length === right.length && left.every((byte, index) => byte === right[index]);
+
+/* EGY ZÁROLT LAP KÉRÉSÉNEK MEGVÁLASZOLÁSA - feloldott lapként. Kulcs nélkül HALLGATUNK: egy „nincs
+   kulcsom" válasz csak zajt adna, és felfedné a lap állapotát. A kulcsot a titkosítás pillanatában
+   olvassuk ki (`sealKeyFor` `keyNow`-ja), és csak akkor, ha a lap még mindig ugyanazzal a kulccsal vesz
+   részt a megosztásban, mint amikor a kérés megjött: ha közben kilépett, a kulcsot már senkinek nem
+   adhatja, ha pedig a kulcsa kicserélődött, a régi kötéssel egy másik fiók kulcsát adná át. Küldés előtt
+   ugyanezt még egyszer megnézzük, mert a titkosítás is aszinkron. */
+async function answerRequest(requester: Uint8Array<ArrayBuffer>): Promise<void> {
+    const binding = keyBinding;
+    if (channel === null || binding === null) return;
+    const started = generation;
+    const unchanged = (): boolean => sharing && generation === started;
+    const answer = await sealKeyFor(requester, binding, () => (unchanged() ? masterKey : null));
+    if (answer === null || !unchanged()) return;
+    channel.postMessage({type: "provide", to: requester, from: answer.from, iv: answer.iv, sealed: answer.sealed});
+}
+
+/* A FÜGGŐ KÉRÉS ÚJRAKÜLDÉSE, amikor egy lap jelzi, hogy feloldott - ugyanazzal a nyilvános kulccsal: a
+   zárolás alatt egyetlen kulcspárunk van. */
+function repeatPendingRequest(): void {
+    if (channel !== null && pendingRequest !== null)
+        channel.postMessage({type: "request", publicKey: pendingRequest.request.publicKey});
+}
+
+/* AZ ÁTADOTT KULCS ÁTVÉTELE - zárolt lapként, a saját függő kérésünkre. Ami nem a mi nyilvános
+   kulcsunknak szól, azt ki sem nyitjuk. A kibontás aszinkron, ezért utána újra megnézzük, hogy a kérés
+   még mindig a függő kérésünk-e: közben kaphattunk kulcsot más úton (a jelszóval, vagy egy másik lap
+   válaszából), kiléphettünk, vagy már egy másik beiratkozás kulcsát kérjük - ezek mind eldobják vagy
+   lecserélik a függő kérést. A kulcsnak használhatónak is kell lennie (pontosan 32 bájt, nem csupa
+   nulla). Amit kibontottunk, de nem veszünk át, azt felülírjuk. */
+async function adoptSealedKey(to: Uint8Array<ArrayBuffer>, answer: SealedKey): Promise<void> {
+    const waiting = pendingRequest;
+    if (waiting === null || !sameBytes(to, waiting.request.publicKey)) return;
+    const bytes = await openSealedKey(waiting.request, answer, waiting.binding);
+    if (bytes === null) return;
+    if (pendingRequest === waiting && isUsableMasterKey(bytes)) return setMasterKey(bytes, waiting.binding);
     bytes.fill(0);
 }
 
-// A saját (feloldott) kulcs felajánlása a többi lapnak - feloldáskor és kérésre.
-function announceMasterKey(): void {
-    if (channel && sharing && masterKey !== null)
-        channel.postMessage({type: "provide", mk: bytesToBase64(masterKey)});
+/* A FELOLDÁS JELZÉSE a többi lapnak - regisztrációkor és feloldáskor. A kulcsot NEM küldjük: a zárolt
+   lapok erre a saját függő kérésükkel kérnek, és arra titkosítva válaszolunk. */
+function announceAvailability(): void {
+    if (channel && sharing) channel.postMessage({type: "available"});
 }
 
 if (channel) {
@@ -201,32 +279,47 @@ if (channel) {
         // A megosztásból kilépett lap senkinek nem ad, és senkitől nem fogad el kulcsot.
         if (!sharing) return;
         const message = parseChannelMessage(event.data);
-        if (!message) return;
-        // Egy zárolt lap kérdez: ha nálunk fel van oldva, átadjuk. Zárolva HALLGATUNK -
-        // egy "nincs kulcsom" válasz csak zajt adna, és felfedné a lap zárolt állapotát.
-        if (message.type === "request") return announceMasterKey();
-        // Egy feloldott lap átadta a kulcsot - ha zárolva vagyunk, és a kulcs használható, átvesszük.
-        const offered = decodeOfferedKey(message.mk);
-        if (offered !== null) adoptMasterKey(offered);
+        if (message === null) return;
+        if (message.type === "request") void answerRequest(message.publicKey);
+        else if (message.type === "available") repeatPendingRequest();
+        else void adoptSealedKey(message.to, message.answer);
     };
 }
 
-/* A ZÁROLT LAP KÉRÉSE a többi laphoz. A választ (provide) az onmessage kezeli: ha megjön,
-   beállítja a kulcsot és értesíti a felíratkozókat, mire a felület átvált a feloldott
-   nézetre - jelszó nélkül. Ha senki nem válaszol, a hívó (usePeerUnlockAttempt) idővel
-   feladja, és jöhet a lock-képernyő. */
-export function requestMasterKeyFromPeers(): void {
-    if (channel && sharing) channel.postMessage({type: "request"});
+/* A ZÁROLT LAP KÉRÉSE a többi laphoz, a saját munkamenetének kötésével. A választ (provide) az
+   onmessage kezeli: ha megjön és kibontható, beállítja a kulcsot és értesíti a felíratkozókat, mire a
+   felület átvált a feloldott nézetre - jelszó nélkül.
+
+   AZ EGYSZER HASZNÁLATOS KULCSPÁR a zárolás alatt megmarad (függő kérés): egy később feloldó lap
+   jelzésére ugyanezzel kérünk újra. Új kulcspár csak akkor kell, ha a kötés változik (egy másik
+   beiratkozás kulcsát kérjük); a régi kérést ilyenkor azonnal eldobjuk, hogy a rá érkező válaszból már
+   ne vegyünk át kulcsot. A kulcspár készítése aszinkron: ha közben kulcsot kaptunk, kiléptünk, vagy egy
+   újabb kérés indult, ez a kérés elmarad. */
+let requestRound = 0;
+
+async function askPeersForKey(binding: string): Promise<void> {
+    if (channel === null || !sharing || masterKey !== null) return;
+    let current = pendingRequest;
+    if (current === null || current.binding !== binding) {
+        pendingRequest = null;
+        const round = ++requestRound;
+        const request = await createKeyRequest();
+        if (round !== requestRound || !sharing || masterKey !== null) return;
+        current = {binding, request};
+        pendingRequest = current;
+    }
+    channel.postMessage({type: "request", publicKey: current.request.publicKey});
 }
 
 /* KILÉPÉS A MEGOSZTÁSBÓL - a kijelentkezés ELSŐ lépése (contexts/auth.tsx). A kulcs ilyenkor még
    a lapon marad: a függő mentések vele titkosítanak, és csak utánuk megy el (`clearMasterKey`).
    Ebben a résben viszont a lap már nem adhatja tovább - különben egy kijelentkező lap egy másiknak
    épp akkor adná át a kulcsot, amikor mindkettőnek el kellene dobnia, és a zárolás
-   versenyhelyzetben visszafordulna (l. sessionBroadcast.ts). Kulcsot nem is kér, és nem is fogad el:
-   a kijelentkező lapnak nem kell, és az újratöltésig vele maradna. */
+   versenyhelyzetben visszafordulna (l. sessionBroadcast.ts). Kulcsot nem is kér, és nem is fogad el
+   (a függő kérését eldobja): a kijelentkező lapnak nem kell, és az újratöltésig vele maradna. */
 export function stopSharingMasterKey(): void {
     sharing = false;
+    pendingRequest = null;
 }
 
 /* REGISZTRÁCIÓ: friss MK + friss salt, a jelszóból KEK, az MK becsomagolása. A friss
@@ -248,10 +341,7 @@ export async function enroll(password: string, kdf: KdfParams = DEFAULT_KDF): Pr
         mk.fill(0);
         throw error;
     }
-    setMasterKey(mk);
-    // A friss kulcsot a többi (esetleg zárolt) lap is átveheti - l. announceMasterKey.
-    announceMasterKey();
-    return {
+    const enrollment: Enrollment = {
         wrappedMk,
         kdfSalt: bytesToBase64(salt),
         kdf: {
@@ -261,6 +351,10 @@ export async function enroll(password: string, kdf: KdfParams = DEFAULT_KDF): Pr
             parallelism: kdf.parallelism,
         },
     };
+    setMasterKey(mk, bindingOf(enrollment));
+    // A friss kulcsot a többi (esetleg zárolt) lap is elkérheti - l. announceAvailability.
+    announceAvailability();
+    return enrollment;
 }
 
 /* FELOLDÁS: a beírt jelszóból + a fiókkal tárolt beiratkozásból kicsomagolja az MK-t. A
@@ -271,9 +365,10 @@ export async function enroll(password: string, kdf: KdfParams = DEFAULT_KDF): Pr
    a hibánál is (e2ee/masterKey.ts). */
 export async function unlock(password: string, enrollment: Enrollment): Promise<void> {
     const salt = base64ToBytes(enrollment.kdfSalt);
-    setMasterKey(await unwrapMasterKeyWithPassword(password, salt, enrollment.kdf, enrollment.wrappedMk));
-    // A feloldott kulcsot a többi, még zárolt lap is átveheti - l. announceMasterKey.
-    announceMasterKey();
+    setMasterKey(await unwrapMasterKeyWithPassword(password, salt, enrollment.kdf, enrollment.wrappedMk),
+        bindingOf(enrollment));
+    // A feloldott kulcsot a többi, még zárolt lap is elkérheti - l. announceAvailability.
+    announceAvailability();
 }
 
 /* A ZÁROLT/FELOLDOTT ÁLLAPOT OLVASÁSA a felületnek. A `useSyncExternalStore` gondoskodik
@@ -282,26 +377,31 @@ export const useMasterKeyStatus = (): boolean =>
     useSyncExternalStore(subscribe, hasMasterKey);
 
 /* A LAPOK KÖZTI FELOLDÁS-KÍSÉRLET a lock-képernyő ELŐTT. Amikor a lap zárolt (belépve, de
-   nincs kulcs), NEM ugrunk azonnal a jelszó-kérésre: előbb megkérdezzük a többi lapot
-   (requestMasterKeyFromPeers). Ha egy feloldott lap válaszol, a kulcs megérkezik
-   (onmessage → adoptMasterKey → emit), a `hasMasterKey` átbillen, és a hívó tovább a
-   Routes-ra vált - jelszó nélkül. Ha az időkorláton belül SENKI nem válaszol, feladjuk, és
-   a hívó a lock-képernyőt mutatja.
+   nincs kulcs), NEM ugrunk azonnal a jelszó-kérésre: előbb megkérdezzük a többi lapot, a zárolt
+   munkamenet beiratkozásával (`askPeersForKey`). Ha egy feloldott lap átadja a kulcsot, az megérkezik
+   (onmessage → adoptSealedKey → emit), a `hasMasterKey` átbillen, és a hívó tovább a Routes-ra vált -
+   jelszó nélkül. Ha az időkorláton belül SENKI nem válaszol, a hívó a lock-képernyőt mutatja. A függő
+   kérés ezután is megmarad: ha egy lap később old fel, a zárolt lap akkor is feloldódik.
 
    Visszaadja: FUT-E MÉG a kísérlet. A hívó ez alatt karikát mutat (nem a lock-képernyőt),
-   így a gyakori esetben (van feloldott lap, ~1 ms válasz) a jelszó-kérdés fel sem villan.
-   A "van feloldott lap"-esetnél a kulcs jóval a határidő előtt megérkezik; a teljes
-   várakozást csak a MAGÁNYOS eset (nincs más lap) fizeti meg. */
+   így a gyakori esetben (van feloldott lap) a jelszó-kérdés fel sem villan: az átadás a határidő töredéke
+   (MÉRVE 2026-12-08 a Pi-n, Chromium 156, az átadás prototípusával: 15-18 ms). A teljes várakozást csak a
+   MAGÁNYOS eset (nincs más lap) fizeti meg.
+
+   A FÜGGŐSÉG A KÖTÉS SZÖVEGE, nem a beiratkozás objektuma: a munkamenet-megújítás öt percenként új
+   objektumot ad ugyanazzal a tartalommal. Ha az effekt arra is újrafutna, a zárolt lapon a lock-képernyő
+   helyére újra a karika kerülne, és a félig begépelt jelszó elveszne. */
 const PEER_UNLOCK_TIMEOUT_MS = 300;
 
-export function usePeerUnlockAttempt(isLocked: boolean): boolean {
-    const [isAsking, setIsAsking] = useState(isLocked);
+export function usePeerUnlockAttempt(lockedEnrollment: Enrollment | null): boolean {
+    const binding = lockedEnrollment === null ? null : bindingOf(lockedEnrollment);
+    const [isAsking, setIsAsking] = useState(binding !== null);
     useEffect(() => {
-        if (!isLocked) { setIsAsking(false); return; }
+        if (binding === null) { setIsAsking(false); return; }
         setIsAsking(true);
-        requestMasterKeyFromPeers();
+        void askPeersForKey(binding);
         const timer = setTimeout(() => setIsAsking(false), PEER_UNLOCK_TIMEOUT_MS);
         return () => clearTimeout(timer);
-    }, [isLocked]);
+    }, [binding]);
     return isAsking;
 }

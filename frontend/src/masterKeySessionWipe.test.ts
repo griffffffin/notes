@@ -2,16 +2,18 @@ import {waitFor} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {decryptContent} from "./e2ee/content";
 import {isAllZero} from "./test/bytes";
-import type {Enrollment} from "./types/api";
+import {askWhileLocked, closePeers, enrollmentFor, openPeer, pauseOpen, resultOf, sealFor, TEST_KDF}
+    from "./test/keyHandoverPeer";
+import {settle} from "./test/realTime";
 
 /* A MESTERKULCS BÁJTJAINAK FELÜLÍRÁSA (masterKeySession.ts). Az elengedett tömb tartalma a memóriában
    marad, amíg a helyére valami más nem kerül; ezért a session minden kulcsot felülír, amit elenged: a
    kijelentkezéskor eldobottat, a lecseréltet, a fölöslegesen kapottat és a soha be nem állítottat.
 
    A KULCSOT A MODUL NEM ADJA KI, a felülírást tehát ott látjuk, ahol a tömb született: a regisztráció
-   friss kulcsa, a feloldás kibontott kulcsa és a csatornán kapott, dekódolt kulcs PONTOSAN az a tömb,
-   amit a session megtart (a beállítás nem másol). Átengedő kémek fogják meg őket; a viselkedés nem
-   változik.
+   friss kulcsa, a feloldás kibontott kulcsa és a másik laptól kapott, kibontott kulcs PONTOSAN az a
+   tömb, amit a session megtart (a beállítás nem másol). Átengedő kémek fogják meg őket; a viselkedés
+   nem változik. A „másik lap" a test/keyHandoverPeer.ts.
 
    FRISS MODULPÉLDÁNY minden tesztben, mint a masterKeySessionSharing.test.ts-ben: a kulcs és a
    csatorna-kezelő modul-szintű, és a régi példány a csatornán tovább hallgatna. A kémeket ezért a
@@ -26,48 +28,39 @@ vi.mock(import("./e2ee/masterKey"), async (importOriginal) => {
         wrapMasterKeyWithPassword: vi.fn(actual.wrapMasterKeyWithPassword),
     };
 });
-vi.mock(import("./e2ee/base64"), async (importOriginal) => {
+vi.mock(import("./e2ee/keyHandover"), async (importOriginal) => {
     const actual = await importOriginal();
-    return {...actual, base64ToBytes: vi.fn(actual.base64ToBytes)};
+    return {...actual, openSealedKey: vi.fn(actual.openSealedKey)};
 });
 
 type Session = typeof import("./masterKeySession");
 type Keys = typeof import("./e2ee/masterKey");
-type Base64 = typeof import("./e2ee/base64");
+type Handover = typeof import("./e2ee/keyHandover");
 
-const CHANNEL_NAME = "e2ee-master-key";
-const TEST_KDF = {memorySize: 256, iterations: 1, parallelism: 1};
 const MK = new Uint8Array(32).fill(7);
 const OTHER_MK = new Uint8Array(32).fill(9);
 
 let session: Session;
 let keys: Keys;
-let base64: Base64;
-const peers: BroadcastChannel[] = [];
+let handover: Handover;
 
 beforeEach(async () => {
     vi.resetModules();
     session = await import("./masterKeySession");
     keys = await import("./e2ee/masterKey");
-    base64 = await import("./e2ee/base64");
+    handover = await import("./e2ee/keyHandover");
     vi.clearAllMocks();
 });
 
 afterEach(() => {
     session.clearMasterKey();
     session.stopSharingMasterKey();
-    peers.forEach((peer) => { peer.close(); });
-    peers.length = 0;
+    closePeers();
 });
 
-// Egy másik lap, ami kulcsot ajánl fel. A felajánlott szöveget visszaadja: a dekódolását ez alapján keressük.
-function offerFromPeer(key: Uint8Array | string): string {
-    const peer = new BroadcastChannel(CHANNEL_NAME);
-    peers.push(peer);
-    const text = typeof key === "string" ? key : base64.bytesToBase64(key);
-    peer.postMessage({type: "provide", mk: text});
-    return text;
-}
+// A másik laptól kapott kulcsok: a kibontások eredménye, megvárva - az a tömb, amit a session átvesz.
+const opened = (index: number): Promise<Uint8Array | null> =>
+    resultOf(vi.mocked(handover.openSealedKey).mock.results, index);
 
 // A regisztráció friss kulcsa - az a tömb, amit a session megtart.
 function enrolledKey(): Uint8Array {
@@ -83,21 +76,13 @@ async function unlockedKey(): Promise<Uint8Array> {
     return await result.value;
 }
 
-/* A csatornán kapott szöveg dekódolásai. A dekódolót más is hívja (a feloldás a sót, a visszafejtés
-   a borítékot), ezért a bemenete alapján választjuk ki. */
-function decodedOffers(text: string): ReturnType<Base64["base64ToBytes"]>[] {
-    const {calls, results} = vi.mocked(base64.base64ToBytes).mock;
-    return calls.flatMap(([input], index) => {
-        const result = results[index];
-        return input === text && result?.type === "return" ? [result.value] : [];
-    });
-}
-
-// Beiratkozás a megadott kulccsal, a session érintése nélkül - mintha egy fiók máshol regisztrált volna.
-async function enrollmentFor(masterKey: Uint8Array): Promise<Enrollment> {
-    const salt = keys.generateSalt();
-    const wrappedMk = await keys.wrapMasterKeyWithPassword("jelszó", salt, TEST_KDF, masterKey);
-    return {wrappedMk, kdfSalt: base64.bytesToBase64(salt), kdf: {algorithm: "argon2id", ...TEST_KDF}};
+// A ZÁROLT LAP ÁTVESZI A KULCSOT egy másik laptól: kér, a másik lap titkosítva átadja.
+async function adoptFromPeer(key: Uint8Array<ArrayBuffer>): Promise<void> {
+    const enrollment = await enrollmentFor(key);
+    const peer = openPeer();
+    const publicKey = await askWhileLocked(session.usePeerUnlockAttempt, enrollment, peer);
+    peer.provide(await sealFor(publicKey, enrollment.wrappedMk, key));
+    await waitFor(() => expect(session.hasMasterKey()).toBe(true));
 }
 
 /* MELYIK KULCS VAN A SESSIONNÉL - a viselkedéséből (a nyers kulcsot nem adja ki): amit titkosít, azt a
@@ -134,9 +119,8 @@ describe("az eldobott kulcs bájtjai felülírva (clearMasterKey)", () => {
     });
 
     it("a másik laptól átvett kulcsé", async () => {
-        const offer = offerFromPeer(MK);
-        await waitFor(() => expect(session.hasMasterKey()).toBe(true));
-        const [adopted] = decodedOffers(offer);
+        await adoptFromPeer(MK);
+        const adopted = await opened(0);
         expect([...adopted ?? []], "kontroll: az átvett kulcs él").toEqual([...MK]);
 
         session.clearMasterKey();
@@ -146,16 +130,16 @@ describe("az eldobott kulcs bájtjai felülírva (clearMasterKey)", () => {
 });
 
 describe("a lecserélt kulcs bájtjai felülírva", () => {
-    it("egy másik laptól átvett kulcs mellett belépve a régi kulcs felülíródik, és az új dolgozik", async () => {
-        /* Így áll elő élesben: a kijelentkezett lap is átveszi a felajánlott kulcsot, majd valaki belép
-           rajta. A belépés kulcsa a mérvadó, a régi nem maradhat a memóriában. */
-        const offer = offerFromPeer(MK);
-        await waitFor(() => expect(session.hasMasterKey()).toBe(true));
-        const [adopted] = decodedOffers(offer);
+    it("ha a lapnak már van kulcsa, és újat kap, a régi felülíródik, és az új dolgozik", async () => {
+        /* Élesben ma nincs ilyen út: a belépés és a regisztráció kulcs nélküli lapon fut, és a másik laptól
+           csak a zárolt lap vesz át. A beállítás azonban erre nem épít - egy elengedett kulcs nem maradhat a
+           memóriában. */
+        await session.enroll("jelszó", TEST_KDF);
+        const replaced = enrolledKey();
 
         await session.unlock("jelszó", await enrollmentFor(OTHER_MK));
 
-        expect(isAllZero(adopted ?? MK)).toBe(true);
+        expect(isAllZero(replaced)).toBe(true);
         expect(sessionKeyEquals(OTHER_MK)).toBe(true);
     });
 });
@@ -173,50 +157,38 @@ describe("a soha be nem állított kulcs bájtjai felülírva", () => {
     });
 });
 
-describe("a csatornán kapott kulcs", () => {
-    it("a FELOLDOTT lap a fölöslegesen kapott kulcsot felülírja, a sajátját megtartja", async () => {
-        await session.enroll("jelszó", TEST_KDF);
-        const own = enrolledKey().slice();
+describe("a másik laptól kapott kulcs", () => {
+    it("ha egy kérésre két lap is válaszol, az egyiket átveszi, a fölöslegesen kibontott másikat felülírja", async () => {
+        /* Az első választ kibontja, de mielőtt átvenné, megáll; közben a második válasz kibontása végigmegy,
+           és azt átveszi. Az elsőnek így már nincs helye: a lap nem zárolt, a függő kérés megszűnt. */
+        const enrollment = await enrollmentFor(MK);
+        const peer = openPeer();
+        const publicKey = await askWhileLocked(session.usePeerUnlockAttempt, enrollment, peer);
+        const paused = pauseOpen(vi.mocked(handover.openSealedKey));
 
-        const offer = offerFromPeer(OTHER_MK);
-        await waitFor(() => expect(decodedOffers(offer)).toHaveLength(1));
+        peer.provide(await sealFor(publicKey, enrollment.wrappedMk, MK));
+        await paused.reached;
+        peer.provide(await sealFor(publicKey, enrollment.wrappedMk, MK));
+        await waitFor(() => expect(session.hasMasterKey()).toBe(true));
+        paused.release();
+        const [superfluous, adopted] = [await opened(0), await opened(1)];
+        await settle();
 
-        expect(isAllZero(decodedOffers(offer)[0] ?? OTHER_MK)).toBe(true);
-        expect(sessionKeyEquals(own)).toBe(true);
+        expect(isAllZero(superfluous ?? MK), "a fölöslegesen kibontott kulcs a memóriában maradt").toBe(true);
+        expect([...adopted ?? []], "kontroll: az átvett kulcs él").toEqual([...MK]);
+        expect(sessionKeyEquals(MK)).toBe(true);
     });
 
-    it("a ROSSZ HOSSZÚ kulcsot a zárolt lap nem veszi át, és a dekódolt bájtokat felülírja", async () => {
-        const offer = offerFromPeer(new Uint8Array(31).fill(7));
-        await waitFor(() => expect(decodedOffers(offer)).toHaveLength(1));
+    it("a CSUPA NULLA kulcsot nem veszi át: azzal nem dolgozunk", async () => {
+        const enrollment = await enrollmentFor(MK);
+        const peer = openPeer();
+        const publicKey = await askWhileLocked(session.usePeerUnlockAttempt, enrollment, peer);
+
+        peer.provide(await sealFor(publicKey, enrollment.wrappedMk, new Uint8Array(32)));
+        await waitFor(() => expect(handover.openSealedKey).toHaveBeenCalledTimes(1));
+        expect([...await opened(0) ?? []], "kontroll: a kibontás sikerült").toEqual([...new Uint8Array(32)]);
+        await settle();
 
         expect(session.hasMasterKey()).toBe(false);
-        expect(isAllZero(decodedOffers(offer)[0] ?? MK)).toBe(true);
-    });
-
-    it("a CSUPA NULLA kulcsot sem veszi át: azzal nem dolgozunk", async () => {
-        const offer = offerFromPeer(new Uint8Array(32));
-        await waitFor(() => expect(decodedOffers(offer)).toHaveLength(1));
-
-        expect(session.hasMasterKey()).toBe(false);
-    });
-
-    it("a dekódolhatatlan szöveget elengedi, kezeletlen hiba nélkül, és utána egy jó kulcsot átvesz", async () => {
-        /* A dekódoló a hibás base64-re DOB. Elkapás nélkül a hiba a csatorna-kezelőből kezeletlenül
-           szállna el, és azt a folyamat `uncaughtException` eseménye jelzi: azt figyeljük, hogy a
-           bukás ennél a tesztnél látsszon, ne csak a futás végén, gazdátlanul. */
-        const uncaught = vi.fn();
-        process.on("uncaughtException", uncaught);
-        try {
-            const garbage = offerFromPeer("nem base64!");
-            offerFromPeer(MK);
-            await waitFor(() => expect(session.hasMasterKey()).toBe(true));
-
-            const {calls, results} = vi.mocked(base64.base64ToBytes).mock;
-            expect(results[calls.findIndex(([input]) => input === garbage)]?.type).toBe("throw");
-            expect(uncaught).not.toHaveBeenCalled();
-            expect(sessionKeyEquals(MK)).toBe(true);
-        } finally {
-            process.off("uncaughtException", uncaught);
-        }
     });
 });

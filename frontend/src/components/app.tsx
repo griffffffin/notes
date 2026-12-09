@@ -66,13 +66,15 @@ export default function App() {
        újrarajzolódik és átvált a Routes-ra. */
     const hasMasterKey = useMasterKeyStatus();
     const enrollment = session?.enrollment;
-    const isLocked = enrollment !== undefined && !hasMasterKey;
+    // A ZÁROLT munkamenet beiratkozása: be vagyunk lépve (van beiratkozás), de a kulcs nincs meg.
+    const lockedEnrollment = enrollment !== undefined && !hasMasterKey ? enrollment : null;
     /* ZÁROLT lapon előbb a többi lapot kérdezzük meg (usePeerUnlockAttempt): ha egy másik,
        feloldott lap átadja a kulcsot, jelszó nélkül feloldódunk. Amíg ez a rövid kísérlet
        fut, karika áll a lock-képernyő helyett - így a gyakori esetben (van nyitott,
        feloldott lap) a jelszó-kérdés fel sem villan. Magányos lapnál a kísérlet gyorsan
-       lejár, és jön a lock-képernyő. */
-    const isAskingPeers = usePeerUnlockAttempt(isLocked);
+       lejár, és jön a lock-képernyő. A kérést a beiratkozás köti: a lap csak ennek a fióknak a
+       kulcsát veszi át (masterKeySession.ts, „A KÖTÉS"). */
+    const isAskingPeers = usePeerUnlockAttempt(lockedEnrollment);
 
     const handleLinkClicked = useCallback(() => {
         setIsColorAngleClicked(false);

@@ -39,8 +39,8 @@ production build leaves it empty (`.env.production`), so the app calls its own o
 | [`src/paths.ts`](src/paths.ts), [`src/endpoints.ts`](src/endpoints.ts) | route and API addresses, each defined once |
 | [`src/test/`](src/test) | shared test helpers |
 
-The rest of `src/` holds the session plumbing: the master key's lifetime in memory
-(`masterKeySession.ts`), idle detection across tabs (`idle.ts`, `browserActivity.ts`),
+The rest of `src/` holds the session plumbing: the master key's lifetime in memory and its
+handover to other tabs (`masterKeySession.ts`), idle detection across tabs (`idle.ts`, `browserActivity.ts`),
 sign-out broadcast to other tabs (`sessionBroadcast.ts`), save retries and encrypted drafts
 (`saveRetry.ts`, `drafts.ts`, `draftCrypto.ts`), and the request and error helpers
 (`httpError.ts`, `requestFailure.ts`, `contractFault.ts`).

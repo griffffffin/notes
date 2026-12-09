@@ -5,16 +5,17 @@ A tartalom (jegyzet, idézet, film, to-do…) úgy tárolódjon a szerveren, hog
 pozicionálásának belépője. Ez a dokumentum a
 megvalósítás terve; a fázisok külön menetekben, teszttel és mutáció-próbával mennek.
 
-> **Állapot (2026-12-04):** F1 (kriptó-mag, beiratkozás/feloldás, quotes-boríték), F2 (offline
+> **Állapot (2026-12-09):** F1 (kriptó-mag, beiratkozás/feloldás, quotes-boríték), F2 (offline
 > mentés-visszafejtő + beiratkozás-mentés), F3-0 (ritka sorszám) és F3a (backend-szinkron) KÉSZ
 > és commitolva, NEM élesítve. Folyamatban az **F3b** (kliens-szinkron + helyi tár): kész az
 > F3b-0 (böngésző-szintű, csak helyben záró tétlenség), az F3b-1 (eszköz-titok), és az F3b-2-ből
 > a helyi kulcsok (HKDF), az eszköz-titok kliense, a tiszta mag a memória-tárral, valamint a
 > titkosított IndexedDB-tár a nyitójával és a részleges betöltéssel (egy lap csak azt olvassa
 > újra, amit egy másik lap változtatott; Chromiumban, Firefoxban és WebKitben tesztelve), és a
-> kulcsbájtok felülírása a munkamenet végén; az F3b-2-ből hátra van a folyamatváltás minden
-> kijelentkezéskor és a helyi tár törlése a teljes kilépéskor, utána a szinkron-motor (F3b-3)
-> jön (6.6). Az F4 előtt a to-do is E2EE-t kap (9.). Az **élesítés a
+> kulcsbájtok felülírása a munkamenet végén, valamint hogy a lapok egymásnak a kulcsot csak
+> titkosítva adják át; az F3b-2-ből hátra van a folyamatváltás minden kijelentkezéskor és a helyi
+> tár törlése a teljes kilépéskor, utána a szinkron-motor (F3b-3) jön (6.6). Az F4 előtt a to-do
+> is E2EE-t kap (9.). Az **élesítés a
 > HTTPS-en múlik** (l. lent), de a HTTPS ingyenes, nem a fizetős domainen. A repó angol
 > README-je ugyanezt az állapotot mutatja: a kettő együtt mozog.
 
@@ -259,7 +260,7 @@ kell egy **lock-képernyő**. Ez az E2EE inherens ára a jelenlegi modellben.
 **Eldöntve és kész** (`feat(frontend): lock the app after reload and adopt the key across
 tabs`): reloadkor **re-prompt** a lock-képernyőn, DE ha egy másik lap már fel van oldva, az új
 lap a `BroadcastChannel`-en jelszó nélkül átveszi a kulcsot - a kulcs végig csak memóriában
-utazik, és minden lap bezárása után újra jelszó kell. A `sessionStorage`-ba tett MK elvetve
+utazik (a lapok között titkosítva, 6.6 F3b-2), és minden lap bezárása után újra jelszó kell. A `sessionStorage`-ba tett MK elvetve
 (laponként külön él, és a tartós tárolás elvét is lazítaná). Az F4-től a lock-képernyő a szerver
 felé lép be (3., 11.).
 
@@ -722,7 +723,7 @@ el (akkor a lap már nem futhat), hanem az utolsó pillanatban, amikor még bizt
 4. **Visszatéréskor** (`pageshow`, `resume`, `visible`) a tartalom ELŐTT fut le a szabály.
 
 A LÁTHATÓ lapra a 15 perces tétlenségi szabály marad. Egy rejtett lapnak egy látható, feloldott
-lap jelszó nélkül visszaadhatja az MK-t (BroadcastChannel). Ha az appnak egyetlen látható lapja
+lap jelszó nélkül visszaadhatja az MK-t (BroadcastChannel, titkosítva). Ha az appnak egyetlen látható lapja
 sincs, a munkamenet is helyben lezárul (a süti közös, ezért csak ekkor): a zárolt állapotnak
 munkamenet sem kell, a visszaút a szerver felé menő belépés (3.), és a tolvaj a sütivel törölni
 sem tud. *Az ára, kimondva:* telefonon minden app-váltás és képernyőzár után feloldás kell;
@@ -1260,10 +1261,40 @@ változata ellen a memóriát az automatikus zárolás üríti (6.3 ⏭).
       nem fejt vissza (`e2ee/aead.ts`), a másik laptól kapott kulcsot pedig a lap csak 32 bájtosan
       és nem csupa nullán veszi át. A felülírás a saját tömbjeinkre hat: nem éri el a szövegeket
       (egy JavaScript-szöveg nem írható felül: a jelszó, a kulcsok base64 alakja, a visszafejtett
-      tartalom), sem a könyvtárak és a böngésző saját másolatait (például az Argon2 WASM-memóriáját
-      vagy a lapok közti üzenetek másolatait). A mutáció-próba 21 mutánsát a hozzá írt teszt fogta
-      meg; egyet (a dekódolási hiba elkapásának kivételét) először csak a futás végi kezeletlen hiba
-      jelezte, ezért a tesztje azóta maga figyeli az ilyen hibát.
+      tartalom), sem a könyvtárak és a böngésző saját másolatait (például az Argon2 WASM-memóriáját;
+      a lapok közti üzenetekben a kulcs azóta csak titkosítva jár, l. lent). A mutáció-próba 21
+      mutánsát a hozzá írt teszt fogta meg; egyet (a dekódolási hiba elkapásának kivételét) először
+      csak a futás végi kezeletlen hiba jelezte, ezért a tesztje azóta maga figyeli az ilyen hibát.
+    - **✅ A kulcs a lapok között csak titkosítva jár - KÉSZ (2026-12-09), NEM élesítve.** A lapok
+      közti csatorna (`BroadcastChannel`) üzenete a böngésző fő folyamatán megy át: ez a böngésző
+      bezárásáig él, és amit őriz, azt egy lap nem tudja felülírni. MÉRVE (2026-12-08, a Pi-n, Chromium
+      156-tal, a böngésző folyamatainak memóriáját végigolvasva): a korábban nyersen küldött kulcs
+      közvetlenül az átadás után 3 futásból 3-szor ott volt a fő folyamatban (base64-szövegként 3-ból
+      2-szer), és nyers bájtként két futásban akkor is megmaradt, amikor a lapok a saját másolatukat
+      már felülírták. A csatornán ezért csak titkosított kulcs jár (`e2ee/keyHandover.ts`, az ECIES
+      néven ismert minta szerint): a zárolt lap egyszer használatos P-256 kulcspárral kér, a feloldott
+      lap a saját, szintén egyszer használatos kulcspárjával ECDH-t számol, a közös titokból
+      HKDF-SHA-256-tal AES-GCM-kulcsot vezet le, és azzal adja át a mesterkulcsot; feloldáskor csak
+      annyit jelez, hogy van kulcsa, és a zárolt lapok erre kérnek. A levezetés a beiratkozás
+      becsomagolt kulcsához is kötött, így egy lap csak a saját fiókja kulcsát veszi át. Kijelentkezve
+      egy lap nem kér és nem vesz át semmit (a korábbi úton a feloldáskor szétküldött kulcsot a
+      kijelentkezett lap is átvette). Az új úton 2×3 futásban (ismert és véletlen kulcsokkal) sem a fő,
+      sem a hálózati, sem a GPU-folyamatban nem volt se mesterkulcs, se egyszer használatos titok; egy
+      átadás a Pi-n 15-18 ms, a lock-képernyő előtti 300 ms-os várakozás töredéke. **A másik lap
+      nyilvános kulcsát a kód maga ellenőrzi** (pont-e a görbén; SEC 1, NIST SP 800-56A): MÉRVE
+      (2026-12-09) a Chromium és a Firefox a görbén kívüli pontot az importnál elutasítja, a WebKit (a
+      Playwright linuxos buildje) nem, és a (0, 0) „pontra" 50 titkos kulcsból 18-szor csupa nulla,
+      bárki által kiszámolható közös titkot adott. A tesztek a protokollt egy független
+      implementációval és a Node kriptójával számolt arany vektorral mérik, mindhárom motorban.
+      A mutáció-próba 54 mutánsából 50-et a hozzá írt teszt fogott meg; a pont-ellenőrzés elhagyását a
+      jsdom-teszt (az import elé tett kémmel, mert a Node a rossz pontot maga is elutasítja) és a
+      böngésző-teszt a WebKitben külön-külön is jelzi. Egyet (a függő kérés nélküli újrakérést) először
+      csak a futás végi kezeletlen hiba jelezte, ezért az átadás tesztjei azóta az eseménykezelő
+      kivételét is figyelik. A maradék négy viselkedésben azonos: a két koordináta null-vizsgálata (a
+      TypeScript nem engedné elhagyni, futás közben a hiba ugyanúgy elutasítást ad), a bájt-mezők
+      `ArrayBuffer.isView`-vizsgálata (típusőr: a típuscímke vizsgálata ugyanazt kizárja), és az
+      `app.tsx`-ben a zárolt beiratkozás „nincs kulcs" feltétele (helyben zároló út nincs: a kulcsot
+      csak a kijelentkezés dobja el, a beiratkozással együtt).
   - **F3b-3 - a szinkron-motor.** `fetch` - az axios csak a teljes törzs után tér vissza, a
     lap-átfedéshez viszont a fejléc kell előbb; a 401-, időtúllépés- és szerződés-hiba-szabályok
     közös segédből, hogy ne csússzanak el a `handleAxios`-tól. Legfeljebb 2 úton lévő kérés,

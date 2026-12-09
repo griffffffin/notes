@@ -27,8 +27,9 @@ F3b so far: a browser-wide idle lock, a per-device secret issued by the server, 
 derivation for the local cache, the pure sync core with an in-memory store, and the encrypted
 IndexedDB cache with its opener and partial reloads (a tab rereads only the records another tab
 changed), tested in Chromium, Firefox and WebKit. Ending a session overwrites the key bytes in
-memory. Next: a fresh browser process at every sign-out, deleting the local cache at full
-sign-out, the sync engine, and serving the quote list from the local mirror.
+memory, and tabs hand the master key to each other only encrypted. Next: a fresh browser process
+at every sign-out, deleting the local cache at full sign-out, the sync engine, and serving the
+quote list from the local mirror.
 
 The project started as a port of my 2022 thesis project, a React + Express + MongoDB to-do
 app. It kept the old design, most of the components and the Express + Mongoose backend, then
@@ -121,7 +122,12 @@ flowchart LR
   stores only the wrapped key, sealed once more with a server-side pepper. When a session ends,
   the app overwrites the key arrays it holds instead of just releasing them: a released array
   stays in memory until something else takes its place (measured in Chromium). JavaScript
-  strings, such as the password or the decrypted text, cannot be overwritten this way. Content is
+  strings, such as the password or the decrypted text, cannot be overwritten this way. A locked
+  tab can take the key from an unlocked one without the password, but only sealed to a one-time
+  P-256 key pair (ECDH, HKDF-SHA-256, AES-GCM): the message passes through the browser's
+  long-lived main process, where a key sent in the clear was measured to linger. Each tab checks
+  that the other's public key is a point on the curve itself, because WebKit's Linux build
+  accepted points off the curve (measured). Content is
   encrypted with AES-256-GCM, and the authenticated data binds each envelope to its section
   and id, so an envelope moved to another item fails to decrypt. The server checks the
   envelope's shape strictly but cannot read it. There is no recovery key: a lost password
