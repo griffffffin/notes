@@ -170,7 +170,7 @@ describe("a KEK nem hagyja el a modult", () => {
         /* Ha új export kell, ITT kell kimondani - és előtte megnézni, hogy nem ad-e ki kulcsbájtot (a
            masterKeySession.test.ts exportlistájának párja). */
         expect(Object.keys(await import("./masterKey")).sort()).toEqual([
-            "generateMasterKey", "generateSalt", "isUsableMasterKey", "unwrapMasterKeyWithPassword",
+            "KEY_BYTES", "generateMasterKey", "generateSalt", "isUsableMasterKey", "unwrapMasterKeyWithPassword",
             "wrapMasterKeyWithPassword",
         ]);
     });

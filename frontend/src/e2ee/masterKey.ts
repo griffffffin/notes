@@ -22,8 +22,8 @@ import {argon2id} from "hash-wasm";
 import {isZeroKey, open, seal} from "./aead";
 import {normalizePassword} from "../passwordRule";
 
-// AES-256: az MK és a KEK is pontosan 32 bájt.
-const KEY_BYTES = 32;
+// AES-256: az MK és a KEK is pontosan 32 bájt. A hossz nem titok: a kulcs-átadás ezzel köti az üzenet alakját.
+export const KEY_BYTES = 32;
 
 /* A SALT hossza. A salt nem titok (a wrapped-MK mellett, nyíltan tároljuk), a szerepe,
    hogy két azonos jelszó NE ugyanazt a KEK-et adja, és hogy egy előre számolt szivárvány-
