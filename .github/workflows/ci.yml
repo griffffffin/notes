@@ -36,8 +36,8 @@ jobs:
       # egy akció tárolóját megszerzi, a `v5`-öt egy rosszindulatú commitra állíthatja, és a következő
       # futás azt hajtaná végre - a CI a kódunkat és a függőségeinket kezeli. A SHA változtathatatlan.
       # A megjegyzés mondja meg, melyik kiadás; frissítéskor a kettőt EGYÜTT kell átírni.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # A Pi éles Node-ja v22 - a CI ugyanezt használja, hogy ne "az én
           # gépemen működött" alapon térjen el a viselkedés.
@@ -82,8 +82,8 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
